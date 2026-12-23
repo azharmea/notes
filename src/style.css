@@ -3,7 +3,7 @@
 --c1:#c8372d;--c2:#d98200;--c3:#2f8f4e;--c4:#0d8a94;--c5:#6c3fc0;--c6:#c23a83;--fs:18px;--ui:"Q UI",system-ui,sans-serif;--text:"Q Text",Georgia,serif;--vh:100dvh}
 :root[data-theme=dark]{color-scheme:dark;--neel:#a3b0ff;--neel2:#bcc6ff;--soft:#262c4d;--rail:#12173a;--railink:#d3d9fb;--railhot:#262f68;--paper:#15171f;--desk:#1c1f29;--ink:#e9e9ee;--dim:#a2a6b5;--line:#2d3140;--mark:#6d5a10;--markink:#fff3c4;--red:#ff8f86;--shade:0 12px 40px rgba(0,0,0,.5);--c1:#ff7a6f;--c2:#f2ab42;--c3:#63c583;--c4:#48c3cd;--c5:#b194ff;--c6:#f583bd}
 :root[data-size=small]{--fs:16px}:root[data-size=large]{--fs:21px}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}#side nav,#list,#scroll{min-height:0}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font:15px/1.5 var(--ui);-webkit-text-size-adjust:100%;overscroll-behavior:none}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0;text-align:start}
 svg{width:20px;height:20px;flex:none;stroke-width:1.75}
@@ -16,7 +16,7 @@ h1,h2,h3,p{margin:0}mark{background:var(--mark);color:var(--markink);border-radi
 .main{background:var(--neel);color:var(--paper)}.main:hover{background:var(--neel2)}.main:disabled{opacity:.55}.plain{color:var(--neel)}.plain:hover{background:var(--soft)}.danger{color:var(--paper);background:var(--red)}
 
 .veil{display:none}
-#app{display:grid;grid-template-columns:236px 344px minmax(0,1fr);height:var(--vh)}
+#app{display:grid;grid-template-columns:236px 344px minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:var(--vh)}
 #side{background:var(--rail);color:var(--railink);display:flex;flex-direction:column;padding:14px 10px;padding-bottom:max(10px,env(safe-area-inset-bottom));overflow:hidden}
 #side nav{flex:1;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--railhot) transparent}
 .brand{display:flex;align-items:center;gap:10px;padding:2px 8px 16px}.brand strong{font-size:23px;line-height:1.3;flex:1;color:#fff;font-weight:700}.brand small{display:block;font-size:13px;font-weight:400;opacity:.78;line-height:1.3}.steps{padding-inline-start:1.4em;margin:0 0 12px;display:grid;gap:8px}.steps a{color:var(--neel);font-weight:600}.by{text-align:center;padding-top:14px}.mark svg{width:32px;height:32px;display:block}
