@@ -3,12 +3,18 @@ import { Bad, json } from './util.js';
 import { routes as auth } from './auth.js';
 import { routes as sync, asset } from './sync.js';
 import { routes as pay } from './pay.js';
+import { routes as share, view } from './share.js';
 import { nightly } from './backup.js';
-const routes = { ...auth, ...sync, ...pay };
+const routes = { ...auth, ...sync, ...pay, ...share };
 
 export default {
   async fetch(req, env, ctx) {
-    const url = new URL(req.url); if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    const url = new URL(req.url);
+    if (url.pathname.startsWith('/_s/')) { // পাঠকের পাতা: শুধু শেয়ারের ঠিকানা থেকে, অ্যাপের ঠিকানায় কখনো নয়
+      if (!env.SHARE_HOST || url.host !== env.SHARE_HOST) return new Response(null, { status: 404 });
+      try { return await view(env, req, ctx, url.pathname.slice(3)); } catch (e) { if (e instanceof Bad) return new Response(null, { status: e.status }); console.error(url.pathname, e.stack || e.message); return new Response(null, { status: 500 }); }
+    }
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
       const path = url.pathname.slice(5);
       if (req.method !== 'GET') { // অন্য সাইট থেকে আসা অনুরোধ আটকানো

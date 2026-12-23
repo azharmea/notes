@@ -10,6 +10,7 @@ import { download, framed, toPrint, toDocx, makeBackup, readBackup, citeText } f
 
 import * as Y from './sync.js';
 import * as A from './account.js';
+import * as P from './share.js';
 import { cover, hash, HIDE } from './cover.js';
 
 const $ = id => document.getElementById(id);
@@ -230,7 +231,7 @@ const grow = e => { e.style.height = 'auto'; e.style.height = e.scrollHeight + '
 function bar(n) {
   if (n.deleted) return h('div', { class: 'bar' }, btn('back', t('back'), () => closeNote(), { class: 'ib only-narrow flip' }), h('span', { class: 'gap' }), h('button', { type: 'button', class: 'plain', onclick: async () => { await patch(n.id, { deleted: 0 }); openNote(n.id, { stay: true }); } }, t('recover')), h('button', { type: 'button', class: 'danger', onclick: async () => { if (await ask(t('forever'), t('foreverQ'), t('forever'))) { await wipe(n.id); closeNote(); } } }, t('forever')));
   return h('div', { class: 'bar' }, btn('back', t('back'), () => closeNote(), { class: 'ib only-narrow flip' }), h('span', { id: 'status', class: 'status', role: 'status' }), h('span', { class: 'gap' }),
-    btn('quoteBook', t('cite'), () => citeForm()), btn('history', t('history'), history_), btn('focus', t('focus'), () => { document.body.classList.toggle('focus'); setTimeout(hashiya, 250); }, { id: 'fbtn' }),
+    btn('quoteBook', t('cite'), () => citeForm()), btn('share', t('share'), () => P.open(S.cur)), btn('history', t('history'), history_), btn('focus', t('focus'), () => { document.body.classList.toggle('focus'); setTimeout(hashiya, 250); }, { id: 'fbtn' }),
     btn('dots', t('more'), e => noteMenu(e.currentTarget)));
 }
 function noteMenu(a) {
@@ -461,6 +462,7 @@ const hooks = {
     const keep = S.dirty ? S.notes.get(S.cur) : null; await load(); if (keep) S.notes.set(keep.id, keep); if (c.vault) { S.key = null; S.dec.clear(); if (S.notes.get(S.cur)?.enc) await dropCurrent(); } else if (S.key) await decryptAll(); redraw();
   },
 };
+P.setup({ flush: async () => { await commit(); await chain; }, note: id => S.notes.get(id) });
 A.setup({ draw, flush: commit, wiped: () => location.reload(), closeAll: async () => { if (S.cur) await closeNote(); }, reset: () => { S.notes.clear(); S.folders = []; S.vault = null; S.key = null; S.dec.clear(); S.join = null; draw(); } });
 
 /* ---------- শুরু ---------- */
@@ -515,6 +517,10 @@ async function boot() {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { Y.poke(); Y.wake(); } }); addEventListener('online', Y.wake); addEventListener('focus', Y.wake);
     addEventListener('pointerdown', Y.poke, true); addEventListener('keydown', Y.poke, true);
   }
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !framed()) navigator.serviceWorker.register('sw.js').then(r => r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast(t('update'), t('reload'), async () => { await commit(); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); w.postMessage('go'); }, 60000); }); })).catch(console.error);
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !framed()) navigator.serviceWorker.register('sw.js').then(r => {
+    const swap = async w => { await commit(); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); w.postMessage('go'); };
+    if (r.waiting && navigator.serviceWorker.controller && !S.dirty) return swap(r.waiting); // আগেরবার নামানো নতুন সংস্করণ অ্যাপ খুললেই চালু হয়
+    r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast(t('update'), t('reload'), () => swap(w), 60000); }); });
+  }).catch(console.error);
 }
 boot().catch(e => { console.error(e); $('app').replaceChildren(h('p', { class: 'fatal' }, t('dbErr'))); });

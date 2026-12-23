@@ -2,11 +2,12 @@
 // seq প্রতি ব্যবহারকারীর এক ক্রমিক সংখ্যা; ডিভাইস শুধু নিজের শেষ seq-এর পরের বদলগুলো চায়।
 import { Bad, settings, quota, text, limit } from './util.js';
 import { who } from './auth.js';
+import { drop } from './share.js';
 
 const KINDS = new Set(['note', 'folder', 'vault']), BIG = 800e3, MAX = 24e6;
 const okId = v => { if (typeof v !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(v)) throw new Bad('input'); return v; };
 const bytes = s => new TextEncoder().encode(s).length;
-const load = async (env, r) => { if (!r.file) return r.data; const o = await env.FILES.get(r.file); return o ? o.text() : null; };
+export const load = async (env, r) => { if (!r.file) return r.data; const o = await env.FILES.get(r.file); return o ? o.text() : null; };
 
 async function pushOne(env, u, room, it) {
   if (!KINDS.has(it?.kind) || !Number.isInteger(it.base) || it.base < 0) throw new Bad('input');
@@ -18,6 +19,8 @@ async function pushOne(env, u, room, it) {
   const rev = it.base + 1; let file = null;
   if (size > BIG) { file = `u/${u.id}/n/${id}/${rev}-${crypto.randomUUID().slice(0, 8)}`; await env.FILES.put(file, data); }
   const secret = it.kind === 'note' && (gone || it.data.enc);
+  if (cur && secret) await drop(env, u.id, id); // গোপন বা মোছা নোটের প্রকাশিত পাতা আগে নামে, তারপর বাকি কাজ
+  else if (cur && it.kind === 'note') await env.DB.prepare('UPDATE shares SET hidden=?1 WHERE user=?2 AND note=?3 AND hidden!=?1').bind(it.data.deleted ? 1 : 0, u.id, id).run(); // ট্র্যাশে গেলে আড়াল, ফিরলে আবার দেখা যায়
   const shots = secret ? (await env.DB.prepare('SELECT id FROM assets WHERE user=? AND note=?').bind(u.id, id).all()).results : [];
   const r = await env.DB.batch([
     env.DB.prepare('UPDATE users SET seq=seq+1 WHERE id=?').bind(u.id),

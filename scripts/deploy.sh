@@ -16,7 +16,17 @@ ID=$(id); if [ -z "$ID" ]; then $W d1 create "$DB"; ID=$(id); fi
 sed "s/\"LOCAL\"/\"$ID\"/" wrangler.jsonc > $CFG
 B=$($W r2 bucket list); if ! grep -qw az-notes-files <<< "$B"; then $W r2 bucket create az-notes-files; fi
 $W d1 migrations apply "$DB" --remote -c $CFG
-$W deploy -c $CFG
+# শেয়ারের ফ্রি ঠিকানা (Pages)। এখানে কিছু আটকালেও অ্যাপ লাইভ হয়, শুধু শেয়ার বন্ধ থাকে।
+SH=ilmdaftar; PG="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$SH"; SHARE=""
+look() { curl -s -o /tmp/p.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$PG"; }
+C=$(look); if [ "$C" = 404 ]; then $W pages project create $SH --production-branch main || true; C=$(look); fi
+if [ "$C" = 200 ] && node -e 'const p=JSON.parse(require("fs").readFileSync("/tmp/p.json")).result,s=p.deployment_configs?.production?.services||{};if(p.subdomain!=="ilmdaftar.pages.dev"){console.log("ঠিকানা মেলেনি:",p.subdomain);process.exit(1)}if(p.latest_deployment&&!s.NOTES){console.log("এই নামে অন্য প্রজেক্ট আছে");process.exit(1)}'; then
+  # npx সবসময় মূল ফোল্ডারের wrangler.jsonc ধরে, তাতে ভুল সাইট উঠত। তাই আলাদা ফোল্ডারে নিয়ে সরাসরি wrangler চালানো
+  WB="$PWD/node_modules/.bin/wrangler"; rm -rf /tmp/share-site; mkdir /tmp/share-site; cp -r share/public share/wrangler.jsonc /tmp/share-site/
+  if [ -f share/public/_worker.js ] && (cd /tmp/share-site && "$WB" pages deploy --branch main --commit-dirty=true); then SHARE=$SH.pages.dev; fi
+fi
+[ -n "$SHARE" ] && echo "শেয়ার: $SHARE" || { echo "::warning::শেয়ারের ঠিকানা চালু হয়নি ($C)। চাবিতে Cloudflare Pages: Edit অনুমতি আছে কি না দেখুন"; head -c 300 /tmp/p.json; echo; }
+$W deploy -c $CFG --var SHARE_HOST:$SHARE
 if [ -n "${GOOGLE_CLIENT_ID:-}" ] && [ -n "${GOOGLE_CLIENT_SECRET:-}" ]; then
   node -e 'process.stdout.write(JSON.stringify({GOOGLE_CLIENT_ID:process.env.GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET:process.env.GOOGLE_CLIENT_SECRET}))' | $W secret bulk -c $CFG
 fi
@@ -25,3 +35,4 @@ U=https://notes.ilmchat-com.workers.dev
 for i in $(seq 20); do R=$(curl -s "$U/api/me" || true); case "$R" in '{"me":null'*) break;; esac; sleep 5; done
 echo "api: $R"; case "$R" in '{"me":null'*) ;; *) echo "সার্ভার ঠিকমতো উত্তর দেয়নি"; exit 1;; esac
 curl -sf "$U/" | grep -q 'ইলম দফতর' && echo "লাইভ: $U"
+[ -z "$SHARE" ] || { for i in $(seq 12); do curl -sf "https://$SHARE/" | grep -q 'ইলম দফতর' && { echo "শেয়ার লাইভ: https://$SHARE"; exit 0; }; sleep 5; done; echo "::warning::শেয়ারের ঠিকানা এখনো উত্তর দিচ্ছে না"; }

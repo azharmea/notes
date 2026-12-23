@@ -31,7 +31,8 @@ export async function profile(env, u) {
   return { id: u.id, username: u.username, name: u.name, email: u.email, emailOk: !!u.email_ok, google: !!u.google, hasPw: !!u.pw, used: u.used, quota: quota(u, s), paidUntil: u.paid_until, admin: isAdmin(env, u) };
 }
 const byId = (env, id) => env.DB.prepare('SELECT * FROM users WHERE id=?').bind(id).first();
-const cleanUser = v => { v = text(v, 30).toLowerCase(); if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(v)) throw new Bad('username'); return v; };
+const KEPT = new Set(['admin', 'support', 'official', 'help', 'ilm', 'ilmdaftar', 'ilm-daftar', 'ilm.daftar', 'azgroup', 'az-group', 'az.group']); // কেউ যেন কর্তৃপক্ষ সেজে না বসে
+export const cleanUser = v => { v = text(v, 30).toLowerCase(); if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(v)) throw new Bad('username'); if (KEPT.has(v)) throw new Bad('taken', 409); return v; };
 const cleanMail = v => { v = text(v, 254).toLowerCase(); if (!/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/.test(v)) throw new Bad('email'); return v; };
 const cleanPw = v => { if (typeof v !== 'string' || v.length < 8 || v.length > 200) throw new Bad('short'); return v; };
 
@@ -110,7 +111,7 @@ export const routes = {
     const u = await who(env, req);
     if (u.pw) { await limit(env, 'pw:' + u.id, 10, 900); if (!await checkPassword(b.password ?? '', u.pw)) throw new Bad('wrong', 403); }
     let cursor; do { const l = await env.FILES.list({ prefix: `u/${u.id}/`, cursor }); if (l.objects.length) await env.FILES.delete(l.objects.map(o => o.key)); cursor = l.truncated ? l.cursor : null; } while (cursor);
-    await env.DB.batch(['items', 'assets', 'codes', 'sessions'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user=?`).bind(u.id)).concat(env.DB.prepare('DELETE FROM users WHERE id=?').bind(u.id)));
+    await env.DB.batch(['shares', 'items', 'assets', 'codes', 'sessions'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user=?`).bind(u.id)).concat(env.DB.prepare('DELETE FROM users WHERE id=?').bind(u.id)));
     return [{}, setCookie('', 0)];
   },
   // Google: কোড-পদ্ধতি + PKCE; গোপন চাবি শুধু সার্ভারে

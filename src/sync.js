@@ -91,6 +91,8 @@ async function waiting() {
   for (const s of S.values()) if (s.gone && !s.done) { const [kind, id] = s.key.split(/:(.*)/s); if (kind !== 'note' || !have.has(id)) out.push({ kind, id, base: s.srev, gone: 1 }); }
   return out;
 }
+// নোটটি হুবহু সার্ভারে পৌঁছেছে কি না; পৌঁছালে সার্ভারের rev
+export async function sent(id) { const n = await db.get('notes', id), s = await db.get('sync', kindKey('note', id)); return n && s && !s.gone && s.lrev === n.rev ? s.srev : null; }
 export const pending = async () => (await waiting()).length;
 
 async function push() {

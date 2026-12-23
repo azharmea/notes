@@ -27,6 +27,13 @@ jobs:
           (tests/dev.sh > dev.log 2>&1 &)
           for i in $(seq 60); do curl -s -o /dev/null localhost:8788/api/me && break; sleep 1; done
           node tests/api.mjs || { tail -50 dev.log; exit 1; }
+      - name: share test
+        run: |
+          pkill -f 'wrangler.*dev' || true; pkill workerd || true; sleep 2
+          (tests/dev.sh > dev.log 2>&1 &)
+          (node tests/share-serve.mjs > share.log 2>&1 &)
+          sleep 3; for i in $(seq 60); do curl -s -o /dev/null localhost:8788/api/me && break; sleep 1; done
+          node tests/share.mjs || { tail -50 dev.log share.log; exit 1; }
       - name: live
         if: env.CLOUDFLARE_API_TOKEN != ''
         run: scripts/deploy.sh

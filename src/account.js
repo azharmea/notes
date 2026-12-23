@@ -3,11 +3,12 @@ import * as db from './db.js';
 import * as Y from './sync.js';
 import { api } from './sync.js';
 import { t, num, when, lang } from './i18n.js';
+import { mine } from './share.js';
 import { h, icon, toast, sheet, ask, form } from './ui.js';
 
 let X; // app.js দেয়: {draw, flush, wiped, reload}
 export const setup = x => { X = x; };
-const why = e => { const k = 'e_' + e.code; const m = t(k); return (m === k ? t('e_server') : m) + (e.more?.wait ? ' ' + num(e.more.wait) : ''); };
+export const why = e => { const k = 'e_' + e.code; const m = t(k); return (m === k ? t('e_server') : m) + (e.more?.wait ? ' ' + num(e.more.wait) : ''); };
 const go = f => async v => { try { return await f(v) || ''; } catch (e) { if (!e.code) console.error(e); return why(e); } };
 const run = async f => { try { return await f(); } catch (e) { toast(why(e)); } };
 const pw = (k, label, ac) => ({ k, label, type: 'password', autocomplete: ac, w: 'full' });
@@ -46,6 +47,7 @@ export async function verify(send) {
   let r; const v = await form(t('verifyT'), { why: `${t('verifyWhy')} ${me()?.email || ''}`, yes: t('verifyBtn'), fields: [{ k: 'code', label: t('sixCode'), inputmode: 'numeric', autocomplete: 'one-time-code', dir: 'ltr', maxlength: 6, w: 'full' }], check: go(async v => { r = await api('verify', { code: digits(v.code) }); }), extra: [t('resend'), () => verify(true)] });
   if (v) { await Y.setMe(r.me); toast(t('verified')); X.draw(); }
 }
+export const proveMail = () => me()?.email ? verify(true) : setEmail();
 async function setEmail() {
   const m = me(); const v = await form(t(m.email ? 'mailChange' : 'mailAdd'), { yes: t('sendCode'), fields: [{ k: 'email', label: t('email'), type: 'email', dir: 'ltr', autocomplete: 'email', w: 'full' }, m.hasPw && pw('password', t('pass'), 'current-password')].filter(Boolean), check: go(v => api('email', { ...v, lang: lang() }).then(() => '')) });
   if (v) { const e = v.email.toLowerCase(); await Y.setMe({ ...m, email: m.emailOk ? m.email : e }); let r; const c = await form(t('verifyT'), { why: `${t('verifyWhy')} ${e}`, yes: t('verifyBtn'), fields: [{ k: 'code', label: t('sixCode'), inputmode: 'numeric', autocomplete: 'one-time-code', dir: 'ltr', maxlength: 6, w: 'full' }], check: go(async v => { r = await api('verify', { code: digits(v.code) }); }) }); if (c) { await Y.setMe(r.me); toast(t('verified')); } X.draw(); }
@@ -82,7 +84,7 @@ export function open() {
   const item = (ic, l, f, sub, red) => h('button', { type: 'button', class: red ? 'red' : '', onclick: () => { d.close(); f(); } }, icon(ic), h('span', {}, l, sub && h('small', { dir: 'auto' }, sub)));
   const d = sheet(m.username || m.name || t('account'), h('div', { class: 'acct' }, h('p', { class: 'sy ' + Y.state() }, t('s_' + Y.state())),
     item('mail', t(m.email ? 'email' : 'mailAdd'), !m.email ? setEmail : m.emailOk ? setEmail : () => verify(true), !m.email ? t('mailWhy') : m.email + (m.emailOk ? '' : ' (' + t('notVerified') + ')')),
-    m.email && !m.emailOk ? item('pencil', t('mailChange'), setEmail) : null, item('gauge', t('plan'), plan, `${size(m.used)} / ${size(m.quota)}`), item('monitor', t('devices'), devices), m.hasPw ? item('key', t('changePw'), changePw) : null,
+    m.email && !m.emailOk ? item('pencil', t('mailChange'), setEmail) : null, item('globe', t('myPage'), mine, t('myPageW')), item('gauge', t('plan'), plan, `${size(m.used)} / ${size(m.quota)}`), item('monitor', t('devices'), devices), m.hasPw ? item('key', t('changePw'), changePw) : null,
     m.admin ? item('shield', 'অ্যাডমিন', admin) : null, item('logout', t('signOut'), signOut), item('trash', t('delAcct'), removeAcct, null, true)));
 }
 // পাশের তালিকার নিচে অ্যাকাউন্টের বোতাম
@@ -103,11 +105,15 @@ async function admin() {
   const who = p => p.username || p.email || p.name || 'মোছা অ্যাকাউন্ট', F = {};
   const inp = (k, l, v, w) => h('label', { class: w || '' }, h('span', {}, l), F[k] = h('input', { id: 'ad-' + k, value: String(v ?? ''), dir: 'auto' })), err = h('p', { class: 'err' });
   const users = h('div', { class: 'devs' }), find = async q => { const u = await run(() => api('admin/users?q=' + encodeURIComponent(q))); if (u) users.replaceChildren(...u.list.map(x => h('div', {}, h('span', {}, h('strong', { dir: 'auto' }, x.username || x.name || '?'), h('small', { dir: 'auto' }, [x.email && x.email + (x.email_ok ? '' : ' (যাচাই হয়নি)'), size(x.used), x.paid_until > Date.now() ? 'পেইড ' + when(x.paid_until) + ' পর্যন্ত' : 'ফ্রি', x.blocked ? 'বন্ধ' : ''].filter(Boolean).join(', '))), h('button', { type: 'button', class: 'plain', onclick: async () => { if (await ask('১ মাস পেইড', `${x.username || x.email}-কে এক মাস পেইড দেবেন?`, 'হ্যাঁ, দিন', false)) { await run(() => api('admin/user', { id: x.id, months: 1 })); find(q); } } }, '+১ মাস'), h('button', { type: 'button', class: 'plain', onclick: async () => { if (await ask(x.blocked ? 'আবার চালু' : 'অ্যাকাউন্ট বন্ধ', x.blocked ? 'আবার লগইন করতে পারবেন।' : 'লগইন ও সিঙ্ক বন্ধ হবে, নোট মুছবে না।', x.blocked ? 'চালু করো' : 'বন্ধ করো')) { await run(() => api('admin/user', { id: x.id, blocked: !x.blocked })); find(q); } } }, x.blocked ? 'চালু' : 'বন্ধ')))); };
+  const rep = h('div', {}), reports = async () => { const x = await run(() => api('admin/reports')); if (!x) return; const do_ = async (id, block) => { if (await run(() => api('admin/share', { id, block }))) reports(); }; const W = { fake: 'প্রতারণা', false: 'ভুল উদ্ধৃতি', abuse: 'অশালীন', copy: 'অন্যের লেখা/নাম', other: 'অন্য' };
+    rep.replaceChildren(...x.list.length ? x.list.map(s => h('div', { class: 'pay' }, h('p', {}, h('a', { href: `https://${x.host}/${s.share}`, target: '_blank', rel: 'noopener', dir: 'auto' }, s.title || s.share), `, লেখক: ${s.name || s.username}`), h('p', {}, `${num(s.n)}টি অভিযোগ: ${s.reasons.split(',').map(k => W[k] || k).join(', ')}`), s.words.replace(/[ |]/g, '') ? h('p', { dir: 'auto' }, s.words) : null, h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => do_(s.share, false) }, 'সমস্যা নেই'), h('button', { type: 'button', class: 'danger', onclick: () => do_(s.share, true) }, 'পাতাটি বন্ধ করো')))) : [h('p', {}, 'কোনো অভিযোগ নেই।')]); };
+  const kill = h('input', { id: 'ad-kill', dir: 'ltr', placeholder: 'https://…' }), one = block => async () => { const id = /([A-Za-z0-9]{10})\/?$/.exec(kill.value.trim())?.[1]; if (!id) return toast('ছোট লিংকটি দিন (শেষে ১০ অক্ষরের কোড)'); if (await run(() => api('admin/share', { id, block }))) { toast(block ? 'বন্ধ হয়েছে' : 'আবার চালু হয়েছে'); reports(); } };
   const d = sheet('অ্যাডমিন', h('div', { class: 'sets' },
     h('section', { class: 'stats' }, [['মোট ব্যবহারকারী', num(r.stats.users)], ['গত ৭ দিনে সক্রিয়', num(r.stats.week)], ['পেইড', num(r.stats.paid)], ['মোট স্টোরেজ', size(r.stats.used)]].map(([l, v]) => h('div', {}, h('strong', {}, v), h('span', {}, l)))),
     h('section', {}, h('p', { class: r.backup && Date.now() - r.backup.at > 2 * 864e5 ? 'sy full' : '' }, 'সার্ভারের শেষ ব্যাকআপ: ' + (r.backup ? `${when(r.backup.at, true)} (${size(r.backup.size)})` : 'এখনো হয়নি, রোজ ভোরে নিজে হবে'))),
     h('section', {}, h('h3', {}, 'অপেক্ষমাণ পেমেন্ট'), pend.length ? pend.map(p => h('div', { class: 'pay' }, h('p', {}, h('strong', {}, who(p)), `, ${p.price}, ${t(p.method)}`), h('p', {}, 'TrxID: ', h('b', { dir: 'ltr' }, p.trx), ', প্রেরক: ', h('b', { dir: 'ltr' }, p.sender)), h('small', {}, when(p.created, true)), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => act(p.id, false) }, 'বাতিল'), h('button', { type: 'button', class: 'main', onclick: () => act(p.id, true) }, 'টাকা পেয়েছি, চালু করো')))) : h('p', {}, 'কোনো পেমেন্ট অপেক্ষায় নেই।')),
+    h('section', {}, h('h3', {}, 'শেয়ার করা নোটে অভিযোগ'), rep, h('div', { class: 'fields' }, h('label', { class: 'full' }, h('span', {}, 'লিংক দিয়ে পাতা বন্ধ বা চালু'), kill)), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: one(false) }, 'আবার চালু'), h('button', { type: 'button', class: 'danger', onclick: one(true) }, 'বন্ধ করো'))),
     h('section', {}, h('h3', {}, 'ব্যবহারকারী'), h('div', { class: 'fields' }, h('label', { class: 'full' }, h('span', {}, 'ইউজারনেম বা ইমেইলের শুরু'), h('input', { id: 'ad-q', dir: 'ltr', oninput: e => { clearTimeout(find.t); find.t = setTimeout(() => find(e.target.value.trim()), 300); } }))), users),
     h('section', {}, h('h3', {}, 'প্ল্যান ও পেমেন্ট নম্বর'), h('p', {}, 'দাম বা নম্বর খালি রাখলে সেটি ব্যবহারকারী দেখবেন না।'), h('div', { class: 'fields' }, inp('m1', '১ মাসের দাম', s.plans[0].price), inp('y1', '১ বছরের দাম', s.plans[1].price), inp('freeMB', 'ফ্রি সীমা (MB)', s.freeMB), inp('paidMB', 'পেইড সীমা (MB)', s.paidMB), inp('bkash', 'বিকাশ নম্বর', s.bkash), inp('nagad', 'নগদ নম্বর', s.nagad), inp('bank', 'ব্যাংক অ্যাকাউন্টের বিবরণ', s.bank, 'full')), err, h('div', { class: 'acts' }, h('button', { type: 'button', class: 'main', onclick: async () => { err.textContent = ''; const v = Object.fromEntries(Object.entries(F).map(([k, i]) => [k, i.value.trim()])); try { await api('admin/settings', { ...v, freeMB: +digits(v.freeMB), paidMB: +digits(v.paidMB) }); toast('সেভ হয়েছে'); d.close(); } catch (e) { err.textContent = why(e); } } }, 'সেভ করো')))), { class: 'big' });
-  find('');
+  find(''); reports();
 }

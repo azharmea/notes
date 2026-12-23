@@ -47,9 +47,9 @@ await e.call('email', { email: 'n@test.dev', password: 'otherpass1' }); ok((awai
   const run = await fetch(B + '/__scheduled?cron=17+1+*+*+*'); ok(run.ok, 'রাতের কাজ চলে');
   const get = k => execFileSync('npx', ['wrangler', 'r2', 'object', 'get', 'az-notes-files/' + k, '--local', '--persist-to', '.wrangler/test', '--file', path.join(dir, path.basename(k))], { stdio: 'pipe' });
   get(`backup/${day}/done.json`); const done = JSON.parse(fs.readFileSync(path.join(dir, 'done.json'))); for (let i = 1; i <= done.parts; i++) get(`backup/${day}/${String(i).padStart(4, '0')}.ndjson.gz`);
-  const fresh = new DatabaseSync(':memory:'); fresh.exec(fs.readFileSync('migrations/0001_init.sql', 'utf8')); let longest = 0; for (const s of toSQL(dir)) { longest = Math.max(longest, Buffer.byteLength(s)); fresh.exec(s); }
+  const fresh = new DatabaseSync(':memory:'); for (const m of fs.readdirSync('migrations').sort()) fresh.exec(fs.readFileSync('migrations/' + m, 'utf8')); let longest = 0; for (const s of toSQL(dir)) { longest = Math.max(longest, Buffer.byteLength(s)); fresh.exec(s); }
   const tab = (d, t) => JSON.stringify(d.prepare(`SELECT * FROM ${t} ORDER BY 1,2,3`).all().map(({ file, data, ...x }) => x)), live = db();
-  ok(['users', 'items', 'assets', 'payments'].every(t => tab(fresh, t) === tab(live, t)), 'ব্যাকআপ থেকে সব টেবিল হুবহু ফেরে'); live.close();
+  ok(['users', 'items', 'assets', 'payments', 'shares'].every(t => tab(fresh, t) === tab(live, t)), 'ব্যাকআপ থেকে সব টেবিল হুবহু ফেরে'); live.close();
   ok(JSON.parse(fresh.prepare("SELECT data FROM items WHERE id='big'").get().data).title === big && longest < 100000, 'বড় নোটও ব্যাকআপে পুরো আছে'); ok(!JSON.stringify(fs.readdirSync(dir)).includes('sessions') && done.count.users > 0 && (await e.call('asset/..%2f..%2fbackup')).s >= 400, 'ব্যাকআপ বাইরে থেকে খোলা যায় না');
 }
 ok((await e.call('delete-account', { password: 'x' })).s === 403 && (await e.call('delete-account', { password: 'otherpass1' })).s === 200 && !sql("SELECT 1 FROM users WHERE username='other'").length && !sql("SELECT 1 FROM items WHERE id='q1'").length, 'অ্যাকাউন্ট পুরো মোছে');

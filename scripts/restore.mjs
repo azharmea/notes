@@ -1,7 +1,7 @@
 // ব্যাকআপ থেকে SQL বানায়: node scripts/restore.mjs <নামানো ndjson.gz ফাইলের ফোল্ডার> > restore.sql
 // তারপর নতুন, খালি ডাটাবেসে migrations চালিয়ে: npx wrangler d1 execute <নাম> --remote --file restore.sql
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { pathToFileURL } from 'node:url';
-const COLS = { users: 'id username name email email_ok google pw seq used paid_until blocked created seen', payments: 'id user plan months price method trx sender status note created decided', items: 'user kind id seq rev gone data file size', assets: 'user id note type size', settings: 'k v' };
+const COLS = { users: 'id username name email email_ok google pw seq used paid_until blocked created seen bio', payments: 'id user plan months price method trx sender status note created decided', items: 'user kind id seq rev gone data file size', assets: 'user id note type size', shares: 'id user note mode slug title excerpt book shots lang file stamp hidden blocked created updated', settings: 'k v' };
 const q = v => v == null ? 'NULL' : typeof v === 'number' ? String(v) : "'" + String(v).replaceAll("'", "''") + "'";
 export function* toSQL(dir) {
   const files = fs.readdirSync(dir).filter(f => f.endsWith('.ndjson.gz')).sort(); if (!files.length) throw new Error('ব্যাকআপ ফাইল নেই');

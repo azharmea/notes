@@ -1,6 +1,6 @@
 // রোজ রাতে পুরো ডাটাবেসের কপি R2-তে (backup/তারিখ/...ndjson.gz), ১৪ দিন থাকে। ফেরাতে: scripts/restore.mjs
 import { notice } from './mail.js';
-const KEEP = 14, TABLES = { users: 'id', payments: 'id', items: 'rowid', assets: 'rowid' };
+const KEEP = 14, TABLES = { users: 'id', payments: 'id', items: 'rowid', assets: 'rowid', shares: 'id' };
 const zip = async s => new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
 
 export async function backup(env, day = new Date().toISOString().slice(0, 10)) {

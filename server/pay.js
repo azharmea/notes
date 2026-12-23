@@ -3,7 +3,7 @@ import { Bad, settings, text, limit, isAdmin, quota } from './util.js';
 import { who } from './auth.js';
 import { notice } from './mail.js';
 
-const admin = async (env, req) => { const u = await who(env, req); if (!isAdmin(env, u)) throw new Bad('none', 404); return u; };
+export const admin = async (env, req) => { const u = await who(env, req); if (!isAdmin(env, u)) throw new Bad('none', 404); return u; };
 const METHODS = ['bkash', 'nagad', 'bank'];
 export function addMonths(ts, n) { const d = new Date(ts), day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); return d.getTime(); }
 
