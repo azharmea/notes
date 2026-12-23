@@ -27,5 +27,5 @@ export async function backup(env, day = new Date().toISOString().slice(0, 10)) {
   return count;
 }
 export async function nightly(env) {
-  try { await backup(env); } catch (e) { console.error('backup', e.stack || e.message); await notice(env, env.ADMIN_EMAIL, 'ইলম দফতর: আজকের ব্যাকআপ হয়নি', `কারণ: ${e.message}\n\nCloudflare-এ az-notes Worker-এর লগ দেখুন।`).catch(() => {}); }
+  try { await backup(env); } catch (e) { console.error('backup', e.stack || e.message); await notice(env, env.ADMIN_EMAIL, 'ইলম দফতর: আজকের ব্যাকআপ হয়নি', `কারণ: ${e.message}\n\nCloudflare-এ notes Worker-এর লগ দেখুন।`).catch(() => {}); }
 }

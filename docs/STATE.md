@@ -17,7 +17,7 @@
 - প্রতি রিলিজে `package.json`-এর version বাড়ান।
 
 ## সার্ভার (server/)
-- একটি Worker `az-notes`, D1 `az-notes-db`, R2 `az-notes-files`, ইমেইল `EMAIL` বাইন্ডিং। ডিপ্লয়: `scripts/deploy.sh` (GitHub থেকে নিজে চলে)।
+- একটি Worker `notes` (notes.ilmchat-com.workers.dev), D1 `az-notes-db`, R2 `az-notes-files`, ইমেইল `EMAIL` বাইন্ডিং। ডিপ্লয়: `scripts/deploy.sh` (GitHub থেকে নিজে চলে)।
 - টোকেনের অনুমতি (Account): Workers Scripts Edit, D1 Edit, Workers R2 Storage Edit।
 - অ্যাডমিন = যার যাচাই করা ইমেইল `ADMIN_EMAIL` (wrangler.jsonc)।
 - ডাটাবেস বদলাতে নতুন ফাইল `migrations/0002_...sql`; পুরনো ফাইলে হাত দেবেন না।

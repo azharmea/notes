@@ -1,6 +1,6 @@
 {
   // একটিই Worker: অ্যাপের ফাইল (public/) ও /api দুটোই দেয়
-  "name": "az-notes",
+  "name": "notes",
   "main": "server/index.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
