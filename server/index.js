@@ -3,6 +3,7 @@ import { Bad, json } from './util.js';
 import { routes as auth } from './auth.js';
 import { routes as sync, asset } from './sync.js';
 import { routes as pay } from './pay.js';
+import { nightly } from './backup.js';
 const routes = { ...auth, ...sync, ...pay };
 
 export default {
@@ -27,8 +28,9 @@ export default {
       console.error(url.pathname, e.stack || e.message); return json({ error: 'server' }, 500);
     }
   },
-  async scheduled(_, env) { // রোজকার পরিষ্কার
+  async scheduled(_, env) { // রোজকার পরিষ্কার ও ব্যাকআপ
     const now = Date.now();
     await env.DB.batch([env.DB.prepare('DELETE FROM limits WHERE until<?').bind(now), env.DB.prepare('DELETE FROM codes WHERE expires<?').bind(now), env.DB.prepare('DELETE FROM sessions WHERE seen<?').bind(now - 400 * 864e5)]);
+    await nightly(env);
   },
 };

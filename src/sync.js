@@ -15,6 +15,8 @@ export async function api(path, body, raw) {
 }
 // H: app.js-এর সঙ্গে যোগাযোগ {flush, changed, state, wiped, toast}
 let H, acct = null, st = 'out', again = false, running = null, timer, last = 0;
+// gen: এখানে কিছু বদলালেই বাড়ে। clean: শেষ কোন gen পর্যন্ত সব পাঠানো হয়েছে। সমান হলে নোটগুলো পড়তেই হয় না, ব্যাটারি বাঁচে।
+let gen = 1, clean = 0, news = false, fullAt = 0;
 export const account = () => acct;
 export const state = () => st;
 const set = s => { if (st !== s) { st = s; H.state(); } };
@@ -74,6 +76,7 @@ async function applyRemote(it) {
 async function pull() {
   for (;;) {
     const r = await api('pull?since=' + acct.seq);
+    if (r.items.length) news = true;
     for (const it of r.items) { try { await applyRemote(it); } catch (e) { if (e instanceof ApiError) throw e; console.error('sync', it.kind, it.id, e); } if (again) return; }
     if (r.seq !== acct.seq) { acct.seq = r.seq; await saveAcct(); }
     if (!r.more) return;
@@ -126,21 +129,25 @@ export function sync() {
   if (!acct) return Promise.resolve();
   return running ??= lock(async () => {
     try {
-      let full = false, n = 0; do { again = false; await pull(); full = await push(); } while (again && ++n < 6);
-      const left = await pending(); set(full ? 'full' : left ? 'busy' : 'ok'); last = Date.now(); if (left && !full) schedule(3000);
+      const g = gen; news = false; again = false; await pull(); last = Date.now();
+      if (!news && !again && clean === g && !(st === 'full' && last - fullAt > 300e3)) { set(st === 'full' ? 'full' : 'ok'); return; }
+      let full = await push(), n = 0; while (again && ++n < 6) { again = false; await pull(); full = await push(); }
+      const left = await pending(); set(full ? 'full' : left ? 'busy' : 'ok'); if (full) fullAt = Date.now(); if (!left || full) clean = g; else timer = setTimeout(sync, 3000);
       images().catch(console.error);
     } catch (e) {
       if (e.code === 'wiped') { await db.wipe(); H.wiped(); return; }
+      if (e.code === 'slow') { set('busy'); slowUntil = Date.now() + (e.more.wait || 30) * 1000; return; }
       if (!(e instanceof ApiError)) console.error('sync', e);
       set(e.code === 'login' ? 'login' : 'offline');
     }
   }).finally(() => { running = null; tick(); });
 }
-export function schedule(ms = 1200) { if (!acct || st === 'login') return; clearTimeout(timer); timer = setTimeout(sync, ms); }
+let slowUntil = 0;
+export function schedule(ms = 1200) { gen++; if (!acct || st === 'login') return; clearTimeout(timer); timer = setTimeout(sync, ms); }
 // খোলা পর্দায় ৫ সেকেন্ড পরপর, অব্যবহৃত থাকলে ৩০ সেকেন্ড; পর্দা আড়ালে গেলে থেমে যায়
 let active = Date.now(); export const poke = () => { active = Date.now(); };
-function tick() { if (!acct || st === 'login') return; clearTimeout(timer); if (document.hidden) return; timer = setTimeout(sync, Date.now() - active < 120e3 ? 5000 : 30000); }
-export function wake() { if (acct && st !== 'login' && Date.now() - last > 1000) schedule(50); }
+function tick() { if (!acct || st === 'login') return; clearTimeout(timer); if (document.hidden) return; const quiet = Date.now() - active; timer = setTimeout(sync, Math.max(slowUntil - Date.now(), quiet < 120e3 ? 5000 : quiet < 600e3 ? 30000 : 120000)); }
+export function wake() { if (!acct || st === 'login' || Date.now() - last < 1000) return; if (st === 'full') fullAt = 0; clearTimeout(timer); timer = setTimeout(sync, 50); }
 
 // দুই ডিভাইসে আলাদা গোপন পাসওয়ার্ড থাকলে এই ডিভাইসের গোপন নোট অ্যাকাউন্টের চাবিতে নতুন করে এনক্রিপ্ট করা
 export const joining = () => db.get('kv', 'join');

@@ -30,7 +30,7 @@ try:
     g.screenshot(path='/tmp/s/2.png')
     g.locator('#title').focus(); g.keyboard.press('Home'); g.keyboard.type('বন্ধ'); ok(g.input_value('#title')=='বন্ধনিয়ত নিয়ে দরস','conjunct before a letter in title'); [g.keyboard.press('Backspace') for _ in range(4)]; g.fill('#title','নিয়ত নিয়ে দরস'); g.wait_for_timeout(600)
     # search
-    for q,w in(('الاعمال','নিয়ত নিয়ে দরস'),('রিয়াদুস ছালিহীন','নিয়ত নিয়ে দরস'),('زدني','কলমে স্বাগতম'),('নিওত','নিয়ত নিয়ে দরস')):
+    for q,w in(('الاعمال','নিয়ত নিয়ে দরস'),('রিয়াদুস ছালিহীন','নিয়ত নিয়ে দরস'),('زدني','ইলম দফতরে স্বাগতম'),('নিওত','নিয়ত নিয়ে দরস')):
         g.fill('#q',q); g.wait_for_timeout(300); ok(w in rt(),'search '+q)
     g.fill('#q','الاعمال'); g.wait_for_timeout(300); ok(g.locator('.row mark').count()>0,'highlight'); g.screenshot(path='/tmp/s/3.png'); g.fill('#q',''); g.wait_for_timeout(300)
     # exports

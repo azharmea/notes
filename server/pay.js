@@ -23,7 +23,8 @@ export const routes = {
   },
   async 'GET admin'(env, req) {
     await admin(env, req); const [p, c] = await env.DB.batch([env.DB.prepare("SELECT p.*, u.username, u.name, u.email FROM payments p LEFT JOIN users u ON u.id=p.user ORDER BY p.status='pending' DESC, p.created DESC LIMIT 100"), env.DB.prepare('SELECT COUNT(*) AS users, COALESCE(SUM(used),0) AS used, COALESCE(SUM(paid_until>?1),0) AS paid, COALESCE(SUM(seen>?1-604800000),0) AS week FROM users').bind(Date.now())]);
-    return { payments: p.results, stats: c.results[0], settings: await settings(env) };
+    const b = await env.DB.prepare("SELECT v FROM settings WHERE k='backup'").first();
+    return { payments: p.results, stats: c.results[0], settings: await settings(env), backup: b ? JSON.parse(b.v) : null };
   },
   async 'GET admin/users'(env, req) { // শুধু অ্যাকাউন্টের তথ্য; নোটের লেখা অ্যাডমিনও দেখতে পান না
     await admin(env, req); const q = (new URL(req.url).searchParams.get('q') || '').toLowerCase().slice(0, 100).replace(/[\\%_]/g, '\\$&') + '%';

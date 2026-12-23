@@ -1,7 +1,8 @@
-// কলম: মূল অ্যাপ। বাম দিকে ভাণ্ডার, মাঝে তালিকা, ডানে লেখার পাতা ও হাশিয়া (উৎস)।
+// ইলম দফতর: মূল অ্যাপ। বাম দিকে ভাণ্ডার, মাঝে তালিকা, ডানে লেখার পাতা ও হাশিয়া (উৎস)।
 import * as db from './db.js';
 import * as C from './crypto.js';
-import { search, mark, forget, fold } from './search.js';
+import { shrink } from './image.js';
+import { search, mark, forget, fold, warm } from './search.js';
 import { t, num, when, setLang, LANGS } from './i18n.js';
 import { h, icon, btn, toast, sheet, ask, form, menu } from './ui.js';
 import { makeEditor, emptyDoc, digest, plain, render, dirOf, setAssetLoader, assetUrl, mapImages, HAS, GAP, BN, swapDoc } from './editor.js';
@@ -81,7 +82,7 @@ function drawSide() {
   for (const n of ns) for (const x of n.tags) tags.set(x, (tags.get(x) || 0) + 1);
   const item = (type, ic, label, count, key) => h('button', { type: 'button', class: 'nav', 'aria-current': v.type === type && v.key === key ? 'page' : null, onclick: () => go({ type, key }) }, typeof ic === 'string' ? icon(ic) : ic, h('span', { dir: 'auto' }, label), count ? h('b', {}, num(count)) : null);
   $('side').replaceChildren(
-    h('div', { class: 'brand' }, h('span', { class: 'mark' }, icon('logo')), h('strong', {}, t('app')), btn('x', t('close'), () => document.body.classList.remove('drawer'), { class: 'ib only-drawer' })),
+    h('div', { class: 'brand' }, h('span', { class: 'mark' }, icon('logo')), h('strong', {}, t('app'), h('small', {}, t('tagline'))), btn('x', t('close'), () => document.body.classList.remove('drawer'), { class: 'ib only-drawer' })),
     h('nav', {},
       item('all', 'notebook', t('all'), ns.length), item('pinned', 'pin', t('pinned'), ns.filter(n => n.pin).length), item('kitab', 'book', t('kitab'), books().length),
       item('secret', S.key ? 'unlock' : 'lock', t('secret'), ns.filter(n => n.enc).length), item('trash', 'trash', t('trash'), S.notes.size - ns.length),
@@ -159,7 +160,7 @@ let opening = 0;
 async function leave() {
   await commit(); const id = S.cur, n = S.notes.get(id);
   S.ed?.destroy(); S.ed = null; S.cur = null; S.dirty = false;
-  if (n && !n.enc && !n.deleted && !n.title && !n.text.trim() && !n.assets.length && (n.doc.content?.length || 0) <= 1 && !(await db.byNote('versions', id)).length) { await db.purge(id); S.notes.delete(id); }
+  if (n && !n.enc && !n.deleted && !n.title && !n.text.trim() && !n.assets.length && (n.doc.content?.length || 0) <= 1 && !(await db.byNote('versions', id)).length) { await db.purge(id); S.notes.delete(id); Y.schedule(); }
 }
 async function openNote(id, { fresh, stay } = {}) {
   const turn = ++opening; let n = S.notes.get(id); if (!n) return;
@@ -293,9 +294,7 @@ function addImages(files) {
   files = files.filter(f => f.type.startsWith('image/')); if (!files.length || !S.ed?.isEditable) return false;
   const id = S.cur, ed = S.ed;
   (async () => { for (const f of files) try {
-    const bmp = await createImageBitmap(f), k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height)), cv = h('canvas', {}); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
-    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
-    const blob = await new Promise(r => cv.toBlob(r, 'image/webp', .86)); let src;
+    const blob = await shrink(f); let src;
     if (S.notes.get(id)?.enc) src = 'data:' + blob.type + ';base64,' + C.b64(await blob.arrayBuffer());
     else { const a = { id: db.uid(), note: id, blob }; try { await db.put('assets', a); } catch (e) { return fail(e); } src = 'asset:' + a.id; }
     if (S.ed === ed) ed.chain().focus().setImage({ src }).createParagraphNear().run();
@@ -364,6 +363,20 @@ async function backup() {
 }
 function restore() { const f = h('input', { type: 'file', accept: '.json,application/json', onchange: async () => { if (!f.files[0]) return; await commit(); try { const r = await readBackup(await f.files[0].text()); const cur = S.cur; await load(); if (cur && S.notes.has(cur)) await openNote(cur, { stay: true }); draw(); tell({ all: 1 }); document.querySelector('dialog')?.close(); toast(`${t('backOk')} ${num(r.done)}` + (r.skipped ? `. ${t('backSkip')} ${num(r.skipped)}` : ''), null, null, 9000); } catch (e) { if (e.message === 'bad') toast(t('badBack')); else fail(e); } } }); f.click(); }
 
+// Google Keep ও অন্য ফাইল থেকে নোট আনা
+function bring() {
+  const say = h('p', { class: 'sy', role: 'status' }), f = h('input', { type: 'file', multiple: true, accept: '.zip,.json,.txt,.md,application/zip,application/json,text/plain,text/markdown', hidden: true, onchange: async () => {
+    const files = [...f.files]; f.value = ''; if (!files.length) return; go.disabled = true; say.textContent = t('bringRead'); await commit();
+    try {
+      const { importFiles } = await import('./import.js'), r = await importFiles(files, (a, b) => { say.textContent = `${num(a)} / ${num(b)}`; });
+      await load(); warm(live()); tell({ all: 1 }); draw(); go.disabled = false;
+      if (!r.added && !r.had) { say.textContent = t('bringNone'); return; }
+      d.close(); toast([`${t('bringOk')} ${num(r.added)}`, r.had && `${t('bringHad')} ${num(r.had)}`, r.failed && `${t('bringBad')} ${num(r.failed)}`].filter(Boolean).join('. '), null, null, 10000);
+    } catch (e) { go.disabled = false; say.textContent = ''; fail(e); }
+  } }), go = h('button', { type: 'button', class: 'main', onclick: () => f.click() }, t('bringPick'));
+  const d = sheet(t('bring'), [h('ol', { class: 'steps' }, [1, 2, 3].map(i => h('li', {}, i === 1 ? [h('a', { href: 'https://takeout.google.com', target: '_blank', rel: 'noopener', dir: 'ltr' }, 'takeout.google.com'), ' ', t('bring1')] : t('bring' + i)))), h('p', {}, t('bringTxt')), say, f, h('div', { class: 'acts' }, go)]);
+}
+
 /* ---------- সেটিংস ও পিন ---------- */
 function apply() {
   const p = S.prefs, r = document.documentElement; setLang(p.lang); r.dataset.size = p.size;
@@ -378,8 +391,9 @@ async function settings() {
   const d = sheet(t('settings'), h('div', { class: 'sets' },
     h('section', {}, h('h3', {}, t('language')), seg('lang', Object.entries(LANGS))), h('section', {}, h('h3', {}, t('theme')), seg('theme', ['auto', 'light', 'dark'].map(x => [x, t(x)]))), h('section', {}, h('h3', {}, t('size')), seg('size', ['small', 'medium', 'large'].map(x => [x, t(x)]))),
     h('section', {}, h('h3', {}, t('backup')), h('p', {}, t(Y.account() ? 'backWhy2' : 'backWhy')), h('p', {}, t('last') + ' ' + (S.lastBackup ? when(S.lastBackup, true) : t('never'))), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: restore }, t('backPut')), h('button', { type: 'button', class: 'main', onclick: () => { d.close(); backup(); } }, t('backGet')))),
+    h('section', {}, h('h3', {}, t('bring')), h('p', {}, t('bringWhy')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); bring(); } }, t('bringOpen')))),
     h('section', {}, h('h3', {}, t('appLock')), h('p', {}, t('lockWhy')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); pin ? pinOff() : pinOn(); } }, t(pin ? 'offPin' : 'setPin')))),
-    installer ? h('section', {}, h('button', { type: 'button', class: 'main', onclick: () => { d.close(); installer.prompt(); installer = null; } }, t('install'))) : null), { class: 'side-sheet' });
+    installer ? h('section', {}, h('button', { type: 'button', class: 'main', onclick: () => { d.close(); installer.prompt(); installer = null; } }, t('install'))) : null, h('p', { class: 'by' }, t('by'))), { class: 'side-sheet' });
 }
 const latin = s => fold(s).out;
 const pinField = (k, l) => ({ k, label: l, type: 'password', inputmode: 'numeric', autocomplete: 'off', w: 'full' });
@@ -427,7 +441,7 @@ A.setup({ draw, flush: commit, wiped: () => location.reload(), closeAll: async (
 function shell() {
   $('app').replaceChildren(h('aside', { id: 'side' }), h('div', { class: 'veil', onclick: () => document.body.classList.remove('drawer') }),
     h('section', { id: 'pane' }, h('header', {}, btn('menu', t('menu'), () => document.body.classList.add('drawer'), { class: 'ib only-drawer' }), h('h1', { id: 'ltitle' }), h('button', { type: 'button', class: 'main newb', id: 'new', onclick: newNote }, icon('plus'), h('span', {}, t('newNote')))),
-      h('label', { class: 'find' }, icon('search'), h('input', { id: 'q', type: 'search', dir: 'auto', placeholder: t('search'), 'aria-label': t('search'), autocomplete: 'off', oninput: e => { S.q = e.target.value; S.limit = 80; clearTimeout(S.qt); S.qt = setTimeout(drawList, 90); } })), h('div', { id: 'list', onscroll: e => { const l = e.target; if (S.more && l.scrollTop + l.clientHeight > l.scrollHeight - 500) { S.limit += 80; drawList(); } } })),
+      h('label', { class: 'find' }, icon('search'), h('input', { id: 'q', type: 'search', dir: 'auto', placeholder: t('search'), 'aria-label': t('search'), autocomplete: 'off', oninput: e => { S.q = e.target.value; S.limit = 30; clearTimeout(S.qt); S.qt = setTimeout(drawList, 90); } })), h('div', { id: 'list', onscroll: e => { const l = e.target; if (S.more && l.scrollTop + l.clientHeight > l.scrollHeight - 500) { S.limit += 80; drawList(); } } })),
     h('main', { id: 'page' }));
   $('q').value = S.q; new ResizeObserver(hashiya).observe($('page'));
 }
@@ -442,7 +456,7 @@ async function seed() {
     { type: 'blockquote', content: [p('رَبِّ زِدْنِي عِلْمًا', { type: 'cite', attrs: { book: 'আল-কুরআনুল কারীম', author: '', vol: '', page: '', pub: '', note: 'সূরা ত্ব-হা, আয়াত ১১৪' } })] },
     p('উপরের আয়াতাংশের পাশে ছোট নম্বরটি একটি ', b('উৎস'), '। চাপ দিলে কিতাবের নাম, খণ্ড ও পৃষ্ঠা বদলানো যায়।'), p('Search ignores harakat: type ', b('زدني', 'highlight'), ' or even a slightly wrong spelling, and this note still appears.'),
     { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'শুরু করার জন্য' }] }, { type: 'taskList', content: [task('এই নোটটি পড়া', true), task('নতুন নোট খুলে কিছু লেখা'), task('একটি কিতাবের উৎস যোগ করা'), task('সেটিংস থেকে প্রথম ব্যাকআপ নেওয়া')] }] };
-  const n = { ...blank(), id: 'welcome', title: 'কলমে স্বাগতম', doc, ...digest(doc), pin: true, color: 1 }; await db.saveNote(n, 0, null); await db.put('kv', Date.now(), 'firstRun');
+  const n = { ...blank(), id: 'welcome', title: 'ইলম দফতরে স্বাগতম', doc, ...digest(doc), pin: true, color: 1 }; await db.saveNote(n, 0, null); await db.put('kv', Date.now(), 'firstRun');
 }
 async function recoverDraft() {
   let d; try { d = JSON.parse(localStorage.getItem('qalam-draft')); } catch {} if (!d) return;
@@ -456,7 +470,7 @@ async function boot() {
   if (!await db.get('kv', 'firstRun')) await seed();
   await load(); shell(); blankPage(); await recoverDraft();
   for (const n of [...S.notes.values()]) if (n.deleted && Date.now() - n.deleted > 30 * DAY) await wipe(n.id);
-  draw(); document.body.classList.add('ready');
+  draw(); document.body.classList.add('ready'); warm(live());
   if (innerWidth >= 1100) { const f = picked()[0]; if (f && !f.enc) openNote(f.id); }
   document.addEventListener('visibilitychange', () => document.hidden && draft()); addEventListener('pagehide', draft);
   addEventListener('popstate', () => { if (document.body.classList.contains('reading')) closeNote(true); });

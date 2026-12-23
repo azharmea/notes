@@ -49,30 +49,67 @@ export function distance(a, b, max) {
   return p[b.length];
 }
 const slack = q => q.length < 4 ? 0 : q.length < 8 ? 1 : 2;
-function near(q, list) {
-  const k = slack(q); if (!k) return null;
-  for (const w of list) {
-    if (distance(q, w, k) <= k) return w;
-    if (w.length > q.length && distance(q, w.slice(0, q.length), k) <= k) return w.slice(0, q.length);
+// fold().out-এর দ্রুত রূপ: অবস্থানের মানচিত্র লাগে না বলে টেবিল দেখে সরাসরি বদলায়
+const FAST = new Uint16Array(65536);
+for (let i = 1; i < 65536; i++) FAST[i] = i;
+for (let i = 1; i < 0x2100; i++) { const c = String.fromCharCode(i); if (HARAKAT.test(c)) FAST[i] = 0; else { const o = fold(c).out; FAST[i] = o.length === 1 ? o.charCodeAt(0) : o.length ? 1 : 0; } }
+for (const c in M) FAST[c.charCodeAt(0)] = M[c].length === 1 ? M[c].charCodeAt(0) : M[c].length ? 1 : 0; // 1 = এক অক্ষর থেকে একাধিক
+let buf = new Uint16Array(4096);
+export function foldText(s) {
+  const n = s.length; if (buf.length < n * 3) buf = new Uint16Array(n * 3 + 1024);
+  let k = 0;
+  for (let i = 0; i < n; i++) {
+    const c = s.charCodeAt(i);
+    if (c > 0x9a0 && c < 0x9e0 && s.charCodeAt(i + 1) === 0x9bc) { // নুকতা
+      if (c === 0x9a1 || c === 0x9a2) { buf[k++] = 0x9b0; i++; continue; }
+      if (c === 0x9af) { buf[k++] = 0x9df; i++; continue; }
+    }
+    const m = FAST[c]; if (m === 0) continue;
+    if (m !== 1) { buf[k++] = m; continue; }
+    const x = c < 0x2100 || s[i] in M ? fold(s[i]).out : s[i].toLowerCase(); for (let q = 0; q < x.length; q++) buf[k++] = x.charCodeAt(q);
   }
-  return null;
+  let out = ''; for (let i = 0; i < k; i += 8192) out += String.fromCharCode.apply(null, buf.subarray(i, Math.min(k, i + 8192)));
+  return out;
 }
 
-const cache = new Map(); // id -> {rev, title, body, extra, words}
+const cache = new Map(); // id -> {key, title, body, extra, worded}
+const vocab = new Map(); // সব নোটের আলাদা আলাদা শব্দ -> অক্ষরের ছাপ; ভুল বানান শুধু এখানে মেলানো হয়, তাই দ্রুত
+const maskOf = w => { let m = 0; for (let i = 0; i < w.length; i++) m |= 1 << (w.charCodeAt(i) & 31); return m; };
+const bits = m => { let n = 0; while (m) { m &= m - 1; n++; } return n; };
 export function forget(id) { cache.delete(id); }
 function indexOf(n) {
-  const key = n.rev + '|' + n.title + '|' + (n.tags || []).join();
+  const key = n.rev + '|' + n.updated + '|' + n.title + '|' + (n.tags || []).join();
   let e = cache.get(n.id);
   if (e?.key === key) return e;
-  const title = fold(n.title || '').out, body = fold(n.text || '').out;
-  const extra = fold([...(n.tags || []), ...(n.cites || []).flatMap(c => [c.book, c.author])].join(' ')).out;
-  cache.set(n.id, e = { key, title, body, extra, words: null });
+  const title = foldText(n.title || ''), body = foldText(n.text || '');
+  const extra = foldText([...(n.tags || []), ...(n.cites || []).flatMap(c => [c.book, c.author])].join(' '));
+  cache.set(n.id, e = { key, title, body, extra, worded: false });
   return e;
+}
+function addWords(e) { if (e.worded) return; e.worded = true; for (const w of words(e.title + ' ' + e.extra + ' ' + e.body)) if (!vocab.has(w)) vocab.set(w, maskOf(w)); }
+// অবসরে একটু একটু করে সূচি বানিয়ে রাখা, যাতে প্রথম সার্চেও অপেক্ষা না লাগে
+let warming = 0;
+export function warm(notes) {
+  const turn = ++warming, list = [...notes]; let i = 0;
+  const later = globalThis.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 2000 }) : f => setTimeout(f, 30);
+  const step = () => { if (turn !== warming) return; const end = performance.now() + 8; while (i < list.length && performance.now() < end) { const n = list[i++]; if (!n.enc) addWords(indexOf(n)); } if (i < list.length) later(step); };
+  later(step);
+}
+function similar(q) {
+  const k = slack(q); if (!k) return [];
+  const m = maskOf(q), found = new Set();
+  for (const [w, wm] of vocab) {
+    if (w.length < q.length - k || bits(m & ~wm) > k) continue;
+    if (w.length <= q.length + k && distance(q, w, k) <= k) found.add(w);
+    else if (w.length > q.length) { const p = w.slice(0, q.length); if (distance(q, p, k) <= k) found.add(p); }
+    if (found.size > 60) break;
+  }
+  return [...found];
 }
 export function search(notes, query) {
   const qs = words(fold(query).out);
   if (!qs.length) return [];
-  const run = fuzzy => {
+  const run = near => {
     const res = [];
     for (const n of notes) {
       if (n.enc) continue;
@@ -82,10 +119,7 @@ export function search(notes, query) {
         if (e.title.includes(q)) s += 6;
         if (e.extra.includes(q)) s += 4;
         if (e.body.includes(q)) s += 2;
-        if (!s && fuzzy) {
-          e.words ??= [...new Set(words(e.title + ' ' + e.extra + ' ' + e.body))];
-          hit = near(q, e.words); if (hit) s = 1;
-        }
+        if (!s && near) { hit = near.get(q).find(w => e.title.includes(w) || e.extra.includes(w) || e.body.includes(w)); if (hit) s = 1; }
         if (!s) { score = 0; break; }
         score += s; hits.push(hit);
       }
@@ -93,10 +127,12 @@ export function search(notes, query) {
     }
     return res.sort((a, b) => b.score - a.score || b.note.updated - a.note.updated);
   };
-  const exact = run(false);
+  const exact = run(null);
   if (exact.length >= 3) return exact;
+  for (const n of notes) if (!n.enc) addWords(indexOf(n));
+  const near = new Map(qs.map(q => [q, similar(q)]));
   const seen = new Set(exact.map(r => r.note.id));
-  return [...exact, ...run(true).filter(r => !seen.has(r.note.id))];
+  return [...exact, ...run(near).filter(r => !seen.has(r.note.id))];
 }
 // মূল লেখাকে [অংশ, মিলেছে কি না] টুকরায় ভাগ করে
 export function mark(text, hits, around = 0) {

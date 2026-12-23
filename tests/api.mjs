@@ -42,5 +42,15 @@ let nonce, claims; http.createServer((q, s) => { let d = ''; q.on('data', x => d
 const goog = async (d, cl, st) => { const u = new URL((await d.call('google')).to), q = u.searchParams; nonce = q.get('nonce'); claims = cl; return (await d.call(`google/back?code=1&state=${st || q.get('state')}`)).to; };
 const g = new Dev; ok(await goog(g, { sub: '1', email: 'boss@test.dev', email_verified: true }) === '/?login=ok' && (await g.call('me')).me.username === 'azhar.1', 'Google একই যাচাই করা ইমেইলে যুক্ত হয়'); const g2 = new Dev; ok(await goog(g2, { sub: '2', email: 'n@test.dev', email_verified: true, name: 'নতুন' }) === '/?login=ok' && (await g2.call('me')).me.name === 'নতুন', 'Google নতুন অ্যাকাউন্ট'); ok(await goog(new Dev, { sub: '3' }, 'bad') === '/?login=fail' && await goog(new Dev, { sub: '3', aud: 'evil' }) === '/?login=fail' && await goog(new Dev, { sub: '3', nonce: 'zz' }) === '/?login=fail', 'নকল Google উত্তর বাতিল');
 await e.call('email', { email: 'n@test.dev', password: 'otherpass1' }); ok((await e.call('verify', { code: codeOf('n@test.dev') })).error === 'mailused', 'অন্যের ইমেইল নেওয়া যায় না');
+{ // ব্যাকআপ, তারপর খালি ডাটাবেসে ফেরানো
+  const { toSQL } = await import('../scripts/restore.mjs'), { execFileSync } = await import('node:child_process'), dir = fs.mkdtempSync('/tmp/bk-'), day = new Date().toISOString().slice(0, 10);
+  const run = await fetch(B + '/__scheduled?cron=17+1+*+*+*'); ok(run.ok, 'রাতের কাজ চলে');
+  const get = k => execFileSync('npx', ['wrangler', 'r2', 'object', 'get', 'az-notes-files/' + k, '--local', '--persist-to', '.wrangler/test', '--file', path.join(dir, path.basename(k))], { stdio: 'pipe' });
+  get(`backup/${day}/done.json`); const done = JSON.parse(fs.readFileSync(path.join(dir, 'done.json'))); for (let i = 1; i <= done.parts; i++) get(`backup/${day}/${String(i).padStart(4, '0')}.ndjson.gz`);
+  const fresh = new DatabaseSync(':memory:'); fresh.exec(fs.readFileSync('migrations/0001_init.sql', 'utf8')); let longest = 0; for (const s of toSQL(dir)) { longest = Math.max(longest, Buffer.byteLength(s)); fresh.exec(s); }
+  const tab = (d, t) => JSON.stringify(d.prepare(`SELECT * FROM ${t} ORDER BY 1,2,3`).all().map(({ file, data, ...x }) => x)), live = db();
+  ok(['users', 'items', 'assets', 'payments'].every(t => tab(fresh, t) === tab(live, t)), 'ব্যাকআপ থেকে সব টেবিল হুবহু ফেরে'); live.close();
+  ok(JSON.parse(fresh.prepare("SELECT data FROM items WHERE id='big'").get().data).title === big && longest < 100000, 'বড় নোটও ব্যাকআপে পুরো আছে'); ok(!JSON.stringify(fs.readdirSync(dir)).includes('sessions') && done.count.users > 0 && (await e.call('asset/..%2f..%2fbackup')).s >= 400, 'ব্যাকআপ বাইরে থেকে খোলা যায় না');
+}
 ok((await e.call('delete-account', { password: 'x' })).s === 403 && (await e.call('delete-account', { password: 'otherpass1' })).s === 200 && !sql("SELECT 1 FROM users WHERE username='other'").length && !sql("SELECT 1 FROM items WHERE id='q1'").length, 'অ্যাকাউন্ট পুরো মোছে');
 ok(real().every(x => x.used === x.sum), 'শেষেও হিসাব মেলে'); console.log('FAILED', bad); process.exit(bad ? 1 : 0);

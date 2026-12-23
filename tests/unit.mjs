@@ -1,4 +1,4 @@
-import { fold, search, mark, distance } from '../src/search.js';
+import { fold, foldText, search, mark, distance } from '../src/search.js';
 import * as C from '../src/crypto.js';
 let bad = 0; const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) bad++; };
 const n = (id, title, text) => ({ id, rev: 1, title, text, updated: +id, tags: [], cites: [] });
@@ -10,6 +10,7 @@ ok(f('الأَعمالُ') === '1', 'হরকতসহ খোঁজ'); ok(f('�
 ok(f('পেয়াজ') === '2', 'চন্দ্রবিন্দু ছাড়া'); ok(f('5 কেজি') === '2' && f('٥') === '2', 'তিন রকম সংখ্যা'); ok(f('বারি') === '3', 'ড়/র'); ok(f('সিক্ষা') === '3', 'শ/স');
 ok(f('ধরম') === '3', 'যুক্তাক্ষর'); ok(f('resume') === '4', 'accent'); ok(f('techer') === '4', 'ইংরেজি ভুল বানান'); ok(f('নির্ভড়') === '1', 'বাংলা ভুল'); ok(f('xyzzy') === '', 'অমিল');
 ok(fold('বাড়ি').out === fold('বাড়ি'.normalize('NFC')).out && fold('বা\u09dcি').out === fold('বাড\u09bcি').out, 'ড় দুই এনকোডিং');
+{ const P = 'অআইঈঋএকখডঢণনতৎশষসযজািীুূৃেোৌ্ঁংঃ\u09bc\u09dc\u09dd\u09df০৯।,ءأإآاةهىيیكکـًٌَُِّْٰ٠٩۵ABCéÜñŁß -\n\u200c\u200d😀ﷺ'; let same = true; for (let i = 0; i < 4000; i++) { let s = ''; for (let k = 0; k < 24; k++) s += P[Math.random() * P.length | 0]; if (fold(s).out !== foldText(s)) { same = false; console.log(JSON.stringify([s, fold(s).out, foldText(s)])); break; } } ok(same, 'দ্রুত fold হুবহু একই ফল দেয়'); }
 const m = mark(N[0].text, ['الاعمال']); ok(m.some(p => p[1] && p[0].startsWith('الْأَعْمَالُ')), 'হাইলাইট মূল লেখায়'); ok(m.map(p => p[0]).join('') === N[0].text, 'লেখা অক্ষত');
 ok(distance('ab', 'ba', 2) === 1, 'অদলবদল');
 const { vault, code, key } = await C.createVault('সোনা1234'); const e = await C.encrypt(key, { a: 'গোপন' });
