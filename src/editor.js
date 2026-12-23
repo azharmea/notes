@@ -83,7 +83,7 @@ let loadAsset = async () => null;
 export const setAssetLoader = f => { loadAsset = f; };
 export async function assetUrl(src) {
   if (!src?.startsWith('asset:')) return /^data:image\/(png|jpeg|webp|gif);/.test(src || '') ? src : '';
-  if (!urls.has(src)) { const a = await loadAsset(src.slice(6)); if (!a) return ''; urls.set(src, URL.createObjectURL(a.blob)); }
+  if (!urls.has(src)) { const a = await loadAsset(src.slice(6)).catch(() => null); if (!a) return ''; urls.set(src, URL.createObjectURL(a.blob)); }
   return urls.get(src);
 }
 const Img = Image.extend({
@@ -115,6 +115,11 @@ export function makeEditor({ el, doc, editable, placeholder, onChange, onSelect,
     },
     onUpdate: onChange, onSelectionUpdate: onSelect, onTransaction: onSelect,
   });
+}
+// অন্য ডিভাইস থেকে আসা লেখা বসানো, কার্সর যেখানে ছিল সেখানেই রেখে
+export function swapDoc(ed, doc) {
+  const { from, to } = ed.state.selection; ed.commands.setContent(doc, { emitUpdate: false });
+  const m = ed.state.doc.content.size; try { ed.commands.setTextSelection({ from: Math.min(from, m), to: Math.min(to, m) }); } catch {}
 }
 // ডকুমেন্ট থেকে সাধারণ লেখা, উৎস ও ছবির তালিকা
 export function digest(doc) {

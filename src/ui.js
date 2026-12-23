@@ -38,7 +38,7 @@ export const ask = (title, text, yes, danger = true) => new Promise(ok => {
   const d = sheet(title, [h('p', {}, text), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => d.close() }, t('cancel')), h('button', { type: 'button', class: danger ? 'danger' : 'main', onclick: () => { v = true; d.close(); } }, yes))], { onclose: () => ok(v) });
 });
 // fields: [{k,label,type,value,...}], check(values) ভুল থাকলে লেখা ফেরত দেয়
-export const form = (title, { why, fields, yes = t('save'), check, extra, hard }) => new Promise(ok => {
+export const form = (title, { why, top, fields, yes = t('save'), check, extra, second, foot, hard }) => new Promise(ok => {
   let out = null;
   const err = h('p', { class: 'err', role: 'alert' }), inp = {};
   const go = h('button', { class: 'main' }, yes);
@@ -50,8 +50,8 @@ export const form = (title, { why, fields, yes = t('save'), check, extra, hard }
     go.disabled = false;
     if (bad) { err.textContent = bad; return; }
     out = v; d.close();
-  } }, why && h('p', {}, why), h('div', { class: 'fields' }, fields.map(({ k, label, w, list, ...a }) => h('label', { class: w || '' }, h('span', {}, label), inp[k] = h('input', { dir: 'auto', autocomplete: 'off', ...a, list: undefined }), list && (() => { const id = 'dl-' + k; inp[k].setAttribute('list', id); return h('datalist', { id }, list.map(v => h('option', { value: v }))); })()))), err,
-    h('div', { class: 'acts' }, extra && h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); extra[1](); } }, extra[0]), !hard && h('button', { type: 'button', class: 'plain', onclick: () => d.close() }, t('cancel')), go));
+  } }, top, why && h('p', {}, why), h('div', { class: 'fields' }, fields.map(({ k, label, w, list, ...a }) => h('label', { class: w || '' }, h('span', {}, label), inp[k] = h('input', { dir: 'auto', autocomplete: 'off', ...a, list: undefined }), list && (() => { const id = 'dl-' + k; inp[k].setAttribute('list', id); return h('datalist', { id }, list.map(v => h('option', { value: v }))); })()))), err,
+    h('div', { class: 'acts' }, extra && h('button', { type: 'button', class: 'plain', onclick: () => { extra[1](); d.close(); } }, extra[0]), !hard && h('button', { type: 'button', class: 'plain', onclick: () => d.close() }, t('cancel')), go), second && h('button', { type: 'button', class: 'plain wide2', onclick: () => { second[1](); d.close(); } }, second[0]), foot);
   const d = sheet(title, f, { hard, onclose: () => ok(out) });
   Object.values(inp)[0]?.focus();
 });

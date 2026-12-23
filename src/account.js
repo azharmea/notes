@@ -1,0 +1,111 @@
+// অ্যাকাউন্টের পর্দা: লগইন, ইমেইল যাচাই, ডিভাইস, পেইড প্ল্যান
+import * as db from './db.js';
+import * as Y from './sync.js';
+import { api } from './sync.js';
+import { t, num, when, lang } from './i18n.js';
+import { h, icon, toast, sheet, ask, form } from './ui.js';
+
+let X; // app.js দেয়: {draw, flush, wiped, reload}
+export const setup = x => { X = x; };
+const why = e => { const k = 'e_' + e.code; const m = t(k); return (m === k ? t('e_server') : m) + (e.more?.wait ? ' ' + num(e.more.wait) : ''); };
+const go = f => async v => { try { return await f(v) || ''; } catch (e) { if (!e.code) console.error(e); return why(e); } };
+const run = async f => { try { return await f(); } catch (e) { toast(why(e)); } };
+const pw = (k, label, ac) => ({ k, label, type: 'password', autocomplete: ac, w: 'full' });
+const me = () => Y.account()?.me;
+export const size = b => b < 1048576 ? num(Math.ceil(b / 1024)) + ' KB' : b < 1073741824 ? num(+(b / 1048576).toFixed(1)) + ' MB' : num(+(b / 1073741824).toFixed(1)) + ' GB';
+
+let google = false;
+async function entered(m, mailed) {
+  const a = Y.account();
+  if (a && a.id !== m.id) { // এই ডিভাইসে অন্য কারও নোট আছে: মেশানো যাবে না
+    if (!await ask(t('otherAcct'), t('otherAcctQ'), t('otherYes'))) { await api('logout', {}).catch(() => {}); return false; }
+    await X.closeAll(); await db.wipe(); X.reset();
+  }
+  await Y.begin(m); toast(t('signedIn')); X.draw(); if (mailed) verify();
+  return true;
+}
+const googleBtn = () => google && h('div', { class: 'gwrap' }, h('a', { class: 'google', href: '/api/google', onclick: () => X.flush() }, icon('google'), h('span', {}, t('withGoogle'))), h('div', { class: 'or' }, h('span', {}, t('or'))));
+export async function signIn() {
+  await run(async () => { google = (await api('me')).google; });
+  let r, flip; const v = await form(t('signIn'), { top: googleBtn(), yes: t('signIn'), fields: [{ k: 'username', label: t('userOrMail'), autocomplete: 'username', autocapitalize: 'none', dir: 'ltr', w: 'full' }, pw('password', t('pass'), 'current-password')], check: go(async v => { r = await api('login', v); }), extra: [t('forgot'), () => { flip = forgot; }], second: [t('noAcct'), () => { flip = signUp; }] });
+  if (flip) return flip(); if (v) await entered(r.me);
+}
+export async function signUp() {
+  let r, flip; const v = await form(t('signUp'), { top: googleBtn(), yes: t('signUp'), fields: [{ k: 'username', label: t('username'), autocomplete: 'username', autocapitalize: 'none', dir: 'ltr', w: 'full', placeholder: 'abdullah.92' }, pw('password', t('passNew'), 'new-password'), { k: 'email', label: t('emailOpt'), type: 'email', autocomplete: 'email', dir: 'ltr', w: 'full' }], check: go(async v => { if (v.password.length < 8) return t('short'); r = await api('signup', { ...v, lang: lang() }); }), second: [t('haveAcct'), () => { flip = signIn; }], foot: h('a', { class: 'foot', href: '/privacy', target: '_blank', rel: 'noopener' }, t('privacy')) });
+  if (flip) return flip(); if (v) await entered(r.me, r.mailed);
+}
+export const arrived = () => run(async () => { const r = await api('me'); if (r.me) await entered(r.me); });
+async function forgot() {
+  let name; if (!await form(t('forgot'), { why: t('forgotWhy'), yes: t('sendCode'), fields: [{ k: 'username', label: t('userOrMail'), dir: 'ltr', autocapitalize: 'none', w: 'full' }], check: go(async v => { name = v.username; await api('forgot', { ...v, lang: lang() }); }) })) return;
+  let r; if (await form(t('newPass'), { why: t('codeSent'), yes: t('save'), fields: [{ k: 'code', label: t('sixCode'), inputmode: 'numeric', autocomplete: 'one-time-code', dir: 'ltr', maxlength: 6, w: 'full' }, pw('password', t('newPass'), 'new-password')], check: go(async v => { if (v.password.length < 8) return t('short'); r = await api('reset', { username: name, code: digits(v.code), password: v.password }); }) })) await entered(r.me);
+}
+const digits = s => s.replace(/[০-৯]/g, c => c.charCodeAt(0) - 0x9e6).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660).replace(/\D/g, '');
+export async function verify(send) {
+  if (send) { const ok = await run(async () => { await api('verify/send', { lang: lang() }); return true; }); if (!ok) return; }
+  let r; const v = await form(t('verifyT'), { why: `${t('verifyWhy')} ${me()?.email || ''}`, yes: t('verifyBtn'), fields: [{ k: 'code', label: t('sixCode'), inputmode: 'numeric', autocomplete: 'one-time-code', dir: 'ltr', maxlength: 6, w: 'full' }], check: go(async v => { r = await api('verify', { code: digits(v.code) }); }), extra: [t('resend'), () => verify(true)] });
+  if (v) { await Y.setMe(r.me); toast(t('verified')); X.draw(); }
+}
+async function setEmail() {
+  const m = me(); const v = await form(t(m.email ? 'mailChange' : 'mailAdd'), { yes: t('sendCode'), fields: [{ k: 'email', label: t('email'), type: 'email', dir: 'ltr', autocomplete: 'email', w: 'full' }, m.hasPw && pw('password', t('pass'), 'current-password')].filter(Boolean), check: go(v => api('email', { ...v, lang: lang() }).then(() => '')) });
+  if (v) { const e = v.email.toLowerCase(); await Y.setMe({ ...m, email: m.emailOk ? m.email : e }); let r; const c = await form(t('verifyT'), { why: `${t('verifyWhy')} ${e}`, yes: t('verifyBtn'), fields: [{ k: 'code', label: t('sixCode'), inputmode: 'numeric', autocomplete: 'one-time-code', dir: 'ltr', maxlength: 6, w: 'full' }], check: go(async v => { r = await api('verify', { code: digits(v.code) }); }) }); if (c) { await Y.setMe(r.me); toast(t('verified')); } X.draw(); }
+}
+async function changePw() { if (await form(t('changePw'), { why: t('changePwWhy'), fields: [pw('old', t('pass'), 'current-password'), pw('password', t('newPass'), 'new-password')], check: go(v => v.password.length < 8 ? t('short') : api('password', v).then(() => '')) })) toast(t('saved')); }
+async function devices() {
+  const r = await run(() => api('devices')); if (!r) return;
+  const d = sheet(t('devices'), [h('p', {}, t('devWhy')), h('div', { class: 'devs' }, r.list.map(x => h('div', {}, icon(/Android|iPhone/.test(x.device) ? 'phone' : 'monitor'), h('span', {}, h('strong', { dir: 'ltr' }, x.device), h('small', {}, x.here ? t('thisDev') : t('lastSeen') + ' ' + when(x.seen, true))), !x.here && h('button', { type: 'button', class: 'plain', onclick: async e => { const row = e.target.closest('div'); d.close(); if (await ask(t('devOut'), t('devOutQ'), t('devOut'))) await run(() => api('devices/out', { pub: x.pub })); devices(); } }, t('devOut')))))]);
+}
+export async function signOut() {
+  await X.flush(); await Y.sync(); const left = await Y.pending();
+  if (!await ask(t('signOut'), left ? t('signOutLeft') : t('signOutQ'), t('signOut'), !!left)) return;
+  try { await api('logout', {}); } catch (e) { return toast(why(e)); }
+  await X.closeAll(); await db.wipe(); X.wiped();
+}
+async function removeAcct() {
+  const m = me(); if (!await form(t('delAcct'), { why: t('delAcctQ'), yes: t('delAcct'), fields: m.hasPw ? [pw('password', t('pass'), 'current-password')] : [], check: go(v => api('delete-account', v).then(() => '')) })) return;
+  for (const k of await db.keys('sync')) await db.del('sync', k); await db.del('kv', 'acct'); await db.del('kv', 'join'); Y.end(); X.draw(); toast(t('delAcctOk'));
+}
+export async function plan() {
+  const p = await run(() => api('plan')); if (!p) return; const pct = Math.min(100, p.used / p.quota * 100), paid = p.paidUntil > Date.now();
+  let method = p.methods[0]?.id, pick = p.plans.at(-1)?.id; const err = h('p', { class: 'err', role: 'alert' });
+  const trx = h('input', { id: 'trx', dir: 'ltr', autocomplete: 'off', autocapitalize: 'characters' }), snd = h('input', { id: 'snd', dir: 'ltr', autocomplete: 'off', inputmode: 'tel' }), to = h('p', { class: 'payto', dir: 'auto' });
+  const seg = (list, cur, f) => { const b = h('div', { class: 'seg' }, list.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(v === cur), onclick: e => { b.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === e.currentTarget))); f(v); } }, l))); return b; };
+  const show = v => { method = v; to.textContent = p.methods.find(m => m.id === v)?.to || ''; }; show(method);
+  const send = h('button', { type: 'button', class: 'main', onclick: async () => { send.disabled = true; err.textContent = ''; try { await api('pay', { plan: pick, method, trx: trx.value, sender: snd.value }); d.close(); toast(t('paySent'), null, null, 8000); } catch (e) { err.textContent = why(e); } send.disabled = false; } }, t('paySend'));
+  const d = sheet(t('plan'), h('div', { class: 'sets' }, h('section', {}, h('h3', {}, paid ? t('planPaid') + ' ' + when(p.paidUntil) : t('planFree')), h('div', { class: 'meter', role: 'img', 'aria-label': size(p.used) + ' / ' + size(p.quota) }, h('i', { style: `width:${pct}%` })), h('p', {}, size(p.used) + ' / ' + size(p.quota))),
+    p.plans.length && p.methods.length ? h('section', {}, h('h3', {}, t('payT')), h('p', {}, t('payGet') + ' ' + size(p.paidMB * 1048576)), seg(p.plans.map(x => [x.id, t(x.id) + ': ' + x.price]), pick, v => { pick = v; }), h('p', { class: 'step' }, t('payHow')), seg(p.methods.map(m => [m.id, t(m.id)]), method, show), to, h('div', { class: 'fields' }, h('label', { class: 'full' }, h('span', {}, t('trx')), trx), h('label', { class: 'full' }, h('span', {}, t('sender')), snd)), err, h('div', { class: 'acts' }, send)) : h('section', {}, h('p', {}, t('noPlans'))),
+    p.mine.length ? h('section', {}, h('h3', {}, t('payMine')), p.mine.map(x => h('p', { class: 'mine' }, h('b', { dir: 'ltr' }, x.trx), ' ' + x.price + ', ', h('span', { class: 'p-' + x.status }, t('p_' + x.status)), x.note ? ': ' + x.note : ''))) : null));
+}
+export function open() {
+  const m = me(); if (!m || Y.state() === 'login') return signIn();
+  api('me').then(r => r.me && Y.setMe(r.me)).catch(() => {});
+  const item = (ic, l, f, sub, red) => h('button', { type: 'button', class: red ? 'red' : '', onclick: () => { d.close(); f(); } }, icon(ic), h('span', {}, l, sub && h('small', { dir: 'auto' }, sub)));
+  const d = sheet(m.username || m.name || t('account'), h('div', { class: 'acct' }, h('p', { class: 'sy ' + Y.state() }, t('s_' + Y.state())),
+    item('mail', t(m.email ? 'email' : 'mailAdd'), !m.email ? setEmail : m.emailOk ? setEmail : () => verify(true), !m.email ? t('mailWhy') : m.email + (m.emailOk ? '' : ' (' + t('notVerified') + ')')),
+    m.email && !m.emailOk ? item('pencil', t('mailChange'), setEmail) : null, item('gauge', t('plan'), plan, `${size(m.used)} / ${size(m.quota)}`), item('monitor', t('devices'), devices), m.hasPw ? item('key', t('changePw'), changePw) : null,
+    m.admin ? item('shield', 'অ্যাডমিন', admin) : null, item('logout', t('signOut'), signOut), item('trash', t('delAcct'), removeAcct, null, true)));
+}
+// পাশের তালিকার নিচে অ্যাকাউন্টের বোতাম
+export function row() {
+  const m = me(), s = Y.state();
+  return h('button', { type: 'button', class: 'nav setb who', onclick: () => { document.body.classList.remove('drawer'); open(); } }, m ? h('i', { class: 'av ' + s }, (m.username || m.name || '?')[0].toUpperCase()) : icon('user'), h('span', { dir: 'auto' }, m ? m.username || m.name || m.email : t('signIn'), h('small', {}, m ? t('s_' + s) : t('signWhy'))));
+}
+export function nag() {
+  const m = me(), s = Y.state(); if (!m) return null; const box = (x, l, f) => h('div', { class: 'nag' }, h('span', {}, x), h('button', { type: 'button', onclick: f }, l));
+  if (s === 'login') return box(t('s_login'), t('signIn'), signIn); if (s === 'full') return box(t('s_full'), t('plan'), plan);
+  if (!m.email) return box(t('mailWhy'), t('mailAdd'), setEmail); if (!m.emailOk) return box(t('nagVerify'), t('verifyBtn'), () => verify(true)); return null;
+}
+
+/* ---------- অ্যাডমিন (শুধু মালিক, তাই শুধু বাংলা) ---------- */
+async function admin() {
+  const r = await run(() => api('admin')); if (!r) return; const s = r.settings, pend = r.payments.filter(p => p.status === 'pending');
+  const act = async (id, ok) => { let note = ''; if (!ok) { const v = await form('বাতিলের কারণ', { fields: [{ k: 'n', label: 'কারণ (ব্যবহারকারী দেখবেন)', w: 'full' }], yes: 'বাতিল করো' }); if (!v) return; note = v.n; } await run(() => api('admin/decide', { id, ok, note })); d.close(); admin(); };
+  const who = p => p.username || p.email || p.name || 'মোছা অ্যাকাউন্ট', F = {};
+  const inp = (k, l, v, w) => h('label', { class: w || '' }, h('span', {}, l), F[k] = h('input', { id: 'ad-' + k, value: String(v ?? ''), dir: 'auto' })), err = h('p', { class: 'err' });
+  const users = h('div', { class: 'devs' }), find = async q => { const u = await run(() => api('admin/users?q=' + encodeURIComponent(q))); if (u) users.replaceChildren(...u.list.map(x => h('div', {}, h('span', {}, h('strong', { dir: 'auto' }, x.username || x.name || '?'), h('small', { dir: 'auto' }, [x.email && x.email + (x.email_ok ? '' : ' (যাচাই হয়নি)'), size(x.used), x.paid_until > Date.now() ? 'পেইড ' + when(x.paid_until) + ' পর্যন্ত' : 'ফ্রি', x.blocked ? 'বন্ধ' : ''].filter(Boolean).join(', '))), h('button', { type: 'button', class: 'plain', onclick: async () => { if (await ask('১ মাস পেইড', `${x.username || x.email}-কে এক মাস পেইড দেবেন?`, 'হ্যাঁ, দিন', false)) { await run(() => api('admin/user', { id: x.id, months: 1 })); find(q); } } }, '+১ মাস'), h('button', { type: 'button', class: 'plain', onclick: async () => { if (await ask(x.blocked ? 'আবার চালু' : 'অ্যাকাউন্ট বন্ধ', x.blocked ? 'আবার লগইন করতে পারবেন।' : 'লগইন ও সিঙ্ক বন্ধ হবে, নোট মুছবে না।', x.blocked ? 'চালু করো' : 'বন্ধ করো')) { await run(() => api('admin/user', { id: x.id, blocked: !x.blocked })); find(q); } } }, x.blocked ? 'চালু' : 'বন্ধ')))); };
+  const d = sheet('অ্যাডমিন', h('div', { class: 'sets' },
+    h('section', { class: 'stats' }, [['মোট ব্যবহারকারী', num(r.stats.users)], ['গত ৭ দিনে সক্রিয়', num(r.stats.week)], ['পেইড', num(r.stats.paid)], ['মোট স্টোরেজ', size(r.stats.used)]].map(([l, v]) => h('div', {}, h('strong', {}, v), h('span', {}, l)))),
+    h('section', {}, h('h3', {}, 'অপেক্ষমাণ পেমেন্ট'), pend.length ? pend.map(p => h('div', { class: 'pay' }, h('p', {}, h('strong', {}, who(p)), `, ${p.price}, ${t(p.method)}`), h('p', {}, 'TrxID: ', h('b', { dir: 'ltr' }, p.trx), ', প্রেরক: ', h('b', { dir: 'ltr' }, p.sender)), h('small', {}, when(p.created, true)), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => act(p.id, false) }, 'বাতিল'), h('button', { type: 'button', class: 'main', onclick: () => act(p.id, true) }, 'টাকা পেয়েছি, চালু করো')))) : h('p', {}, 'কোনো পেমেন্ট অপেক্ষায় নেই।')),
+    h('section', {}, h('h3', {}, 'ব্যবহারকারী'), h('div', { class: 'fields' }, h('label', { class: 'full' }, h('span', {}, 'ইউজারনেম বা ইমেইলের শুরু'), h('input', { id: 'ad-q', dir: 'ltr', oninput: e => { clearTimeout(find.t); find.t = setTimeout(() => find(e.target.value.trim()), 300); } }))), users),
+    h('section', {}, h('h3', {}, 'প্ল্যান ও পেমেন্ট নম্বর'), h('p', {}, 'দাম বা নম্বর খালি রাখলে সেটি ব্যবহারকারী দেখবেন না।'), h('div', { class: 'fields' }, inp('m1', '১ মাসের দাম', s.plans[0].price), inp('y1', '১ বছরের দাম', s.plans[1].price), inp('freeMB', 'ফ্রি সীমা (MB)', s.freeMB), inp('paidMB', 'পেইড সীমা (MB)', s.paidMB), inp('bkash', 'বিকাশ নম্বর', s.bkash), inp('nagad', 'নগদ নম্বর', s.nagad), inp('bank', 'ব্যাংক অ্যাকাউন্টের বিবরণ', s.bank, 'full')), err, h('div', { class: 'acts' }, h('button', { type: 'button', class: 'main', onclick: async () => { err.textContent = ''; const v = Object.fromEntries(Object.entries(F).map(([k, i]) => [k, i.value.trim()])); try { await api('admin/settings', { ...v, freeMB: +digits(v.freeMB), paidMB: +digits(v.paidMB) }); toast('সেভ হয়েছে'); d.close(); } catch (e) { err.textContent = why(e); } } }, 'সেভ করো')))), { class: 'big' });
+  find('');
+}

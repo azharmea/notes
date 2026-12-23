@@ -4,6 +4,7 @@ addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F
 addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('qalam-') && x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
 addEventListener('message', e => { if (e.data === 'go') skipWaiting(); });
 addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return; // সার্ভারের উত্তর কখনো জমা রাখা হয় না
+  if (e.request.mode === 'navigate' && u.pathname !== '/') return;
   e.respondWith(caches.open(C).then(async c => (await c.match(e.request.mode === 'navigate' ? './' : e.request, { ignoreSearch: true })) || fetch(e.request)));
 });

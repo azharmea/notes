@@ -1,0 +1,34 @@
+// দরজা: /api/* এখানে আসে, বাকি সব অ্যাপের ফাইল
+import { Bad, json } from './util.js';
+import { routes as auth } from './auth.js';
+import { routes as sync, asset } from './sync.js';
+import { routes as pay } from './pay.js';
+const routes = { ...auth, ...sync, ...pay };
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url); if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    try {
+      const path = url.pathname.slice(5);
+      if (req.method !== 'GET') { // অন্য সাইট থেকে আসা অনুরোধ আটকানো
+        const o = req.headers.get('origin'); if (o && o !== url.origin || req.headers.get('x-app') !== '1') throw new Bad('origin', 403);
+      }
+      let r;
+      if (path.startsWith('asset/') && /^(GET|POST)$/.test(req.method)) r = await asset(env, req, path.slice(6));
+      else {
+        const f = Object.hasOwn(routes, `${req.method} ${path}`) && routes[`${req.method} ${path}`]; if (!f) throw new Bad('none', 404);
+        let body = {}; if (req.method !== 'GET') { if (+req.headers.get('content-length') > 30e6) throw new Bad('big', 413); try { body = await req.json(); } catch { throw new Bad('input'); } if (!body || typeof body !== 'object') throw new Bad('input'); }
+        r = await f(env, req, body, ctx);
+      }
+      if (r instanceof Response) return r;
+      return Array.isArray(r) ? json(r[0], 200, { 'set-cookie': r[1] }) : json(r);
+    } catch (e) {
+      if (e instanceof Bad) return json({ error: e.code, ...e.more }, e.status);
+      console.error(url.pathname, e.stack || e.message); return json({ error: 'server' }, 500);
+    }
+  },
+  async scheduled(_, env) { // রোজকার পরিষ্কার
+    const now = Date.now();
+    await env.DB.batch([env.DB.prepare('DELETE FROM limits WHERE until<?').bind(now), env.DB.prepare('DELETE FROM codes WHERE expires<?').bind(now), env.DB.prepare('DELETE FROM sessions WHERE seen<?').bind(now - 400 * 864e5)]);
+  },
+};

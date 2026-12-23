@@ -1,0 +1,32 @@
+// সার্ভারের ছোট হাতিয়ার
+import { scrypt, randomBytes, timingSafeEqual, createHash, randomInt } from 'node:crypto';
+import { promisify } from 'node:util';
+
+export class Bad extends Error { constructor(code, status = 400, more = {}) { super(code); this.code = code; this.status = status; this.more = more; } }
+export const json = (o, status = 200, headers = {}) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers } });
+export const token = (n = 32) => randomBytes(n).toString('base64url');
+export const sha = s => createHash('sha256').update(s).digest('hex');
+export const sixDigits = () => String(randomInt(0, 1e6)).padStart(6, '0');
+
+const run = promisify(scrypt), OPT = { N: 16384, r: 8, p: 5, maxmem: 64 * 1024 * 1024 };
+export async function hashPassword(pw) { const salt = randomBytes(16); return 's1$' + salt.toString('base64') + '$' + (await run(pw.normalize('NFC'), salt, 32, OPT)).toString('base64'); }
+const DUMMY = 's1$AAAAAAAAAAAAAAAAAAAAAA==$' + Buffer.alloc(32).toString('base64');
+// ব্যবহারকারী না থাকলেও সমান সময় নেয়, যাতে সময় মেপে ইউজারনেম বের করা না যায়
+export async function checkPassword(pw, stored) {
+  const [, salt, want] = (stored || DUMMY).split('$'), got = await run(String(pw).normalize('NFC'), Buffer.from(salt, 'base64'), 32, OPT);
+  return timingSafeEqual(got, Buffer.from(want, 'base64')) && !!stored;
+}
+// সীমা: নির্দিষ্ট সময়ে সর্বোচ্চ max বার
+export async function limit(env, k, max, secs) {
+  const now = Date.now();
+  const r = await env.DB.prepare('INSERT INTO limits (k,n,until) VALUES (?1,1,?2) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN until < ?3 THEN 1 ELSE n+1 END, until = CASE WHEN until < ?3 THEN ?2 ELSE until END RETURNING n, until').bind(k, now + secs * 1000, now).first();
+  if (r.n > max) throw new Bad('slow', 429, { wait: Math.ceil((r.until - now) / 1000) });
+}
+export const text = (v, max, min = 0) => { if (typeof v !== 'string') throw new Bad('input'); v = v.normalize('NFC').trim(); if (v.length < min || v.length > max) throw new Bad('input'); return v; };
+export const DEFAULTS = {
+  freeMB: 100, paidMB: 10240, bkash: '', nagad: '', bank: '',
+  plans: [{ id: 'm1', months: 1, price: '' }, { id: 'y1', months: 12, price: '' }],
+};
+export async function settings(env) { const r = await env.DB.prepare("SELECT v FROM settings WHERE k='main'").first(); return { ...DEFAULTS, ...(r ? JSON.parse(r.v) : {}) }; }
+export const isAdmin = (env, u) => !!u.email_ok && !!env.ADMIN_EMAIL && u.email === env.ADMIN_EMAIL.toLowerCase();
+export const quota = (u, s) => (u.paid_until > Date.now() ? s.paidMB : s.freeMB) * 1048576;

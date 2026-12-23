@@ -16,4 +16,5 @@ const { vault, code, key } = await C.createVault('সোনা1234'); const e = 
 ok(!JSON.stringify(e).includes('গোপন'), 'সাইফারটেক্সট'); ok((await C.decrypt(await C.openVault(vault, 'সোনা1234'), e)).a === 'গোপন', 'পাসওয়ার্ডে খোলে');
 ok(await C.openVault(vault, 'ভুল') === null, 'ভুল পাসওয়ার্ড'); const r = await C.resetVault(vault, code.toLowerCase().replaceAll('-', ' '), 'new12345');
 ok((await C.decrypt(r.key, e)).a === 'গোপন' && await C.openVault(r.vault, 'new12345') && !await C.openVault(r.vault, 'সোনা1234'), 'রিকভারি কোড'); ok(await C.resetVault(vault, C.newCode(), 'x') === null, 'ভুল কোড');
+import { missing } from '../src/i18n.js'; ok(!missing.length, 'তিন ভাষার লেখা পূর্ণ ' + missing);
 process.exit(bad ? 1 : 0);

@@ -4,14 +4,17 @@ import * as C from './crypto.js';
 import { search, mark, forget, fold } from './search.js';
 import { t, num, when, setLang, LANGS } from './i18n.js';
 import { h, icon, btn, toast, sheet, ask, form, menu } from './ui.js';
-import { makeEditor, emptyDoc, digest, plain, render, dirOf, setAssetLoader, assetUrl, mapImages, HAS, GAP, BN } from './editor.js';
+import { makeEditor, emptyDoc, digest, plain, render, dirOf, setAssetLoader, assetUrl, mapImages, HAS, GAP, BN, swapDoc } from './editor.js';
 import { download, framed, toPrint, toDocx, makeBackup, readBackup, citeText } from './export.js';
+
+import * as Y from './sync.js';
+import * as A from './account.js';
 
 const $ = id => document.getElementById(id);
 const DAY = 864e5, SNAP = 5 * 60e3, COLORS = 7;
 const S = { notes: new Map(), folders: [], view: { type: 'all' }, q: '', cur: null, ed: null, dirty: false, key: null, dec: new Map(), vault: null, limit: 80, snap: new Map(), prefs: { lang: 'bn', theme: 'auto', size: 'medium' }, lastBackup: 0 };
 const bus = 'BroadcastChannel' in self ? new BroadcastChannel('qalam') : null;
-const tell = m => bus?.postMessage(m);
+const tell = m => { bus?.postMessage(m); if (!m.remote) Y.schedule(); };
 const fail = e => { console.error(e); toast(t('saveErr'), null, null, 12000); status('saveErr'); };
 
 /* ---------- নোটের তথ্য ---------- */
@@ -86,19 +89,20 @@ function drawSide() {
       S.folders.map(f => h('div', { class: 'navrow' }, item('folder', 'folder', f.name, ns.filter(n => n.folder === f.id).length, f.id), btn('dots', t('more') + ': ' + f.name, e => menu(e.currentTarget, [{ icon: 'pencil', label: t('rename'), do: () => editFolder(f) }, { icon: 'trash', label: t('delFolder'), danger: true, do: () => dropFolder(f) }])))),
       tags.size ? h('div', { class: 'navh' }, h('h2', {}, t('tags'))) : null,
       [...tags].sort((a, b) => b[1] - a[1]).map(([x, c]) => item('tag', 'hash', x, c, x))),
-    h('button', { type: 'button', class: 'nav setb', onclick: settings }, icon('settings'), h('span', {}, t('settings'))));
+    framed() ? '' : A.row(), h('button', { type: 'button', class: 'nav setb', onclick: settings }, icon('settings'), h('span', {}, t('settings'))));
 }
 async function editFolder(f, then) {
   const v = await form(f ? t('rename') : t('newFolder'), { fields: [{ k: 'name', label: t('folderName'), value: f?.name || '', required: true, maxlength: 60 }] });
   if (!v?.name) return;
   const o = f ? { ...f, name: v.name } : { id: db.uid(), name: v.name, order: Date.now() };
+  o.rev = (f?.rev || 0) + 1;
   try { await db.put('folders', o); } catch (e) { return fail(e); }
   S.folders = f ? S.folders.map(x => x.id === f.id ? o : x) : [...S.folders, o]; tell({ all: 1 }); draw(); meta(); then?.(o);
 }
 async function dropFolder(f) {
   if (!await ask(t('delFolder'), t('delFolderQ'), t('del'))) return;
   for (const n of S.notes.values()) if (n.folder === f.id) await patch(n.id, { folder: null });
-  await db.del('folders', f.id); S.folders = S.folders.filter(x => x !== f); tell({ all: 1 });
+  await db.delFolder(f.id); S.folders = S.folders.filter(x => x !== f); tell({ all: 1 });
   if (S.view.key === f.id) S.view = { type: 'all' }; draw(); meta();
 }
 
@@ -129,7 +133,8 @@ function drawList() {
   const box = $('list'), { type } = S.view, q = S.q.trim();
   $('ltitle').textContent = q ? t('search') : viewName(); $('ltitle').dir = 'auto';
   const out = [];
-  if (!q && type === 'all' && live().length > 1 && Date.now() - (S.lastBackup || S.firstRun) > 7 * DAY) out.push(h('div', { class: 'nag' }, h('span', {}, t('nag')), h('button', { type: 'button', onclick: backup }, t('backGet'))));
+  if (!q && type === 'all') { const g = A.nag(); if (g) out.push(g); }
+  if (!q && type === 'all' && !Y.account() && live().length > 1 && Date.now() - (S.lastBackup || S.firstRun) > 7 * DAY) out.push(h('div', { class: 'nag' }, h('span', {}, t('nag')), h('button', { type: 'button', onclick: backup }, t('backGet'))));
   if (q) {
     const r = search(live(), q);
     if (!r.length) out.push(h('p', { class: 'none' }, t('noHit'))); out.push(...r.slice(0, S.limit).map(x => row(x.note, x.hits)));
@@ -315,14 +320,18 @@ async function lockVault() { if (S.cur && S.notes.get(S.cur)?.enc) { await commi
 const showCode = code => new Promise(ok => { const d = sheet(t('code'), [h('p', {}, t('codeWhy')), h('p', { class: 'code', dir: 'ltr' }, code), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'main', onclick: () => d.close() }, t('wrote')))], { hard: true, onclose: ok }); });
 const two = v => v.p.length < 8 ? t('short') : v.p !== v.p2 ? t('nomatch') : '';
 async function needKey() {
-  if (S.key) return true;
+  if (S.key && !S.join) return true;
+  if (S.join) { // দুই ডিভাইসের আলাদা গোপন পাসওয়ার্ড এক করা
+    let a, b; const ok = await form(t('joinT'), { why: t('joinWhy'), yes: t('unlock'), fields: [{ k: 'a', label: t('joinMine'), type: 'password', autocomplete: 'off', w: 'full' }, { k: 'b', label: t('joinTheirs'), type: 'password', autocomplete: 'off', w: 'full' }], check: async v => !(a = await C.openVault(S.vault, v.a)) ? t('wrongMine') : !(b = await C.openVault(S.join.vault, v.b)) ? t('wrongTheirs') : '' });
+    if (!ok) return false; await commit(); await Y.join(a, b); S.key = b; S.dec.clear(); await load(); await decryptAll(); poke(); draw(); tell({ all: 1 }); return true;
+  }
   if (!S.vault) {
     const v = await form(t('vaultNew'), { why: t('vaultWhy'), fields: [{ k: 'p', label: t('pass'), type: 'password', autocomplete: 'new-password', w: 'full' }, { k: 'p2', label: t('pass2'), type: 'password', autocomplete: 'new-password', w: 'full' }], check: two });
-    if (!v) return false; const r = await C.createVault(v.p); await showCode(r.code); await db.put('kv', r.vault, 'vault'); S.vault = r.vault; S.key = r.key; tell({ all: 1 });
+    if (!v) return false; const r = await C.createVault(v.p); await showCode(r.code); r.vault.rev = 1; await db.put('kv', r.vault, 'vault'); S.vault = r.vault; S.key = r.key; tell({ all: 1 });
   } else {
     let k = null, lost = false;
     await form(t('secret'), { yes: t('unlock'), fields: [{ k: 'p', label: t('pass'), type: 'password', autocomplete: 'current-password', w: 'full' }], check: async v => (k = await C.openVault(S.vault, v.p)) ? '' : t('wrong'), extra: [t('forgot'), () => { lost = true; }] });
-    if (lost) { let r = null; await form(t('forgot'), { fields: [{ k: 'c', label: t('code'), dir: 'ltr', w: 'full' }, { k: 'p', label: t('newPass'), type: 'password', autocomplete: 'new-password', w: 'full' }, { k: 'p2', label: t('pass2'), type: 'password', autocomplete: 'new-password', w: 'full' }], check: async v => two(v) || ((r = await C.resetVault(S.vault, v.c, v.p)) ? '' : t('wrong')) }); if (r) { await db.put('kv', r.vault, 'vault'); S.vault = r.vault; k = r.key; } }
+    if (lost) { let r = null; await form(t('forgot'), { fields: [{ k: 'c', label: t('code'), dir: 'ltr', w: 'full' }, { k: 'p', label: t('newPass'), type: 'password', autocomplete: 'new-password', w: 'full' }, { k: 'p2', label: t('pass2'), type: 'password', autocomplete: 'new-password', w: 'full' }], check: async v => two(v) || ((r = await C.resetVault(S.vault, v.c, v.p)) ? '' : t('wrong')) }); if (r) { r.vault.rev = (S.vault.rev || 0) + 1; tell({ all: 1 }); await db.put('kv', r.vault, 'vault'); S.vault = r.vault; k = r.key; } }
     if (!k) return false; S.key = k;
   }
   await decryptAll(); poke(); drawSide(); return true;
@@ -368,7 +377,7 @@ async function settings() {
   const seg = (k, opts) => h('div', { class: 'seg', role: 'group', 'aria-label': t(k === 'lang' ? 'language' : k) }, opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(S.prefs[k] === v), onclick: async () => { d.close(); await pref(k, v); settings(); } }, l)));
   const d = sheet(t('settings'), h('div', { class: 'sets' },
     h('section', {}, h('h3', {}, t('language')), seg('lang', Object.entries(LANGS))), h('section', {}, h('h3', {}, t('theme')), seg('theme', ['auto', 'light', 'dark'].map(x => [x, t(x)]))), h('section', {}, h('h3', {}, t('size')), seg('size', ['small', 'medium', 'large'].map(x => [x, t(x)]))),
-    h('section', {}, h('h3', {}, t('backup')), h('p', {}, t('backWhy')), h('p', {}, t('last') + ' ' + (S.lastBackup ? when(S.lastBackup, true) : t('never'))), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: restore }, t('backPut')), h('button', { type: 'button', class: 'main', onclick: () => { d.close(); backup(); } }, t('backGet')))),
+    h('section', {}, h('h3', {}, t('backup')), h('p', {}, t(Y.account() ? 'backWhy2' : 'backWhy')), h('p', {}, t('last') + ' ' + (S.lastBackup ? when(S.lastBackup, true) : t('never'))), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: restore }, t('backPut')), h('button', { type: 'button', class: 'main', onclick: () => { d.close(); backup(); } }, t('backGet')))),
     h('section', {}, h('h3', {}, t('appLock')), h('p', {}, t('lockWhy')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); pin ? pinOff() : pinOn(); } }, t(pin ? 'offPin' : 'setPin')))),
     installer ? h('section', {}, h('button', { type: 'button', class: 'main', onclick: () => { d.close(); installer.prompt(); installer = null; } }, t('install'))) : null), { class: 'side-sheet' });
 }
@@ -391,6 +400,29 @@ async function gate() {
   }
 }
 
+/* ---------- সিঙ্ক থেকে আসা বদল পর্দায় বসানো ---------- */
+let sideT; const redraw = () => { clearTimeout(sideT); sideT = setTimeout(draw, 60); };
+async function dropCurrent() { S.ed?.destroy(); S.ed = null; S.cur = null; S.dirty = false; await closeNote(); }
+const hooks = {
+  flush: commit, toast: k => toast(t(k), null, null, 9000), state: () => { drawSide(); if (S.view.type === 'all') drawList(); }, wiped: () => location.reload(),
+  async changed(c = {}) {
+    tell({ all: 1, remote: 1 });
+    if (c.note && !c.all) {
+      const n = await db.get('notes', c.note), was = S.notes.get(c.note); if (!n || S.cur === c.note && S.dirty) return redraw();
+      if (was?.rev === n.rev) return redraw();
+      S.notes.set(n.id, n); forget(n.id); S.dec.delete(n.id); if (n.enc && S.key) await decryptAll();
+      if (S.cur === n.id) {
+        const v = view(n); if (v.shut) await dropCurrent(); else if (!!was?.deleted !== !!n.deleted || !!was?.enc !== !!n.enc) await openNote(n.id, { stay: true });
+        else { if (JSON.stringify(S.ed.getJSON()) !== JSON.stringify(v.doc)) swapDoc(S.ed, v.doc); if (document.activeElement !== $('title') || $('title').value.trim() !== v.title) $('title').value = v.title; grow($('title')); meta(); hashiya(); }
+      }
+      return redraw();
+    }
+    if (c.gone) { if (S.cur === c.gone) await dropCurrent(); S.notes.delete(c.gone); S.dec.delete(c.gone); forget(c.gone); return redraw(); }
+    const keep = S.dirty ? S.notes.get(S.cur) : null; await load(); if (keep) S.notes.set(keep.id, keep); if (c.vault) { S.key = null; S.dec.clear(); if (S.notes.get(S.cur)?.enc) await dropCurrent(); } else if (S.key) await decryptAll(); redraw();
+  },
+};
+A.setup({ draw, flush: commit, wiped: () => location.reload(), closeAll: async () => { if (S.cur) await closeNote(); }, reset: () => { S.notes.clear(); S.folders = []; S.vault = null; S.key = null; S.dec.clear(); S.join = null; draw(); } });
+
 /* ---------- শুরু ---------- */
 function shell() {
   $('app').replaceChildren(h('aside', { id: 'side' }), h('div', { class: 'veil', onclick: () => document.body.classList.remove('drawer') }),
@@ -401,6 +433,7 @@ function shell() {
 }
 async function load() {
   const [n, f, v, lb, fr] = [await db.all('notes'), await db.all('folders'), await db.get('kv', 'vault'), await db.get('kv', 'lastBackup'), await db.get('kv', 'firstRun')];
+  S.join = await Y.joining() || null;
   S.notes = new Map(n.map(x => [x.id, x])); S.folders = f.sort((a, b) => a.order - b.order); S.vault = v || null; S.lastBackup = lb || 0; S.firstRun = fr;
 }
 async function seed() {
@@ -419,7 +452,7 @@ async function recoverDraft() {
 async function boot() {
   apply();
   try { await db.open(); const p = await db.get('kv', 'prefs'); if (p) S.prefs = { ...S.prefs, ...p }; else if (/^ar/.test(navigator.language)) S.prefs.lang = 'ar'; } catch (e) { console.error(e); return $('app').replaceChildren(h('p', { class: 'fatal' }, t('dbErr'))); }
-  apply(); setAssetLoader(id => db.get('assets', id)); await gate();
+  apply(); setAssetLoader(async id => await db.get('assets', id) || await Y.fetchAsset(id, [...S.notes.values()].find(n => n.assets?.includes(id))?.id)); await gate();
   if (!await db.get('kv', 'firstRun')) await seed();
   await load(); shell(); blankPage(); await recoverDraft();
   for (const n of [...S.notes.values()]) if (n.deleted && Date.now() - n.deleted > 30 * DAY) await wipe(n.id);
@@ -436,6 +469,13 @@ async function boot() {
     const had = S.notes.get(S.cur)?.rev, keep = S.dirty ? S.notes.get(S.cur) : null; await load(); if (keep) S.notes.set(keep.id, keep); if (S.key) { S.dec.clear(); await decryptAll(); }
     const n = S.notes.get(S.cur); draw(); if (S.cur && !n) { S.ed?.destroy(); S.ed = null; S.cur = null; S.dirty = false; closeNote(); } else if (n && !S.dirty && n.rev !== had && !document.hasFocus()) openNote(n.id, { stay: true });
   };
+  if (!framed()) {
+    const q = new URLSearchParams(location.search).get('login'); if (q) history.replaceState(null, '', location.pathname);
+    await Y.init(hooks); draw();
+    if (q === 'fail') toast(t('googleFail')); if (q === 'ok') A.arrived();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { Y.poke(); Y.wake(); } }); addEventListener('online', Y.wake); addEventListener('focus', Y.wake);
+    addEventListener('pointerdown', Y.poke, true); addEventListener('keydown', Y.poke, true);
+  }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !framed()) navigator.serviceWorker.register('sw.js').then(r => r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast(t('update'), t('reload'), async () => { await commit(); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); w.postMessage('go'); }, 60000); }); })).catch(console.error);
 }
 boot().catch(e => { console.error(e); $('app').replaceChildren(h('p', { class: 'fatal' }, t('dbErr'))); });

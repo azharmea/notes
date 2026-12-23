@@ -90,6 +90,12 @@ export async function makeBackup() {
 }
 const str = (x, n = 1e4) => typeof x === 'string' ? x.slice(0, n) : '';
 const sealed = e => e && typeof e.iv === 'string' && typeof e.ct === 'string' ? { iv: e.iv, ct: e.ct } : null;
+// বাইরে থেকে আসা নোট (ব্যাকআপ বা সার্ভার) যাচাই করে নিরাপদ রূপে আনে
+export function cleanNote(n) {
+  const enc = sealed(n.enc), o = { id: str(n.id, 64), title: enc ? '' : str(n.title), doc: null, enc, folder: str(n.folder, 64) || null, tags: (Array.isArray(n.tags) ? n.tags : []).map(x => str(x, 60)).filter(Boolean), color: (n.color | 0) % 7, pin: !!n.pin, created: +n.created || Date.now(), updated: +n.updated || Date.now(), rev: n.rev | 0, deleted: +n.deleted || 0, text: '', cites: [], assets: [] };
+  if (!enc) { o.doc = PMNode.fromJSON(schema, n.doc).toJSON(); Object.assign(o, digest(o.doc)); }
+  return o;
+}
 // নতুনটা থাকে, পুরনোটা ভার্সনে যায়: ব্যাকআপ ফেরালে কোনো লেখা চাপা পড়ে না
 export async function readBackup(text) {
   let b; try { b = JSON.parse(text); } catch { throw new Error('bad'); }
@@ -97,13 +103,8 @@ export async function readBackup(text) {
   const mine = new Map((await db.all('notes')).map(n => [n.id, n])), vault = await db.get('kv', 'vault');
   const canSecret = !vault || vault.id === b.vault?.id; let done = 0, skipped = 0;
   const notes = [], versions = [], skip = new Set();
-  const clean = n => {
-    const enc = sealed(n.enc), o = { id: str(n.id, 64), title: enc ? '' : str(n.title), doc: null, enc, folder: str(n.folder, 64) || null, tags: (Array.isArray(n.tags) ? n.tags : []).map(x => str(x, 60)).filter(Boolean), color: (n.color | 0) % 7, pin: !!n.pin, created: +n.created || Date.now(), updated: +n.updated || Date.now(), rev: n.rev | 0, deleted: +n.deleted || 0, text: '', cites: [], assets: [] };
-    if (!enc) { o.doc = PMNode.fromJSON(schema, n.doc).toJSON(); Object.assign(o, digest(o.doc)); }
-    return o;
-  };
   for (const raw of b.notes) {
-    let n; try { n = clean(raw); if (!n.id) throw 0; } catch { skipped++; skip.add(raw?.id); continue; }
+    let n; try { n = cleanNote(raw); if (!n.id) throw 0; } catch { skipped++; skip.add(raw?.id); continue; }
     if (n.enc && !canSecret) { skipped++; skip.add(n.id); continue; }
     const cur = mine.get(n.id);
     if (!cur) { notes.push(n); done++; continue; }
@@ -113,7 +114,7 @@ export async function readBackup(text) {
   }
   for (const v of b.versions || []) if (v && !skip.has(v.note)) try { versions.push({ id: str(v.id, 64), note: str(v.note, 64), at: +v.at || 0, title: str(v.title), doc: v.enc ? null : PMNode.fromJSON(schema, v.doc).toJSON(), enc: sealed(v.enc), size: v.size | 0 }); } catch {}
   const assets = (b.assets || []).filter(a => a && !skip.has(a.note) && /^image\/(jpeg|png|webp|gif)$/.test(a.type)).map(a => ({ id: str(a.id, 64), note: str(a.note, 64), blob: new Blob([unb64(a.data)], { type: a.type }) }));
-  const folders = (b.folders || []).filter(f => f?.id).map(f => ({ id: str(f.id, 64), name: str(f.name, 80), order: +f.order || 0 }));
+  const folders = (b.folders || []).filter(f => f?.id).map(f => ({ id: str(f.id, 64), name: str(f.name, 80), order: +f.order || 0, rev: (f.rev | 0) + 1 }));
   await db.bulk({ notes, versions, assets, folders });
   if (!vault && b.vault?.pw && b.vault?.rc) await db.put('kv', b.vault, 'vault');
   return { done, skipped };

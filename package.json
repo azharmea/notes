@@ -1,6 +1,6 @@
 {
  "name": "qalam-notes",
- "version": "1.0.0",
+ "version": "1.1.0",
  "description": "",
  "main": "index.js",
  "scripts": {
@@ -29,5 +29,8 @@
   "fflate": "^0.8.4",
   "lucide-static": "^1.96.0"
  },
- "type": "module"
+ "type": "module",
+ "devDependencies": {
+  "wrangler": "^4.177.0"
+ }
 }
