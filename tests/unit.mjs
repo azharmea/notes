@@ -1,0 +1,19 @@
+import { fold, search, mark, distance } from '../src/search.js';
+import * as C from '../src/crypto.js';
+let bad = 0; const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) bad++; };
+const n = (id, title, text) => ({ id, rev: 1, title, text, updated: +id, tags: [], cites: [] });
+const N = [n('1', 'নিয়ত', 'إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ সব আমল নিয়তের উপর নির্ভর করে'), n('2', 'বাজার', 'চাল ৫ কেজি, ডাল, পেঁয়াজ'),
+  n('3', 'ধর্ম ও শিক্ষা', 'বাড়ি থেকে দূরে শিক্ষাগ্রহণ'), n('4', 'Résumé Draft', 'Meeting with teacher on Sunday'), n('5', 'القرآن', 'الرَّحْمَٰنِ الرَّحِيمِ وَالصَّلَاة')];
+const f = q => search(N, q).map(r => r.note.id).join();
+ok(f('الاعمال') === '1', 'হরকত ছাড়া আরবি'); ok(f('الرحمن') === '5', 'খাড়া আলিফ'); ok(f('الصلاه') === '5', 'ة/ه');
+ok(f('الأَعمالُ') === '1', 'হরকতসহ খোঁজ'); ok(f('নিওত').includes('1') || f('নীয়ত') === '1', 'ি/ী'); ok(f('পেয়াজ') === '2' || f('পেঁয়াজ') === '2', 'চন্দ্রবিন্দু');
+ok(f('পেয়াজ') === '2', 'চন্দ্রবিন্দু ছাড়া'); ok(f('5 কেজি') === '2' && f('٥') === '2', 'তিন রকম সংখ্যা'); ok(f('বারি') === '3', 'ড়/র'); ok(f('সিক্ষা') === '3', 'শ/স');
+ok(f('ধরম') === '3', 'যুক্তাক্ষর'); ok(f('resume') === '4', 'accent'); ok(f('techer') === '4', 'ইংরেজি ভুল বানান'); ok(f('নির্ভড়') === '1', 'বাংলা ভুল'); ok(f('xyzzy') === '', 'অমিল');
+ok(fold('বাড়ি').out === fold('বাড়ি'.normalize('NFC')).out && fold('বা\u09dcি').out === fold('বাড\u09bcি').out, 'ড় দুই এনকোডিং');
+const m = mark(N[0].text, ['الاعمال']); ok(m.some(p => p[1] && p[0].startsWith('الْأَعْمَالُ')), 'হাইলাইট মূল লেখায়'); ok(m.map(p => p[0]).join('') === N[0].text, 'লেখা অক্ষত');
+ok(distance('ab', 'ba', 2) === 1, 'অদলবদল');
+const { vault, code, key } = await C.createVault('সোনা1234'); const e = await C.encrypt(key, { a: 'গোপন' });
+ok(!JSON.stringify(e).includes('গোপন'), 'সাইফারটেক্সট'); ok((await C.decrypt(await C.openVault(vault, 'সোনা1234'), e)).a === 'গোপন', 'পাসওয়ার্ডে খোলে');
+ok(await C.openVault(vault, 'ভুল') === null, 'ভুল পাসওয়ার্ড'); const r = await C.resetVault(vault, code.toLowerCase().replaceAll('-', ' '), 'new12345');
+ok((await C.decrypt(r.key, e)).a === 'গোপন' && await C.openVault(r.vault, 'new12345') && !await C.openVault(r.vault, 'সোনা1234'), 'রিকভারি কোড'); ok(await C.resetVault(vault, C.newCode(), 'x') === null, 'ভুল কোড');
+process.exit(bad ? 1 : 0);

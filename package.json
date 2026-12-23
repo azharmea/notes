@@ -1,0 +1,33 @@
+{
+ "name": "qalam-notes",
+ "version": "1.0.0",
+ "description": "",
+ "main": "index.js",
+ "scripts": {
+  "test": "node tests/unit.mjs",
+  "build": "node build.mjs"
+ },
+ "keywords": [],
+ "author": "",
+ "license": "ISC",
+ "dependencies": {
+  "@fontsource-variable/anek-bangla": "^5.3.1",
+  "@fontsource-variable/literata": "^5.3.1",
+  "@fontsource-variable/noto-kufi-arabic": "^5.3.1",
+  "@fontsource-variable/noto-serif-bengali": "^5.3.1",
+  "@fontsource/amiri": "^5.3.1",
+  "@tiptap/core": "^3.35.3",
+  "@tiptap/extension-highlight": "^3.35.3",
+  "@tiptap/extension-image": "^3.35.3",
+  "@tiptap/extension-list": "^3.35.3",
+  "@tiptap/extension-table": "^3.35.3",
+  "@tiptap/extensions": "^3.35.3",
+  "@tiptap/pm": "^3.35.3",
+  "@tiptap/starter-kit": "^3.35.3",
+  "docx": "^9.19.0",
+  "esbuild": "^0.28.2",
+  "fflate": "^0.8.4",
+  "lucide-static": "^1.96.0"
+ },
+ "type": "module"
+}
