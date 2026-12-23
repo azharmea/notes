@@ -11,7 +11,7 @@ export function h(tag, props = {}, ...kids) {
     else if (k in e && typeof v !== 'string') e[k] = v;
     else e.setAttribute(k, v === true ? '' : v);
   }
-  e.append(...kids.flat().filter(x => x != null && x !== false));
+  e.append(...kids.flat(3).filter(x => x != null && x !== false));
   return e;
 }
 const parser = new DOMParser();

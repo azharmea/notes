@@ -13,7 +13,7 @@ import { getSchema } from '@tiptap/core';
 
 const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/, STRONG = /\p{L}/u;
 // প্রথম অক্ষর দেখে লেখার দিক
-export function dirOf(text) { for (const c of text) if (STRONG.test(c)) return RTL.test(c) ? 'rtl' : 'ltr'; return null; }
+export function dirOf(text) { for (const c of text || '') if (STRONG.test(c)) return RTL.test(c) ? 'rtl' : 'ltr'; return null; }
 
 export function dirDecos(doc) {
   const out = [];

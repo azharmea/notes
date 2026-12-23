@@ -13,7 +13,7 @@ try:
     c=b.new_context(viewport={'width':1440,'height':860},accept_downloads=True,permissions=['clipboard-read','clipboard-write']); g=c.new_page()
     watch=lambda g:(g.on('pageerror',lambda e:errs.append(str(e))),g.on('console',lambda m:errs.append(m.text) if m.type=='error' else None))
     watch(g)
-    g.goto('http://localhost:8123/'); g.wait_for_selector('.prose'); g.wait_for_timeout(900); g.screenshot(path='/tmp/s/1.png')
+    g.goto('http://localhost:8123/'); g.wait_for_selector('.home .unwan'); ok(g.locator('.home .cover').count()==1,'home page with shelf'); g.click('.row >> nth=0'); g.wait_for_selector('.prose'); g.wait_for_timeout(900); g.screenshot(path='/tmp/s/1.png')
     rows=lambda:g.locator('.row').count()
     rt=lambda:[x.strip() for x in g.locator('.row strong').all_inner_texts()]
     ok(rows()==1,'seed'); ok(g.locator('.prose blockquote').get_attribute('dir')=='rtl','rtl quote'); ok(g.locator('.src').count()==1,'hashiya')
@@ -61,7 +61,7 @@ try:
     more('মোছো'); g.wait_for_timeout(600); g.click('#side >> text=ট্র্যাশ'); g.wait_for_timeout(300); ok(rows()==1,'trash'); g.click('.row'); g.wait_for_timeout(400); ok(g.locator('.prose').get_attribute('contenteditable')=='false','trash read-only'); g.click('.bar >> text=ফিরিয়ে আনো'); g.wait_for_timeout(600); ok(rows()==0,'recovered')
     g.click('.setb:not(.who)'); g.wait_for_timeout(300); g.screenshot(path='/tmp/s/6.png'); g.click('.seg >> text=العربية'); g.wait_for_timeout(700); g.click('.seg >> text=داكن'); g.wait_for_timeout(700); g.keyboard.press('Escape'); g.click('#side .nav >> nth=0'); g.click('.row >> nth=0'); g.wait_for_timeout(600); g.screenshot(path='/tmp/s/7.png'); ok(g.evaluate('document.dir')=='rtl','arabic ui')
     # two tabs conflict
-    g2=c.new_page(); watch(g2); g2.goto('http://localhost:8123/'); g2.wait_for_selector('.prose'); g2.wait_for_timeout(500)
+    g2=c.new_page(); watch(g2); g2.goto('http://localhost:8123/'); g2.click('.row >> nth=0'); g2.wait_for_selector('.prose'); g2.wait_for_timeout(500)
     g.evaluate("0"); g2.locator('.prose p').first.click(); g2.keyboard.type('ট্যাবদুই '); g2.wait_for_timeout(900); ok('ট্যাবদুই' in json.dumps(g.evaluate(IDB,['notes']),ensure_ascii=False),'tab 2 saved'); g2.close()
     # offline
     g.wait_for_timeout(1500); g.reload(); g.wait_for_selector('.row'); g.wait_for_timeout(1000); srv.kill(); time.sleep(.5); g.reload(); g.wait_for_selector('.row',timeout=8000); ok(True,'offline load'); globals()['srv']=subprocess.Popen(['node','tests/serve.mjs']); time.sleep(1)

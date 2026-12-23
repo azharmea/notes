@@ -1,5 +1,6 @@
 // তিন ভাষার লেখা: [বাংলা, English, العربية]
 const T = {
+ resume:['যেখানে থেমেছিলেন','Pick up where you stopped','تابع من حيث توقفت'], begin:['প্রথম লেখা','Your first note','ملاحظتك الأولى'], shelf:['কিতাবের তাক','Bookshelf','رف الكتب'], recent:['সাম্প্রতিক','Recent','الأحدث'], week:['এই সপ্তাহে','This week','هذا الأسبوع'],
  app:['ইলম দফতর','Ilm Daftar','دفتر العلم'], tagline:['ইলমের নোটখাতা','Notebook for learning','دفتر ملاحظات العلم'], by:['AZ Group-এর তৈরি','Made by AZ Group','من إنتاج AZ Group'],
  bring:['অন্য অ্যাপ থেকে নোট আনো','Bring notes from another app','جلب الملاحظات من تطبيق آخر'], bringWhy:['Google Keep-এর সব নোট, চেকলিস্ট, লেবেল ও ছবি একবারে আনা যায়।','Bring all your Google Keep notes, checklists, labels and images at once.','اجلب كل ملاحظات Google Keep وقوائمها وتصنيفاتها وصورها دفعة واحدة.'], bringOpen:['নোট আনো','Bring notes','جلب الملاحظات'], bring1:['খুলে "Deselect all" চাপুন, তারপর শুধু Keep বেছে নিন।','Open it, press "Deselect all", then tick only Keep.','افتحه واضغط "Deselect all" ثم اختر Keep فقط.'], bring2:['Export চাপুন। Google ইমেইলে একটি zip ফাইলের লিংক পাঠাবে, সেটি নামান।','Press Export. Google emails you a link to a zip file. Download it.','اضغط Export، وسيرسل Google رابط ملف zip إلى بريدك، فنزّله.'], bring3:['নিচের বোতামে চেপে ওই zip ফাইলটি দিন। খুলে নিতে হবে না।','Press the button below and choose that zip. No need to unpack it.','اضغط الزر أدناه واختر ملف zip كما هو دون فكّه.'], bringTxt:['.txt ও .md ফাইলও দেওয়া যায়। একই ফাইল আবার দিলে নোট দুবার আসবে না।','.txt and .md files work too. Choosing the same file again does not duplicate notes.','تصلح ملفات ‎.txt و‎.md أيضًا، ولا تتكرر الملاحظات عند اختيار الملف نفسه.'], bringPick:['ফাইল বেছে নাও','Choose files','اختر الملفات'], bringRead:['ফাইল পড়া হচ্ছে','Reading the file','تجري قراءة الملف'], bringNone:['এই ফাইলে কোনো নোট পাওয়া যায়নি।','No notes found in that file.','لا توجد ملاحظات في هذا الملف.'], bringOk:['নোট এসেছে:','Notes added:','ملاحظات أُضيفت:'], bringHad:['আগেই ছিল:','Already here:','موجودة من قبل:'], bringBad:['আনা যায়নি:','Could not read:','تعذر جلبها:'], archived:['আর্কাইভ','Archive','الأرشيف'],
  all:['সব নোট','All notes','كل الملاحظات'], pinned:['পিন করা','Pinned','المثبتة'], kitab:['কিতাব','Books','الكتب'], secret:['গোপন','Private','الخاصة'], trash:['ট্র্যাশ','Trash','المحذوفات'],
@@ -64,5 +65,10 @@ export function when(ts, full) {
   if (gap === 1) return t('yesterday') + (full ? ', ' + time : '');
   const date = new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', ...(d.getFullYear() !== n.getFullYear() && { year: 'numeric' }) }).format(d);
   return full ? date + ', ' + time : date;
+}
+export const dayName = () => new Intl.DateTimeFormat(loc, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+export function period(ts) {
+  const d = new Date(ts), n = new Date(), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), gap = Math.round((day(n) - day(d)) / 864e5);
+  return gap <= 0 ? t('today') : gap === 1 ? t('yesterday') : gap < 7 ? t('week') : new Intl.DateTimeFormat(loc, { month: 'long', year: 'numeric' }).format(d);
 }
 export const missing = Object.entries(T).filter(([, v]) => v.length !== 3).map(([k]) => k);

@@ -24,14 +24,15 @@ async function entered(m, mailed) {
   await Y.begin(m); toast(t('signedIn')); X.draw(); if (mailed) verify();
   return true;
 }
+const seal = () => h('div', { class: 'seal' }, h('i', {}, icon('logo')), h('p', {}, t('signWhy')));
 const googleBtn = () => google && h('div', { class: 'gwrap' }, h('a', { class: 'google', href: '/api/google', onclick: () => X.flush() }, icon('google'), h('span', {}, t('withGoogle'))), h('div', { class: 'or' }, h('span', {}, t('or'))));
 export async function signIn() {
   await run(async () => { google = (await api('me')).google; });
-  let r, flip; const v = await form(t('signIn'), { top: googleBtn(), yes: t('signIn'), fields: [{ k: 'username', label: t('userOrMail'), autocomplete: 'username', autocapitalize: 'none', dir: 'ltr', w: 'full' }, pw('password', t('pass'), 'current-password')], check: go(async v => { r = await api('login', v); }), extra: [t('forgot'), () => { flip = forgot; }], second: [t('noAcct'), () => { flip = signUp; }] });
+  let r, flip; const v = await form(t('signIn'), { top: h('div', {}, seal(), googleBtn() || null), yes: t('signIn'), fields: [{ k: 'username', label: t('userOrMail'), autocomplete: 'username', autocapitalize: 'none', dir: 'ltr', w: 'full' }, pw('password', t('pass'), 'current-password')], check: go(async v => { r = await api('login', v); }), extra: [t('forgot'), () => { flip = forgot; }], second: [t('noAcct'), () => { flip = signUp; }] });
   if (flip) return flip(); if (v) await entered(r.me);
 }
 export async function signUp() {
-  let r, flip; const v = await form(t('signUp'), { top: googleBtn(), yes: t('signUp'), fields: [{ k: 'username', label: t('username'), autocomplete: 'username', autocapitalize: 'none', dir: 'ltr', w: 'full', placeholder: 'abdullah.92' }, pw('password', t('passNew'), 'new-password'), { k: 'email', label: t('emailOpt'), type: 'email', autocomplete: 'email', dir: 'ltr', w: 'full' }], check: go(async v => { if (v.password.length < 8) return t('short'); r = await api('signup', { ...v, lang: lang() }); }), second: [t('haveAcct'), () => { flip = signIn; }], foot: h('a', { class: 'foot', href: '/privacy', target: '_blank', rel: 'noopener' }, t('privacy')) });
+  let r, flip; const v = await form(t('signUp'), { top: h('div', {}, seal(), googleBtn() || null), yes: t('signUp'), fields: [{ k: 'username', label: t('username'), autocomplete: 'username', autocapitalize: 'none', dir: 'ltr', w: 'full', placeholder: 'abdullah.92' }, pw('password', t('passNew'), 'new-password'), { k: 'email', label: t('emailOpt'), type: 'email', autocomplete: 'email', dir: 'ltr', w: 'full' }], check: go(async v => { if (v.password.length < 8) return t('short'); r = await api('signup', { ...v, lang: lang() }); }), second: [t('haveAcct'), () => { flip = signIn; }], foot: h('a', { class: 'foot', href: '/privacy', target: '_blank', rel: 'noopener' }, t('privacy')) });
   if (flip) return flip(); if (v) await entered(r.me, r.mailed);
 }
 export const arrived = () => run(async () => { const r = await api('me'); if (r.me) await entered(r.me); });

@@ -3,13 +3,14 @@ import * as db from './db.js';
 import * as C from './crypto.js';
 import { shrink } from './image.js';
 import { search, mark, forget, fold, warm } from './search.js';
-import { t, num, when, setLang, LANGS } from './i18n.js';
+import { t, num, when, dayName, period, setLang, LANGS } from './i18n.js';
 import { h, icon, btn, toast, sheet, ask, form, menu } from './ui.js';
 import { makeEditor, emptyDoc, digest, plain, render, dirOf, setAssetLoader, assetUrl, mapImages, HAS, GAP, BN, swapDoc } from './editor.js';
 import { download, framed, toPrint, toDocx, makeBackup, readBackup, citeText } from './export.js';
 
 import * as Y from './sync.js';
 import * as A from './account.js';
+import { cover, hash, HIDE } from './cover.js';
 
 const $ = id => document.getElementById(id);
 const DAY = 864e5, SNAP = 5 * 60e3, COLORS = 7;
@@ -75,7 +76,10 @@ function go(v) { S.view = v; S.q = ''; S.limit = 80; document.body.classList.rem
 const books = () => {
   const m = new Map();
   for (const n of live()) if (!n.enc) for (const c of n.cites || []) { if (!c.book) continue; const k = fold(c.book).out.trim(); const b = m.get(k) || m.set(k, { key: k, book: c.book, author: '', ids: new Set() }).get(k); b.author ||= c.author; b.ids.add(n.id); }
-  return [...m.values()].sort((a, b) => b.ids.size - a.ids.size);
+  const used = new Set(); // পাশাপাশি কিতাবের মলাটের রং যেন এক না হয়
+  for (const b of [...m.values()].sort((a, b) => a.key < b.key ? -1 : 1)) { let i = hash(b.key) % HIDE.length; if (used.size < HIDE.length) while (used.has(i)) i = (i + 1) % HIDE.length; used.add(i); b.hide = i; }
+  const quran = b => /(কুর|কোর)আন|قر[اآ]ن|qur.?an|koran/i.test(b.book) && !/তাফ|তফ|تفسير|tafs/i.test(b.book) ? 1 : 0; // কুরআন সবসময় তাকের প্রথমে
+  return [...m.values()].sort((a, b) => quran(b) - quran(a) || b.ids.size - a.ids.size);
 };
 function drawSide() {
   const ns = live(), v = S.view, tags = new Map();
@@ -128,7 +132,14 @@ function row(n, hits) {
   return h('button', { type: 'button', class: 'row', 'data-id': n.id, 'aria-current': S.cur === n.id ? 'true' : null, onclick: () => openNote(n.id) },
     h('span', { class: 'rt', dir: dirOf(line) || null }, n.color ? h('i', { class: 'nuqta c' + n.color }) : null, h('strong', {}, hits ? lit(mark(line, hits)) : line)),
     h('span', { class: 'rx', dir: dirOf(rest) || null }, hits && inBody ? lit(mark(text, hits, 40)) : rest.slice(0, 160)), im,
-    h('span', { class: 'rm' }, n.pin ? icon('pin') : null, n.enc ? icon('lock') : null, h('time', {}, when(n.deleted || n.updated)), n.tags.slice(0, 2).map(x => h('span', { dir: 'auto' }, '#' + x))));
+    h('span', { class: 'rm' }, n.pin ? icon('pin') : null, n.enc ? icon('lock') : null, h('time', {}, when(n.deleted || n.updated)), n.cites?.[0]?.book && !n.enc ? h('span', { class: 'bkm' }, icon('book'), h('span', { dir: 'auto' }, n.cites[0].book)) : null, n.tags.slice(0, 2).map(x => h('span', { dir: 'auto' }, '#' + x))));
+}
+const dots = () => h('div', { class: 'nuqtas' }, [1, 2, 3].map(() => h('i', { class: 'nuqta' })));
+// তালিকা সময় ধরে ভাগ করা: পিন করা, আজ, গতকাল, এই সপ্তাহ, তারপর মাস
+function grouped(l, type) {
+  const out = []; let last = null;
+  for (const n of l) { const g = n.pin && type !== 'trash' ? t('pinned') : period(n.deleted || n.updated); if (g !== last && !(type === 'pinned')) out.push(h('div', { class: 'grp' }, g)); last = g; out.push(row(n)); }
+  return out;
 }
 function drawList() {
   const box = $('list'), { type } = S.view, q = S.q.trim();
@@ -142,18 +153,18 @@ function drawList() {
     S.more = r.length > S.limit;
   } else if (type === 'kitab') {
     const b = books(); S.more = false;
-    out.push(...(b.length ? b.map(x => h('button', { type: 'button', class: 'row bk', onclick: () => go({ type: 'book', key: x.key }) }, h('span', { class: 'rt', dir: dirOf(x.book) }, h('strong', {}, x.book)), h('span', { class: 'rx', dir: dirOf(x.author) }, x.author), h('span', { class: 'rm' }, num(x.ids.size) + ' ' + t('notes')))) : [h('p', { class: 'none' }, t('emptyKitab'))]));
+    out.push(...(b.length ? b.map(x => cover(x, num(x.ids.size), () => go({ type: 'book', key: x.key }), 'row')) : [h('p', { class: 'none' }, t('emptyKitab'))]));
   } else if (type === 'secret' && !S.key && live().some(n => n.enc)) {
     out.push(h('div', { class: 'none' }, h('p', {}, t('lockedList')), h('button', { type: 'button', class: 'main', onclick: async () => { if (await needKey()) draw(); } }, t('unlock')))); S.more = false;
   } else {
     const l = picked(); S.more = l.length > S.limit;
     if (type === 'trash' && l.length) out.push(h('div', { class: 'nag' }, h('span', {}, t('emptyTrash').split('। ').pop().split('. ').pop()), h('button', { type: 'button', onclick: emptyTrash }, t('emptyT'))));
     if (type === 'secret' && S.key) out.push(h('div', { class: 'nag' }, h('span', {}, t('unlock')), h('button', { type: 'button', onclick: lockVault }, t('lock'))));
-    out.push(...(l.length ? l.slice(0, S.limit).map(n => row(n)) : [h('p', { class: 'none' }, t(type === 'trash' ? 'emptyTrash' : 'empty'))]));
+    out.push(...(l.length ? grouped(l.slice(0, S.limit), type) : [h('div', { class: 'none' }, dots(), h('p', {}, t(type === 'trash' ? 'emptyTrash' : 'empty')))]));
   }
   const at = box.scrollTop; box.replaceChildren(...out); box.scrollTop = at;
 }
-const draw = () => { drawSide(); drawList(); const s = $('q'); if (s && s.value !== S.q) s.value = S.q; };
+const draw = () => { drawSide(); drawList(); if (!S.cur && !S.ed) blankPage(); const s = $('q'); if (s && s.value !== S.q) s.value = S.q; };
 
 /* ---------- নোট খোলা ও বন্ধ ---------- */
 let opening = 0;
@@ -169,6 +180,7 @@ async function openNote(id, { fresh, stay } = {}) {
   if (turn !== opening) return;
   n = S.notes.get(id); if (!n) return;
   S.cur = id; const v = view(n), ro = !!n.deleted;
+  $('page').classList.toggle('turn', !stay);
   $('page').replaceChildren(bar(n), h('div', { class: 'scroll', id: 'scroll' },
     h('div', { class: 'sheet' }, h('div', { class: 'main-col' },
       h('textarea', { id: 'title', rows: 1, dir: 'auto', placeholder: t('title'), 'aria-label': t('title'), readOnly: ro, oninput: e => { grow(e.target); touch(); }, onbeforeinput: conjunct, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); S.ed.commands.setTextSelection(1); S.ed.view.focus(); } } }),
@@ -181,9 +193,23 @@ async function openNote(id, { fresh, stay } = {}) {
 }
 async function closeNote(fromPop) {
   if (!fromPop && history.state?.note) return history.back();
-  document.body.classList.remove('reading', 'focus'); await leave(); blankPage(); draw();
+  document.body.classList.remove('reading', 'focus'); await leave(); homeSeen = false; draw();
 }
-const blankPage = () => $('page').replaceChildren(h('div', { class: 'idle' }, h('div', { class: 'nuqtas' }, h('i', { class: 'nuqta' }), h('i', { class: 'nuqta' }), h('i', { class: 'nuqta' })), h('p', {}, t('pick')), h('button', { type: 'button', class: 'main', onclick: newNote }, t('newNote'))));
+// শুরুর পাতা (বড় পর্দায়): শেষ লেখা, কিতাবের তাক, পিন ও সাম্প্রতিক নোট
+let homeSeen = false;
+function blankPage() {
+  if (innerWidth < 760) return $('page').replaceChildren();
+  const ns = live().filter(n => !n.enc).sort((a, b) => b.updated - a.updated), last = ns.find(n => n.id !== 'welcome') || ns[0], bs = books().slice(0, 12), flat = n => n.text.replace(/\s+/g, ' ').trim();
+  const name = n => n.title || flat(n).slice(0, 60) || t('untitled'), held = ns.filter(n => n.pin && n !== last), few = held.length < 3, pins = few ? [] : held, rest = [...few ? held : [], ...ns.filter(n => n !== last && !n.pin)].slice(0, 6), old = $('page').querySelector('.home'), at = old?.scrollTop || 0;
+  const paper = n => { const x = name(n), y = flat(n); return h('button', { type: 'button', class: 'paper', onclick: () => openNote(n.id) }, h('strong', { dir: dirOf(x) }, n.color ? h('i', { class: 'nuqta c' + n.color }) : null, n.color ? ' ' : null, x), h('p', { dir: dirOf(y) }, y.slice(0, 180)), h('span', { class: 'rm' }, h('time', {}, when(n.updated)), n.cites?.[0]?.book ? h('span', { class: 'bkm' }, icon('book'), h('span', { dir: 'auto' }, n.cites[0].book)) : null)); };
+  const seal = cover({ key: '', book: '' }, '').querySelector('.tj'); seal.querySelector('b').remove(); seal.append(icon(last ? 'pencil' : 'plus'));
+  const box = h('div', { class: 'home' }, h('div', { class: 'hin' + (homeSeen ? ' calm' : '') }, h('p', { class: 'hday' }, dayName()),
+    h('button', { type: 'button', class: 'unwan', onclick: () => last ? openNote(last.id) : newNote() }, h('span', { class: 'uk' }, t(last ? 'resume' : 'begin')), h('strong', { dir: last ? dirOf(name(last)) : null }, last ? name(last) : t('newNote')), h('p', { dir: last ? dirOf(flat(last)) : null }, last ? flat(last).slice(0, 260) : t('pick')), seal),
+    bs.length ? [h('h2', {}, t('shelf')), h('div', { class: 'shelf' }, bs.map(b => cover(b, num(b.ids.size), () => go({ type: 'book', key: b.key })))), h('div', { class: 'plank' })] : null,
+    pins.length ? [h('h2', {}, t('pinned')), h('div', { class: 'papers' }, pins.slice(0, 6).map(paper))] : null,
+    rest.length ? [h('h2', {}, t('recent')), h('div', { class: 'papers' }, rest.map(paper))] : null));
+  $('page').replaceChildren(box); box.scrollTop = at; homeSeen = true;
+}
 async function newNote() {
   if (['trash', 'kitab', 'book', 'pinned'].includes(S.view.type)) S.view = { type: 'all' };
   const sec = S.view.type === 'secret'; if (sec && !await needKey(true)) return;
@@ -381,9 +407,9 @@ function bring() {
 function apply() {
   const p = S.prefs, r = document.documentElement; setLang(p.lang); r.dataset.size = p.size;
   const dark = p.theme === 'dark' || p.theme === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches; r.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#12173a' : '#1d2a73');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0d1334' : '#141e56');
 }
-async function pref(k, v) { S.prefs = { ...S.prefs, [k]: v }; await db.put('kv', S.prefs, 'prefs'); apply(); await commit(); shell(); draw(); if (S.cur) await openNote(S.cur, { stay: true }); else blankPage(); tell({ prefs: 1 }); }
+async function pref(k, v) { S.prefs = { ...S.prefs, [k]: v }; await db.put('kv', S.prefs, 'prefs'); apply(); await commit(); shell(); draw(); if (S.cur) await openNote(S.cur, { stay: true }); tell({ prefs: 1 }); }
 let installer;
 async function settings() {
   document.body.classList.remove('drawer'); const pin = await db.get('kv', 'pin');
@@ -468,10 +494,9 @@ async function boot() {
   try { await db.open(); const p = await db.get('kv', 'prefs'); if (p) S.prefs = { ...S.prefs, ...p }; else if (/^ar/.test(navigator.language)) S.prefs.lang = 'ar'; } catch (e) { console.error(e); return $('app').replaceChildren(h('p', { class: 'fatal' }, t('dbErr'))); }
   apply(); setAssetLoader(async id => await db.get('assets', id) || await Y.fetchAsset(id, [...S.notes.values()].find(n => n.assets?.includes(id))?.id)); await gate();
   if (!await db.get('kv', 'firstRun')) await seed();
-  await load(); shell(); blankPage(); await recoverDraft();
+  await load(); shell(); await recoverDraft();
   for (const n of [...S.notes.values()]) if (n.deleted && Date.now() - n.deleted > 30 * DAY) await wipe(n.id);
   draw(); document.body.classList.add('ready'); warm(live());
-  if (innerWidth >= 1100) { const f = picked()[0]; if (f && !f.enc) openNote(f.id); }
   document.addEventListener('visibilitychange', () => document.hidden && draft()); addEventListener('pagehide', draft);
   addEventListener('popstate', () => { if (document.body.classList.contains('reading')) closeNote(true); });
   addEventListener('pointerdown', poke, true); addEventListener('keydown', poke, true);
