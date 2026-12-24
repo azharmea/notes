@@ -14,7 +14,7 @@ export const GROUPS = [
     ['afasy', 'Alafasy_128kbps', 'মিশারি রাশিদ আল-আফাসি', 'Mishary Alafasy', 'مشاري راشد العفاسي'],
     ['sudais', 'Abdurrahmaan_As-Sudais_64kbps', 'আব্দুর রহমান আস-সুদাইস', 'Abdurrahman As-Sudais', 'عبد الرحمن السديس'],
     ['shuraym', 'Saood_ash-Shuraym_128kbps', 'সউদ আশ-শুরাইম', 'Saud Ash-Shuraim', 'سعود الشريم'],
-    ['maher', 'MaherAlMuaiqly128kbps', 'মাহের আল-মুআইকিলি', 'Maher Al-Muaiqly', 'ماهر المعيقلي'],
+    ['maher', 'Maher_AlMuaiqly_64kbps', 'মাহের আল-মুআইকিলি', 'Maher Al-Muaiqly', 'ماهر المعيقلي'],
     ['dussary', 'Yasser_Ad-Dussary_128kbps', 'ইয়াসির আদ-দাওসারি', 'Yasser Ad-Dussary', 'ياسر الدوسري'],
     ['ghamidi', 'Ghamadi_40kbps', 'সাদ আল-গামিদি', 'Saad Al-Ghamdi', 'سعد الغامدي'],
     ['basit', 'Abdul_Basit_Murattal_64kbps', 'আব্দুল বাসিত আব্দুস সামাদ', 'Abdul Basit', 'عبد الباسط عبد الصمد'],
