@@ -19,6 +19,9 @@ import * as Quran from './quran.js';
 import { cover, hash, HIDE } from './cover.js';
 
 const $ = id => document.getElementById(id);
+// শব্দের মাঝখানে কখনো কাটা হয় না (আয়াতের শব্দ যেন ভেঙে না যায়)
+const cut = (s, n) => { if (s.length <= n) return s; const i = s.lastIndexOf(' ', n); return s.slice(0, i > n * .4 ? i : n) + '…'; };
+const small = () => innerWidth < 760;
 const DAY = 864e5, SNAP = 5 * 60e3, COLORS = 7;
 const S = { notes: new Map(), folders: [], view: { type: 'all' }, q: '', cur: null, ed: null, dirty: false, key: null, dec: new Map(), vault: null, limit: 80, snap: new Map(), prefs: { lang: 'bn', theme: 'auto', size: 'medium' }, lastBackup: 0 };
 const bus = 'BroadcastChannel' in self ? new BroadcastChannel('qalam') : null;
@@ -78,7 +81,9 @@ function draft() { // পাতা হঠাৎ বন্ধ হলে শেষ
 function status(k) { const e = $('status'); if (e) { e.textContent = t(k); e.className = 'status ' + k; } }
 
 /* ---------- বাম পাশ ---------- */
-function go(v) { S.view = v; S.q = ''; S.limit = 80; document.body.classList.remove('drawer'); draw(); $('list').scrollTop = 0; }
+let came = 0; // তালিকার কার্ড একে একে ওঠে শুধু পাতা বদলালে; মাঝে তালিকা নতুন করে আঁকলেও নড়াচড়া যেখানে ছিল সেখান থেকেই চলে
+const enter = () => { came = performance.now(); setTimeout(() => $('list')?.classList.remove('enter'), 1000); };
+function go(v) { S.view = v; S.q = ''; S.limit = 80; enter(); $('pane').classList.remove('slim'); document.body.classList.remove('drawer'); draw(); $('list').scrollTop = 0; }
 const books = () => {
   const m = new Map();
   for (const n of live()) if (!n.enc) for (const c of n.cites || []) { if (!c.book) continue; const k = fold(c.book).out.trim(); const b = m.get(k) || m.set(k, { key: k, book: c.book, author: '', ids: new Set() }).get(k); b.author ||= c.author; b.ids.add(n.id); }
@@ -91,6 +96,7 @@ function drawSide() {
   const ns = live(), v = S.view, tags = new Map();
   for (const n of ns) for (const x of n.tags) tags.set(x, (tags.get(x) || 0) + 1);
   const item = (type, ic, label, count, key) => h('button', { type: 'button', class: 'nav', 'aria-current': v.type === type && v.key === key ? 'page' : null, onclick: () => go({ type, key }) }, h('i', { class: 'tile t-' + type }, icon(ic)), h('span', { dir: 'auto' }, label), count ? h('b', {}, num(count)) : null);
+  $('who').replaceChildren(framed() ? '' : A.badge()); const at = { all: 0, kitab: 1, book: 1, secret: 3 }[v.type] ?? 0; $('dock').dataset.at = at; $('dock').querySelectorAll('button').forEach(b => b.dataset.k === String(at) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('side').replaceChildren(
     h('div', { class: 'brand' }, h('span', { class: 'mark' }, icon('logo')), h('strong', {}, t('app'), h('small', {}, t('tagline'))), btn('x', t('close'), () => document.body.classList.remove('drawer'), { class: 'ib only-drawer' })),
     h('nav', {},
@@ -132,13 +138,15 @@ const viewName = () => { const { type, key } = S.view; return type === 'folder' 
 const lit = parts => parts.map(([s, on]) => on ? h('mark', {}, s) : s);
 function row(n, hits) {
   const v = view(n), title = v.title || (v.shut ? t('privNote') : ''), text = n.enc ? '' : n.text.replace(/\s+/g, ' ').trim();
-  const line = title || text.slice(0, 70) || t('untitled'), rest = title ? text : text.slice(70);
   const thumb = !n.enc && n.assets?.[0]; let im = null;
   if (thumb) { im = h('img', { alt: '', class: 'thumb' }); assetUrl('asset:' + thumb).then(u => { if (u) im.src = u; else im.remove(); }); }
   const inBody = hits && fold(text).out && hits.some(x => fold(text).out.includes(x));
+  // আরবি আর বাংলা এক সারিতে মিশলে দিক উল্টে যায়, তাই কার্ডে পরপর এক দিকের অনুচ্ছেদই নেওয়া হয়
+  const paras = n.enc ? [] : n.text.split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean), run = i => { const d = dirOf(paras[i] || ''); let j = i; while (j < paras.length && dirOf(paras[j]) === d) j++; return [paras.slice(i, j).join(' '), j]; };
+  const [head, next] = run(0), [tail] = run(next), line = title || (text ? cut(head, inBody ? 70 : 230) : t('untitled')), rest = cut(title ? head : tail, title ? 170 : 110), long = !title && line.replace(/\p{M}/gu, '').length > 92;
   return h('button', { type: 'button', class: 'row k' + tint(n) + (n.color ? ' own' : ''), 'data-id': n.id, 'aria-current': S.cur === n.id ? 'true' : null, onclick: () => openNote(n.id) },
-    h('span', { class: 'rt', dir: dirOf(line) || null }, n.color ? h('i', { class: 'nuqta c' + n.color }) : null, h('strong', {}, hits ? lit(mark(line, hits)) : line)),
-    h('span', { class: 'rx', dir: dirOf(rest) || null }, hits && inBody ? lit(mark(text, hits, 40)) : rest.slice(0, 160)), im,
+    h('span', { class: 'rt', dir: dirOf(line) || null }, n.color ? h('i', { class: 'nuqta c' + n.color }) : null, h('strong', { class: !title && text ? 'as' + (long ? ' long' : '') : null }, hits ? lit(mark(line, hits)) : line)),
+    h('span', { class: 'rx', dir: dirOf(hits && inBody ? text : rest) || null }, hits && inBody ? lit(mark(text, hits, 40)) : rest), im,
     h('span', { class: 'rm' }, n.pin ? icon('pin') : null, n.enc ? icon('lock') : null, h('time', {}, when(n.deleted || n.updated)), n.cites?.[0]?.book && !n.enc ? h('span', { class: 'bkm' }, icon('book'), h('span', { dir: 'auto' }, n.cites[0].book)) : null, n.tags.slice(0, 2).map(x => h('span', { dir: 'auto' }, '#' + x))));
 }
 // রং বাছা না থাকলে প্রতিটি নোট নিজের একটি হালকা রং পায় (id থেকে, তাই সব ডিভাইসে একই)
@@ -150,10 +158,26 @@ function grouped(l, type) {
   for (const n of l) { const g = n.pin && type !== 'trash' ? t('pinned') : period(n.deleted || n.updated); if (g !== last && !(type === 'pinned')) out.push(h('div', { class: 'grp' }, g)); last = g; out.push(row(n)); }
   return out;
 }
+// ফোনের শুরুর পাতা: মুসহাফ, এক চাপে নতুন নোট, আর ফোল্ডার-ট্যাগের সারি (বড় পর্দায় এগুলো ডান পাশে ও মেনুতে আছে)
+function phoneTop() {
+  const p = Tila.lastPage(), leafs = h('i', { class: 'mbk', 'aria-hidden': 'true' }, h('i'), h('i'));
+  const q = (k, ic, l) => h('button', { type: 'button', class: 'mq q-' + k, onclick: () => quick(k) }, h('i', {}, icon(ic)), h('span', {}, t(l)));
+  return h('div', { class: 'mtop' }, h('button', { type: 'button', class: 'mkit', onclick: () => Tila.mushaf() }, h('span', {}, h('strong', {}, t('madina')), h('small', {}, p > 1 ? t('mFrom').replace('#', num(p)) : t('mStart'))), leafs),
+    h('div', { class: 'mqs', role: 'group', 'aria-label': t('quick') }, q('ayah', 'book', 'sAyah'), q('dars', 'quoteBook', 'sDars'), q('list', 'check', 'qList'), q('file', 'scan', 'sFile')));
+}
+let chipAt = 0;
+function chips() {
+  const m = new Map(), v = S.view; for (const n of live()) for (const x of n.tags) m.set(x, (m.get(x) || 0) + 1);
+  if (!S.folders.length && !m.size) return null;
+  const c = (type, label, key, ic) => h('button', { type: 'button', class: 'pill', 'aria-pressed': String(v.type === type && v.key === key), onclick: () => go({ type, key }) }, ic && icon(ic), h('span', { dir: 'auto' }, label));
+  const box = h('div', { class: 'pills', role: 'group', 'aria-label': t('folders'), onscroll: e => { chipAt = e.target.scrollLeft; } }, c('all', t('all')), S.folders.map(f => c('folder', f.name, f.id, 'folder')), [...m].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([x]) => c('tag', '#' + x, x)));
+  requestAnimationFrame(() => { box.scrollLeft = chipAt; }); return box;
+}
 function drawList() {
   const box = $('list'), { type } = S.view, q = S.q.trim();
-  $('ltitle').textContent = q ? t('search') : viewName(); $('ltitle').dir = 'auto';
-  const out = [];
+  $('ltitle').textContent = q ? t('search') : small() && type === 'all' ? t('app') : viewName(); $('ltitle').dir = 'auto';
+  const out = [], age = performance.now() - came; box.classList.toggle('enter', !q && age < 900); box.style.setProperty('--el', -Math.round(age) + 'ms');
+  if (!q && small()) { if (type === 'all') out.push(phoneTop()); if (['all', 'folder', 'tag'].includes(type)) { const c = chips(); if (c) out.push(c); } }
   if (!q && type === 'all') { const g = A.nag(); if (g) out.push(g); }
   if (!q && type === 'all' && !Y.account() && live().length > 1 && Date.now() - (S.lastBackup || S.firstRun) > 7 * DAY) out.push(h('div', { class: 'nag' }, h('span', {}, t('nag')), h('button', { type: 'button', onclick: backup }, t('backGet'))));
   if (q) {
@@ -206,7 +230,7 @@ function layWall(box, wall, list, name, flat, first) {
   let cols = [], tall = [], done = 0, want = first;
   const paper = n => { const x = n.title || '', y = flat(n), im = n.assets?.[0]; let pic = null;
     if (im) { pic = h('img', { class: 'wpic', alt: '', loading: 'lazy' }); assetUrl('asset:' + im).then(u => { if (u) pic.src = u; else pic.remove(); }); }
-    return h('button', { type: 'button', class: 'card k' + tint(n) + (n.color ? ' own' : ''), 'data-id': n.id, onclick: () => openNote(n.id) }, pic, x ? h('strong', { dir: dirOf(x) }, x.slice(0, 160)) : null, y ? h('span', { class: 'cx' + (x ? '' : ' big1'), dir: dirOf(y) }, y.slice(0, x ? 260 : 200)) : null, h('span', { class: 'rm' }, n.pin ? icon('pin') : null, h('time', {}, when(n.updated)), n.cites?.[0]?.book ? h('span', { class: 'bkm' }, icon('book'), h('span', { dir: 'auto' }, n.cites[0].book)) : null, n.tags.slice(0, 1).map(z => h('span', { dir: 'auto' }, '#' + z)))); };
+    return h('button', { type: 'button', class: 'card k' + tint(n) + (n.color ? ' own' : ''), 'data-id': n.id, onclick: () => openNote(n.id) }, pic, x ? h('strong', { dir: dirOf(x) }, cut(x, 160)) : null, y ? h('span', { class: 'cx' + (x ? '' : ' big1'), dir: dirOf(y) }, cut(y, x ? 260 : 200)) : null, h('span', { class: 'rm' }, n.pin ? icon('pin') : null, h('time', {}, when(n.updated)), n.cites?.[0]?.book ? h('span', { class: 'bkm' }, icon('book'), h('span', { dir: 'auto' }, n.cites[0].book)) : null, n.tags.slice(0, 1).map(z => h('span', { dir: 'auto' }, '#' + z)))); };
   const guess = n => 74 + Math.ceil((n.title || '').length / 22) * 30 + Math.min(7, Math.ceil(Math.min(260, n.text.length) / 30)) * 25 + (n.assets?.length ? 170 : 0);
   const add = () => { for (; done < Math.min(want, list.length); done++) { const i = tall.indexOf(Math.min(...tall)); cols[i].append(paper(list[done])); tall[i] += guess(list[done]); } };
   const lay = () => { const w = wall.clientWidth || 800, n = Math.max(1, Math.min(4, Math.floor((w + 16) / 236))); if (n === cols.length) return; cols = Array.from({ length: n }, () => h('div', { class: 'wcol' })); tall = cols.map(() => 0); done = 0; wall.replaceChildren(...cols); add(); };
@@ -222,12 +246,12 @@ let homeSeen = false;
 function blankPage() {
   if (innerWidth < 760) return $('page').replaceChildren();
   const ns = live().filter(n => !n.enc).sort((a, b) => b.updated - a.updated), last = ns.find(n => n.id !== 'welcome') || ns[0], bs = books().slice(0, 12), flat = n => n.text.replace(/\s+/g, ' ').trim();
-  const name = n => n.title || flat(n).slice(0, 60) || t('untitled'), old = $('page').querySelector('.home'), at = old?.scrollTop || 0;
+  const name = n => n.title || cut(flat(n), 60) || t('untitled'), old = $('page').querySelector('.home'), at = old?.scrollTop || 0;
   const seal = cover({ key: '', book: '' }, '').querySelector('.tj'); seal.querySelector('b').remove(); seal.append(icon(last ? 'pencil' : 'plus'));
   const q = (k, ic, l) => h('button', { type: 'button', class: 'qk q-' + k, onclick: () => quick(k) }, h('i', {}, icon(ic)), h('span', {}, t(l)));
   const wall = h('div', { class: 'wall' }), rest = ns.filter(n => n !== last || ns.length === 1).sort((a, b) => b.pin - a.pin);
   const box = h('div', { class: 'home' }, h('div', { class: 'hin' + (homeSeen ? ' calm' : '') }, h('p', { class: 'hday' }, dayName()),
-    h('button', { type: 'button', class: 'unwan', onclick: () => last ? openNote(last.id) : newNote() }, h('span', { class: 'uk' }, t(last ? 'resume' : 'begin')), h('strong', { dir: last ? dirOf(name(last)) : null }, last ? name(last) : t('newNote')), h('p', { dir: last ? dirOf(flat(last)) : null }, last ? flat(last).slice(0, 260) : t('pick')), seal),
+    h('button', { type: 'button', class: 'unwan', onclick: () => last ? openNote(last.id) : newNote() }, h('span', { class: 'uk' }, t(last ? 'resume' : 'begin')), h('strong', { dir: last ? dirOf(name(last)) : null }, last ? name(last) : t('newNote')), h('p', { dir: last ? dirOf(flat(last)) : null }, last ? cut(flat(last), 260) : t('pick')), seal),
     h('div', { class: 'quicks', role: 'group', 'aria-label': t('quick') }, h('button', { type: 'button', class: 'qk q-mushaf', onclick: () => Tila.mushaf() }, h('i', {}, icon('mushaf')), h('span', {}, t('mushaf'))), q('ayah', 'book', 'qAyah'), q('dars', 'quoteBook', 'qDars'), q('list', 'check', 'qList'), q('file', 'scan', 'qFile')),
     bs.length ? [h('h2', {}, t('shelf')), h('div', { class: 'shelf' }, bs.map(b => cover(b, num(b.ids.size), () => go({ type: 'book', key: b.key })))), h('div', { class: 'plank' })] : null,
     rest.length ? [h('h2', {}, t('all')), wall] : null));
@@ -509,10 +533,14 @@ P.setup({ flush: async () => { await commit(); await chain; }, note: id => S.not
 A.setup({ draw, flush: commit, wiped: () => location.reload(), closeAll: async () => { if (S.cur) await closeNote(); }, reset: () => { S.notes.clear(); S.folders = []; S.vault = null; S.key = null; S.dec.clear(); S.join = null; draw(); } });
 
 /* ---------- শুরু ---------- */
+function dock() { // ফোনের নিচের সারি: মূল ভাগগুলো সবসময় হাতের কাছে
+  const d = (k, ic, l, f) => h('button', { type: 'button', 'data-k': k, onclick: f }, icon(ic), h('span', {}, t(l)));
+  return h('nav', { id: 'dock', 'aria-label': t('sections') }, h('i', { class: 'dk' }), d(0, 'notebook', 'dockAll', () => go({ type: 'all' })), d(1, 'quoteBook', 'kitab', () => go({ type: 'kitab' })), h('b'), d(2, 'mushaf', 'mushaf', () => Tila.mushaf()), d(3, 'lock', 'secret', () => go({ type: 'secret' })));
+}
 function shell() {
   $('app').replaceChildren(h('aside', { id: 'side' }), h('div', { class: 'veil', onclick: () => document.body.classList.remove('drawer') }),
-    h('section', { id: 'pane' }, h('header', {}, btn('menu', t('menu'), () => document.body.classList.add('drawer'), { class: 'ib only-drawer' }), h('h1', { id: 'ltitle' }), h('button', { type: 'button', class: 'main newb', id: 'new', onclick: () => newNote() }, icon('plus'), h('span', {}, t('newNote')))),
-      h('label', { class: 'find' }, icon('search'), h('input', { id: 'q', type: 'search', dir: 'auto', placeholder: t('search'), 'aria-label': t('search'), autocomplete: 'off', oninput: e => { S.q = e.target.value; S.limit = 30; clearTimeout(S.qt); S.qt = setTimeout(drawList, 90); } })), h('div', { id: 'list', onscroll: e => { const l = e.target; if (S.more && l.scrollTop + l.clientHeight > l.scrollHeight - 500) { S.limit += 80; drawList(); } } })),
+    h('section', { id: 'pane' }, h('header', {}, btn('menu', t('menu'), () => document.body.classList.add('drawer'), { class: 'ib only-drawer' }), h('div', { class: 'lt' }, h('h1', { id: 'ltitle' }), h('small', {}, dayName())), h('span', { id: 'who' }), h('button', { type: 'button', class: 'main newb', id: 'new', 'aria-label': t('newNote'), onclick: () => newNote() }, icon('plus'), h('span', {}, t('newNote')))),
+      h('label', { class: 'find' }, icon('search'), h('input', { id: 'q', type: 'search', dir: 'auto', placeholder: t('search'), 'aria-label': t('search'), autocomplete: 'off', oninput: e => { S.q = e.target.value; S.limit = 30; clearTimeout(S.qt); S.qt = setTimeout(drawList, 90); } })), h('div', { id: 'list', onscroll: e => { const l = e.target; if (small()) { const c = $('pane').classList; if (l.scrollTop > 80 && l.scrollHeight - l.clientHeight > 420) c.add('slim'); else if (l.scrollTop < 14) c.remove('slim'); } if (S.more && l.scrollTop + l.clientHeight > l.scrollHeight - 500) { S.limit += 80; drawList(); } } }), dock()),
     h('main', { id: 'page' }));
   $('q').value = S.q; new ResizeObserver(hashiya).observe($('page'));
 }
@@ -539,7 +567,7 @@ async function boot() {
   try { await db.open(); const p = await db.get('kv', 'prefs'); if (p) S.prefs = { ...S.prefs, ...p }; else if (/^ar/.test(navigator.language)) S.prefs.lang = 'ar'; } catch (e) { console.error(e); return $('app').replaceChildren(h('p', { class: 'fatal' }, t('dbErr'))); }
   apply(); setAssetLoader(async id => await db.get('assets', id) || await Y.fetchAsset(id, [...S.notes.values()].find(n => n.assets?.includes(id))?.id)); await gate();
   if (!await db.get('kv', 'firstRun')) await seed();
-  await load(); shell(); await recoverDraft();
+  await load(); shell(); enter(); await recoverDraft();
   for (const n of [...S.notes.values()]) if (n.deleted && Date.now() - n.deleted > 30 * DAY) await wipe(n.id);
   draw(); document.body.classList.add('ready'); warm(live());
   document.addEventListener('visibilitychange', () => document.hidden && draft()); addEventListener('pagehide', draft);

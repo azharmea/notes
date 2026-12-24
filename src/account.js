@@ -90,6 +90,9 @@ export function open() {
     m.admin ? item('shield', 'অ্যাডমিন', admin) : null, item('logout', t('signOut'), signOut), item('trash', t('delAcct'), removeAcct, null, true)));
 }
 // পাশের তালিকার নিচে অ্যাকাউন্টের বোতাম
+export function badge() { // ফোনের উপরে নিজের অ্যাকাউন্ট
+  const m = me(); return h('button', { type: 'button', class: 'ib whob', 'aria-label': m ? t('account') : t('signIn'), onclick: () => open() }, m ? h('i', { class: 'av ' + Y.state() }, (m.username || m.name || '?')[0].toUpperCase()) : icon('user'));
+}
 export function row() {
   const m = me(), s = Y.state();
   return h('button', { type: 'button', class: 'nav setb who', onclick: () => { document.body.classList.remove('drawer'); open(); } }, m ? h('i', { class: 'av ' + s }, (m.username || m.name || '?')[0].toUpperCase()) : icon('user'), h('span', { dir: 'auto' }, m ? m.username || m.name || m.email : t('signIn'), h('small', {}, m ? t('s_' + s) : t('signWhy'))));
