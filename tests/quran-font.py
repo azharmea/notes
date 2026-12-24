@@ -6,7 +6,7 @@ q=json.load(open('static/quran-1.json')); ar=str.maketrans('0123456789','٠١٢�
 vs=[(i+1,j+1,v+' ﴿'+str(j+1).translate(ar)+'﴾') for i,s in enumerate(q['a']) for j,v in enumerate(s)]
 if len(sys.argv)>1: vs=[(0,i,x) for i,x in enumerate(sys.argv[1:])]
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path='/usr/bin/google-chrome'); g=b.new_page(viewport={'width':900,'height':900}); g.goto('http://localhost:8123/privacy.html'); g.evaluate("document.head.insertAdjacentHTML('beforeend','<link rel=stylesheet href=/style.css>')"); g.wait_for_timeout(500)
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome'); g=b.new_page(viewport={'width':900,'height':900}); g.goto('http://localhost:8123/privacy.html'); g.wait_for_timeout(500)
     g.evaluate("document.body.innerHTML='<p class=aya>ا</p><p class=aya>ۡ</p>'"); g.wait_for_timeout(700)
     g.evaluate("v=>{document.body.innerHTML='';for(const x of v){const p=document.createElement('p');p.className='aya';p.dir='rtl';p.textContent=x[2];document.body.append(p)}}",vs); g.wait_for_timeout(1500)
     c=g.context.new_cdp_session(g); c.send('DOM.enable'); c.send('CSS.enable'); d=c.send('DOM.getDocument')['root']['nodeId']; ids=c.send('DOM.querySelectorAll',{'nodeId':d,'selector':'.aya'})['nodeIds']

@@ -571,21 +571,24 @@ async function recoverDraft() {
   const n = S.notes.get(d.id); if (n && !n.enc && d.at > n.updated) try { digest(d.doc); await write(d.id, { title: d.title, doc: d.doc }, true); } catch (e) { console.error(e); }
   try { localStorage.removeItem('qalam-draft'); } catch {}
 }
+// কীবোর্ড উঠলে কিছু ব্রাউজারে innerHeight-ও কমে, তাই এই চওড়ার সবচেয়ে বড় উচ্চতার সাথে মেলানো হয়
+const most = {}, tall = () => most[innerWidth] = Math.max(most[innerWidth] || 0, innerHeight);
 async function boot() {
+  tall();
   apply();
   try { await db.open(); const p = await db.get('kv', 'prefs'); if (p) S.prefs = { ...S.prefs, ...p }; else if (/^ar/.test(navigator.language)) S.prefs.lang = 'ar'; } catch (e) { console.error(e); return $('app').replaceChildren(h('p', { class: 'fatal' }, t('dbErr'))); }
   apply(); setAssetLoader(async id => await db.get('assets', id) || await Y.fetchAsset(id, [...S.notes.values()].find(n => n.assets?.includes(id))?.id)); await gate();
   if (!await db.get('kv', 'firstRun')) await seed();
   await load(); shell(); enter(); await recoverDraft();
   for (const n of [...S.notes.values()]) if (n.deleted && Date.now() - n.deleted > 30 * DAY) await wipe(n.id);
-  draw(); document.body.classList.add('ready'); warm(live());
+  draw(); document.body.classList.add('ready'); try { sessionStorage.removeItem('ilm-stuck'); } catch {} warm(live());
   document.addEventListener('visibilitychange', () => document.hidden && draft()); addEventListener('pagehide', draft);
   addEventListener('popstate', () => { if (Tila.isOpen()) { Tila.close(); if (innerWidth < 760 && document.body.classList.contains('reading')) history.pushState({ note: 1 }, ''); return; } if (document.body.classList.contains('reading')) closeNote(true); });
   addEventListener('pointerdown', poke, true); addEventListener('keydown', poke, true);
   addEventListener('keydown', e => { const c = e.ctrlKey || e.metaKey; if (document.querySelector('dialog')) return; if (c && e.key === 's') { e.preventDefault(); commit(); } if (c && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); $('q').focus(); $('q').select(); } if (e.altKey && e.code === 'KeyN') { e.preventDefault(); newNote(); } if (e.key === 'Escape') document.body.classList.remove('focus', 'drawer'); });
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change', apply);
   addEventListener('ilm-read', () => { if (S.view.type === 'quran' || small()) drawList(); }); // মুসহাফ বন্ধ হলে "যেখানে থেমেছিলেন" নতুন হয়
-  visualViewport?.addEventListener('resize', () => { document.documentElement.style.setProperty('--vh', visualViewport.height + 'px'); document.body.classList.toggle('kb', visualViewport.height * visualViewport.scale < innerHeight * .78); });
+  visualViewport?.addEventListener('resize', () => { document.documentElement.style.setProperty('--vh', visualViewport.height + 'px'); document.body.classList.toggle('kb', visualViewport.height * visualViewport.scale < tall() * .78); });
   if (bus) bus.onmessage = async ({ data }) => { // অন্য ট্যাবে বদল হলে
     if (data.prefs) { S.prefs = { ...S.prefs, ...await db.get('kv', 'prefs') }; return apply(); }
     const had = S.notes.get(S.cur)?.rev, keep = S.dirty ? S.notes.get(S.cur) : null; await load(); if (keep) S.notes.set(keep.id, keep); if (S.key) { S.dec.clear(); await decryptAll(); }

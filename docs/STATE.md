@@ -84,6 +84,9 @@
 - জমিনের নকশা AZ Group-এর গিলোশে রোজেট: `data/make-guilloche.mjs` → `src/guilloche.css` (`--ros`, `--ros2`)। লতাপাতার নকশা মালিক বাদ দিয়েছেন, ফেরাবেন না।
 - পরীক্ষা: `python3 tests/meaning.py`।
 
+## আটকে যাওয়া ঠেকানো (v1.9.1)
+- app ও style ফাইলের নামে হ্যাশ (`build.mjs`), `sw.js` জমানোর পর মেলায়, আর `src/start.js` লোগোতে আটকালে নিজে সারায় (নোটে হাত দেয় না)। পরীক্ষা `python3 tests/stuck.py`।
+
 ## পেইড মেয়াদ (v1.6)
 - মেয়াদের তালিকা `server/util.js`-এর `PLANS` (m1, m6, y1, y2, life); নামগুলো `account.js`-এর `TB` ও i18n-এ। আজীবন = `FOREVER` (৯৯৯৯ সাল)। বাড়ানো হয় `pay.js`-এর `extend()` দিয়ে।
 
