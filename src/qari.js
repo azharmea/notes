@@ -45,7 +45,6 @@ export const GROUPS = [
     ['neana', 'Ahmed_Neana_128kbps', 'আহমাদ নাইনা', 'Ahmed Neana', 'أحمد نعينع'],
     ['salamah', 'Yaser_Salamah_128kbps', 'ইয়াসির সালামাহ', 'Yaser Salamah', 'ياسر سلامة'],
     ['yassin', 'Sahl_Yassin_128kbps', 'সাহল ইয়াসিন', 'Sahl Yassin', 'سهل ياسين'],
-    ['nabil', 'Nabil_Rifa3i_48kbps', 'নাবিল আর-রিফাই', 'Nabil Ar-Rifai', 'نبيل الرفاعي'],
     ['alili', 'aziz_alili_128kbps', 'আজিজ আলিলি', 'Aziz Alili', 'عزيز عليلي'],
     ['mansoori', 'Karim_Mansoori_40kbps', 'কারিম মানসুরি', 'Karim Mansoori', 'كريم منصوري'],
     ['parhizgar', 'Parhizgar_48kbps', 'শাহরিয়ার পারহিজগার', 'Shahriar Parhizgar', 'شهریار پرهیزگار']]],
