@@ -40,8 +40,9 @@ async function decryptAll() { for (const n of S.notes.values()) if (n.enc && !S.
 
 /* ---------- সেভ ---------- */
 let timer, chain = Promise.resolve();
+const freshen = () => $('page').classList.toggle('fresh', !!S.ed && !$('title').value.trim() && S.ed.isEmpty); // খালি পাতায় নামানো-শেয়ারের চিহ্ন দেখানো হয় না
 function touch() {
-  S.dirty = true; status('saving'); clearTimeout(timer); timer = setTimeout(commit, 450);
+  freshen(); S.dirty = true; status('saving'); clearTimeout(timer); timer = setTimeout(commit, 450);
 }
 function commit() {
   clearTimeout(timer);
@@ -81,7 +82,8 @@ function draft() { // পাতা হঠাৎ বন্ধ হলে শেষ
   if (S.dirty && S.ed && !S.notes.get(S.cur)?.enc) try { localStorage.setItem('qalam-draft', JSON.stringify({ id: S.cur, title: $('title').value.trim(), doc: S.ed.getJSON(), at: Date.now() })); } catch {}
   commit();
 }
-function status(k) { const e = $('status'); if (e) { e.textContent = t(k); e.className = 'status ' + k; } }
+// ফোনে লেখার সময় "সেভ হচ্ছে/হয়েছে" ওঠানামা করে না; শুধু তারিখ থাকে, ভুল হলে জানায়
+function status(k) { const e = $('status'), n = S.notes.get(S.cur); if (e && small() && k === 'saving') return; if (e) { e.textContent = small() && k === 'saved' && n ? when(n.updated) : t(k); e.className = 'status ' + k; } }
 
 /* ---------- বাম পাশ ---------- */
 let came = 0; // তালিকার কার্ড একে একে ওঠে শুধু পাতা বদলালে; মাঝে তালিকা নতুন করে আঁকলেও নড়াচড়া যেখানে ছিল সেখান থেকেই চলে
@@ -218,14 +220,14 @@ async function openNote(id, { fresh, stay } = {}) {
   if (turn !== opening) return;
   n = S.notes.get(id); if (!n) return;
   S.cur = id; const v = view(n), ro = !!n.deleted;
-  $('page').classList.toggle('turn', !stay);
+  $('page').className = (stay ? '' : 'turn ') + 'k' + (n.color || 0);
   $('page').replaceChildren(bar(n), h('div', { class: 'scroll', id: 'scroll' },
     h('div', { class: 'sheet leaf k' + (n.color || 0) + ' p' + (n.paper || 0), id: 'leaf' }, h('div', { class: 'main-col' },
       h('textarea', { id: 'title', rows: 1, dir: 'auto', placeholder: t('title'), 'aria-label': t('title'), readOnly: ro, oninput: e => { grow(e.target); touch(); }, onbeforeinput: conjunct, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); S.ed.commands.setTextSelection(1); S.ed.view.focus(); } } }),
       h('div', { id: 'meta', class: 'meta' }), h('div', { id: 'prose' })), h('aside', { id: 'hashiya', 'aria-label': t('sources') }))), ro ? '' : tools());
   $('title').value = v.title || '';
-  S.ed = makeEditor({ el: $('prose'), doc: v.doc, editable: !ro, placeholder: t('slashTip'), say: (k, a) => t({ used: 'calcUsed', skipped: 'calcSkip', fix: 'calcFix' }[k]).replace('#', typeof a === 'number' ? num(a) : a), onSlash: c => insertMenu({ getBoundingClientRect: () => ({ left: c.left, right: c.left + 230, top: c.top, bottom: c.bottom }), focus: () => S.ed?.view.focus() }), onChange: () => { touch(); hashiya(); }, onSelect: syncTools, onFiles: addImages, onCite: ro ? () => {} : citeForm }); Tila.listen(S.ed.view);
-  document.body.classList.add('reading'); grow($('title')); meta(); hashiya(); syncTools(); status('saved'); drawList();
+  S.ed = makeEditor({ el: $('prose'), doc: v.doc, editable: !ro, placeholder: t('writeHere'), say: (k, a) => t({ used: 'calcUsed', skipped: 'calcSkip', fix: 'calcFix' }[k]).replace('#', typeof a === 'number' ? num(a) : a), onSlash: c => insertMenu({ getBoundingClientRect: () => ({ left: c.left, right: c.left + 230, top: c.top, bottom: c.bottom }), focus: () => S.ed?.view.focus() }), onChange: () => { touch(); hashiya(); }, onSelect: syncTools, onFiles: addImages, onCite: ro ? () => {} : citeForm }); Tila.listen(S.ed.view);
+  document.body.classList.add('reading'); grow($('title')); meta(); hashiya(); syncTools(); status('saved'); freshen(); drawList();
   if (innerWidth < 760 && !history.state?.note) try { history.pushState({ note: 1 }, ''); } catch {}
   if (fresh) $('title').focus();
 }
@@ -292,8 +294,8 @@ const grow = e => { e.style.height = 'auto'; e.style.height = e.scrollHeight + '
 function bar(n) {
   if (n.deleted) return h('div', { class: 'bar' }, btn('back', t('back'), () => closeNote(), { class: 'ib only-narrow flip' }), h('span', { class: 'gap' }), h('button', { type: 'button', class: 'plain', onclick: async () => { await patch(n.id, { deleted: 0 }); openNote(n.id, { stay: true }); } }, t('recover')), h('button', { type: 'button', class: 'danger', onclick: async () => { if (await ask(t('forever'), t('foreverQ'), t('forever'))) { await wipe(n.id); closeNote(); } } }, t('forever')));
   return h('div', { class: 'bar' }, btn('back', t('back'), () => closeNote(), { class: 'ib only-narrow flip' }), h('span', { id: 'status', class: 'status', role: 'status' }), h('span', { class: 'gap' }),
-    btn('quoteBook', t('cite'), () => citeForm(), { class: 'ib only-wide' }), btn('mushaf', t('read'), readNote, { class: 'ib rdb' }), btn('download', t('save_'), saveNote), btn('share', t('share'), () => P.open(S.cur)), btn('history', t('history'), history_, { class: 'ib only-wide' }), btn('focus', t('focus'), () => { document.body.classList.toggle('focus'); setTimeout(hashiya, 250); }, { id: 'fbtn', class: 'ib only-wide' }),
-    btn('dots', t('more'), e => noteMenu(e.currentTarget)));
+    btn('quoteBook', t('cite'), () => citeForm(), { class: 'ib only-wide' }), btn('mushaf', t('read'), readNote, { class: 'ib rdb' }), btn('download', t('save_'), saveNote, { class: 'ib savb' }), btn('share', t('share'), () => P.open(S.cur), { class: 'ib shrb' }), btn('history', t('history'), history_, { class: 'ib only-wide' }), btn('focus', t('focus'), () => { document.body.classList.toggle('focus'); setTimeout(hashiya, 250); }, { id: 'fbtn', class: 'ib only-wide' }),
+    btn('dots', t('more'), e => noteMenu(e.currentTarget), { class: 'ib dotb' }), h('button', { type: 'button', class: 'donb', onclick: () => document.activeElement?.blur() }, t('done')));
 }
 const nowNote = () => ({ title: $('title').value.trim(), doc: S.ed.getJSON() });
 function readNote() { const n = S.notes.get(S.cur); if (!n || !S.ed) return; S.ed.view.dom.blur(); $('title').blur(); Reader.open({ ...nowNote(), sub: when(n.updated), tags: n.tags }, { onSave: saveNote, onShare: () => P.open(S.cur) }); }
@@ -314,10 +316,10 @@ function noteMenu(a) {
   const papers = h('div', { class: 'papersel', role: 'group', 'aria-label': t('paper') }, [0, 1, 2, 3, 4].map(i => h('button', { type: 'button', class: 'p' + i, title: t('paper' + i), 'aria-label': t('paper') + ': ' + t('paper' + i), 'aria-pressed': String((n.paper || 0) === i), onclick: () => { shut(); patch(n.id, { paper: i }).then(dress); } })));
   const shut = menu(a, [swatch, papers, '-', { icon: 'pin', label: t(n.pin ? 'unpin' : 'pin'), do: () => patch(n.id, { pin: !n.pin }) }, { icon: 'folder', label: t('folder'), do: pickFolder },
     { icon: n.enc ? 'unlock' : 'lock', label: t(n.enc ? 'unSec' : 'makeSec'), do: n.enc ? makeOpen : makeSecret }, '-',
-    ...(small() ? [{ icon: 'quoteBook', label: t('cite'), do: () => citeForm() }, { icon: 'history', label: t('history'), do: history_ }, '-'] : []),
+    ...(small() ? [{ icon: 'hash', label: t('tags'), do: () => { $('meta').classList.add('tagging'); $('tagin').focus(); } }, { icon: 'quoteBook', label: t('cite'), do: () => citeForm() }, { icon: 'history', label: t('history'), do: history_ }, '-'] : []),
     { icon: 'trash', label: t('del'), danger: true, do: async () => { const id = n.id; await patch(id, { deleted: Date.now(), pin: false }); await closeNote(); draw(); toast(t('toTrash'), t('undo'), () => patch(id, { deleted: 0 })); } }]);
 }
-const dress = () => { const n = S.notes.get(S.cur), l = $('leaf'); if (n && l) l.className = l.className.replace(/\bk\d\b/, 'k' + (n.color || 0)).replace(/\bp\d\b/, 'p' + (n.paper || 0)); };
+const dress = () => { const n = S.notes.get(S.cur), l = $('leaf'); if (n && l) l.className = l.className.replace(/\bk\d\b/, 'k' + (n.color || 0)).replace(/\bp\d\b/, 'p' + (n.paper || 0)); if (n) $('page').className = 'k' + (n.color || 0) + ($('page').classList.contains('fresh') ? ' fresh' : ''); };
 function pickFolder() {
   const n = S.notes.get(S.cur), set = id => { d.close(); patch(n.id, { folder: id }); };
   const d = sheet(t('folder'), h('div', { class: 'opts' }, [{ id: null, name: t('none') }, ...S.folders].map(f => h('button', { type: 'button', 'aria-pressed': String(n.folder === f.id), onclick: () => set(f.id) }, h('span', { dir: 'auto' }, f.name))), h('button', { type: 'button', class: 'new', onclick: () => { d.close(); editFolder(null, f => patch(n.id, { folder: f.id })); } }, t('newFolder'))));
@@ -325,7 +327,7 @@ function pickFolder() {
 function meta() {
   const n = S.notes.get(S.cur), box = $('meta'); if (!n || !box) return;
   if (box.contains(document.activeElement) && document.activeElement.value) return;
-  const had = box.contains(document.activeElement), f = S.folders.find(x => x.id === n.folder);
+  const had = box.contains(document.activeElement), f = S.folders.find(x => x.id === n.folder); box.classList.toggle('has', !!(n.tags.length || f)); if (!had) box.classList.remove('tagging');
   const all = [...new Set(live().flatMap(x => x.tags))].filter(x => !n.tags.includes(x));
   const add = h('input', { id: 'tagin', placeholder: '+ ' + t('tags'), 'aria-label': t('addTag'), title: t('addTag'), list: 'alltags', dir: 'auto', maxlength: 40, readOnly: !!n.deleted, onkeydown: e => { if ((e.key === 'Enter' || e.key === ',') && !e.isComposing) { e.preventDefault(); put(); } }, onblur: () => put() });
   add.setAttribute('list', 'alltags');
@@ -369,15 +371,19 @@ const run = f => f(S.ed.chain().focus()).run();
 let TB = [];
 function tools() {
   TB = [];
-  const b = (ic, k, f, on) => { const e = btn(ic, t(k), () => run(f), { onmousedown: ev => ev.preventDefault() }); TB.push([e, on]); return e; };
+  const b = (ic, k, f, on, cls = 'ib') => { const e = btn(ic, t(k), () => run(f), { class: cls, onmousedown: ev => ev.preventDefault() }); TB.push([e, on]); return e; };
   const sel = h('select', { id: 'blk', 'aria-label': t('body'), onchange: e => { const l = +e.target.value; run(c => l ? c.setHeading({ level: l }) : c.setParagraph()); } }, ['body', 'h1', 'h2', 'h3'].map((k, i) => h('option', { value: String(i) }, t(k))));
   const file = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: e => { addImages([...e.target.files]); e.target.value = ''; } });
   const tb = (k, f) => h('button', { type: 'button', class: 'tx', onmousedown: ev => ev.preventDefault(), onclick: () => run(f) }, t(k));
   const ay = h('button', { type: 'button', class: 'ayb1', onmousedown: ev => ev.preventDefault(), onclick: () => putAyah() }, icon('book'), h('span', {}, t('qAyah0')));
-  return h('div', { class: 'tools', id: 'tools' }, h('div', { class: 'trow', id: 'ttable', hidden: true }, tb('rowAdd', c => c.addRowAfter()), tb('colAdd', c => c.addColumnAfter()), tb('rowDel', c => c.deleteRow()), tb('colDel', c => c.deleteColumn()), tb('tabDel', c => c.deleteTable())),
-    h('div', { class: 'trow', role: 'toolbar' }, ay, btn('scan', t('scanT'), () => putScan()), sel, b('bold', 'bold', c => c.toggleBold(), 'bold'), b('highlighter', 'hl', c => c.toggleHighlight(), 'highlight'), b('check', 'check', c => c.toggleTaskList(), 'taskList'), b('list', 'bullet', c => c.toggleBulletList(), 'bulletList'), b('listordered', 'ordered', c => c.toggleOrderedList(), 'orderedList'), h('i', { class: 'sep' }),
+  // ফোনে: নাম লেখা পাঁচটি বোতাম। সাজানোর সব চিহ্ন "সাজাও"-এর ভেতরে, বসানোর সব কিছু "বসাও"-এর ভেতরে
+  const q = (k, ic, l, f) => h('button', { type: 'button', class: 'tqb q-' + k, onmousedown: ev => ev.preventDefault(), onclick: f }, icon(ic), h('span', {}, t(l)));
+  const look = q('fmt', 'type', 'tqFmt', () => { const on = $('tools').classList.toggle('fmt'); look.setAttribute('aria-expanded', String(on)); }), todo = q('todo', 'check', 'tqTodo', () => run(c => c.toggleTaskList())); look.setAttribute('aria-expanded', 'false'); TB.push([todo, 'taskList']);
+  const quickRow = h('div', { class: 'tq', role: 'toolbar', 'aria-label': t('tools') }, q('ins', 'plus', 'tqIns', () => insertSheet(file)), look, q('ay', 'book', 'qAyah0', () => putAyah()), todo, q('undo', 'undo', 'undo', () => run(c => c.undo())));
+  return h('div', { class: 'tools', id: 'tools' }, quickRow, h('div', { class: 'trow', id: 'ttable', hidden: true }, tb('rowAdd', c => c.addRowAfter()), tb('colAdd', c => c.addColumnAfter()), tb('rowDel', c => c.deleteRow()), tb('colDel', c => c.deleteColumn()), tb('tabDel', c => c.deleteTable())),
+    h('div', { class: 'trow tfull', role: 'toolbar' }, ay, btn('scan', t('scanT'), () => putScan(), { class: 'ib ins' }), sel, b('bold', 'bold', c => c.toggleBold(), 'bold'), b('highlighter', 'hl', c => c.toggleHighlight(), 'highlight'), b('check', 'check', c => c.toggleTaskList(), 'taskList'), b('list', 'bullet', c => c.toggleBulletList(), 'bulletList'), b('listordered', 'ordered', c => c.toggleOrderedList(), 'orderedList'), h('i', { class: 'sep' }),
       b('italic', 'italic', c => c.toggleItalic(), 'italic'), b('underline', 'underline', c => c.toggleUnderline(), 'underline'), b('strike', 'strike', c => c.toggleStrike(), 'strike'), b('quote', 'quote', c => c.toggleBlockquote(), 'blockquote'), h('i', { class: 'sep' }),
-      btn('image', t('image'), () => file.click()), file, b('table', 'table', c => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true })), btn('link', t('link'), linkForm), b('minus', 'hr', c => c.setHorizontalRule()), h('i', { class: 'sep' }), b('undo', 'undo', c => c.undo()), b('redo', 'redo', c => c.redo())));
+      btn('image', t('image'), () => file.click(), { class: 'ib ins' }), file, b('table', 'table', c => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }), null, 'ib ins'), btn('link', t('link'), linkForm, { class: 'ib ins' }), b('minus', 'hr', c => c.setHorizontalRule(), null, 'ib ins'), h('i', { class: 'sep' }), b('undo', 'undo', c => c.undo(), null, 'ib ins'), b('redo', 'redo', c => c.redo())));
 }
 // আয়াত বসানো ও "/" চাপলে ছোট তালিকা
 function putAyah(start) { const ed = S.ed; if (!ed?.isEditable) return; const { from, to } = ed.state.selection; Ay.open(nodes => { if (S.ed !== ed) return; const $p = ed.state.doc.resolve(Math.min(from, ed.state.doc.content.size)), blank = $p.parent.isTextblock && !$p.parent.content.size && $p.depth === 1; ed.chain().focus().insertContentAt(blank ? { from: $p.before(), to: $p.after() } : $p.depth ? $p.after(1) : to, nodes).run(); hashiya(); Tila.hint(); }, start); }
@@ -385,6 +391,10 @@ function putScan() { const ed = S.ed; if (!ed?.isEditable) return; Scan.open((no
 function insertMenu(at) {
   const x = (ic, k, f) => ({ icon: ic, label: t(k), do: f });
   menu(at, [x('book', 'ayah', () => putAyah()), x('quoteBook', 'cite', () => citeForm()), x('scan', 'scanT', () => putScan()), x('image', 'image', () => $('tools').querySelector('input[type=file]').click()), '-', x('check', 'check', () => run(c => c.toggleTaskList())), x('table', 'table', () => run(c => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }))), x('quote', 'quote', () => run(c => c.toggleBlockquote())), x('minus', 'hr', () => run(c => c.setHorizontalRule()))]);
+}
+function insertSheet(file) { // "বসাও": বড় রঙিন ঘর, নামসহ
+  const it = (k, ic, l, f) => h('button', { type: 'button', class: 'mq i-' + k, onclick: () => { d.close(); f(); } }, h('i', {}, icon(ic)), h('span', {}, t(l)));
+  const d = sheet(t('tqIns'), h('div', { class: 'insg' }, it('ayah', 'book', 'qAyah0', () => putAyah()), it('img', 'image', 'image', () => file.click()), it('scan', 'scan', 'insScan', () => putScan()), it('table', 'table', 'table', () => run(c => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }))), it('cite', 'quoteBook', 'cite', () => citeForm()), it('link', 'link', 'link', linkForm), it('hr', 'minus', 'hr', () => run(c => c.setHorizontalRule()))));
 }
 let sx;
 function syncTools() { cancelAnimationFrame(sx); sx = requestAnimationFrame(() => {

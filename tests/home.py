@@ -14,8 +14,8 @@ try:
         g.goto('http://localhost:8123/'); g.wait_for_selector('.row'); g.wait_for_timeout(260); g.screenshot(path=f'/tmp/s/home{w}-anim.png'); g.wait_for_timeout(1100); g.screenshot(path=f'/tmp/s/home{w}-0.png')
         back=lambda:(g.go_back(),g.wait_for_timeout(450))
         for q in ('2:55-57','2:255','112:1-4'):
-            g.click('#new'); g.wait_for_selector('#title:focus'); g.click('.ayb1'); g.fill('#ayq',q); g.wait_for_timeout(700); g.click('.ay .main >> nth=0'); g.wait_for_timeout(700); back()
-        g.click('.mq.q-dars'); g.wait_for_selector('#title:focus'); g.wait_for_timeout(700); ok('দরস' in g.input_value('#title'),n+'এক চাপে দরসের খাতা'); g.locator('#tagin').fill('হাদিস'); g.keyboard.press('Enter'); g.wait_for_timeout(600); back(); g.wait_for_timeout(900)
+            g.click('#new'); g.wait_for_selector('#title:focus'); g.click(':is(.ayb1,.q-ay):visible'); g.fill('#ayq',q); g.wait_for_timeout(700); g.click('.ay .main >> nth=0'); g.wait_for_timeout(700); back()
+        g.click('.mq.q-dars'); g.wait_for_selector('#title:focus'); g.wait_for_timeout(700); ok('দরস' in g.input_value('#title'),n+'এক চাপে দরসের খাতা'); g.click('.dotb'); g.click('.menu >> text=ট্যাগ'); g.locator('#tagin').fill('হাদিস'); g.keyboard.press('Enter'); g.wait_for_timeout(600); back(); g.wait_for_timeout(900)
         ok(g.evaluate('document.documentElement.scrollWidth')<=w,n+'আড়াআড়ি উপচায় না'); g.screenshot(path=f'/tmp/s/home{w}-1.png')
         full=re.sub(r'\s+',' ',g.evaluate("""()=>new Promise(r=>{const q=indexedDB.open('qalam');q.onsuccess=()=>{const a=q.result.transaction('notes').objectStore('notes').getAll();a.onsuccess=()=>{q.result.close();r(a.result.map(x=>x.text).join(' '))}}})""")).split(' ')
         broken=[x for t in g.locator('.row .as[class], .row .rx').all_inner_texts() for x in t.replace('…','').split() if x not in full]; ok(not broken,n+f'কার্ডে ভাঙা শব্দ নেই {broken[:4]}')

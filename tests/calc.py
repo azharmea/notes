@@ -28,7 +28,7 @@ try:
     K.type('10'); nl(); K.type('20'); K.press('Shift+Enter'); K.type('৩০'); K.press('Shift+Enter'); K.type('মোট='); ok(g.locator('.prose p').last.inner_text().endswith('মোট=৬০'),'আগের মোটের পর থেকে নতুন মোট, এক অনুচ্ছেদের ভেতরেও '+L()); nl()
     cd.send('Input.imeSetComposition',{'text':'সর্বমোট','selectionStart':7,'selectionEnd':7}); cd.send('Input.insertText',{'text':'সর্বমোট='}); g.wait_for_timeout(250); ok(L()=='সর্বমোট=১০৩','ফোনের কীবোর্ডে সর্বমোট '+L()); nl()
     K.type('- চাল 100'); nl(); K.type('ডাল 50'); nl(); K.type('মোট='); ok(g.locator('.prose li p').last.inner_text().strip()=='মোট=150','তালিকার ভেতরে '+g.locator('.prose li p').last.inner_text())
-    [K.press('Enter') for _ in range(2)]; g.locator('#tools [aria-label="টেবিল"]').click(); g.wait_for_selector('.prose table'); g.wait_for_timeout(200)
+    [K.press('Enter') for _ in range(2)]; g.click('.q-ins'); g.click('.i-table'); g.wait_for_selector('.prose table'); g.wait_for_timeout(200)
     for x in ('পণ্য','দাম','কেজি','চাল','৫০০','১০','মোট=','মোট=','মোট='): K.type(x); K.press('Tab')
     cells=g.locator('.prose table tr').nth(2).locator('td p,th p').all_inner_texts(); ok([x.strip() for x in cells]==['মোট=','মোট=৫০০','মোট=১০'],'ছকে একই কলামের যোগ '+str(cells))
     g.screenshot(path='/tmp/s/calc.png'); g.wait_for_timeout(900); g.go_back(); g.wait_for_timeout(500); g.reload(); g.wait_for_selector('.row'); g.click('.row >> text=/^হিসাব/'); g.wait_for_selector('.prose'); g.wait_for_timeout(400); T=g.inner_text('.prose'); ok('1+2+8+2+2=15 টাকা' in T and '8*2=16' in T,'উত্তরসহ সেভ থাকে'); ok(not errs,'কনসোলে ত্রুটি নেই '+str(errs[:3])); b.close()
