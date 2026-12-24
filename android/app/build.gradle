@@ -1,0 +1,27 @@
+plugins { id 'com.android.application' }
+
+def buildNo = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
+
+android {
+    namespace 'com.azharmea.ilmdaftar'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.azharmea.ilmdaftar' // কখনো বদলাবেন না: বদলালে মানুষের ফোনে আপডেট বসবে না
+        minSdk 23
+        targetSdk 36
+        versionCode 100 + buildNo
+        versionName "1.0.${buildNo}"
+    }
+    signingConfigs {
+        release {
+            storeFile rootProject.file('signing/release.keystore')
+            storePassword System.getenv('KEYSTORE_PASSWORD')
+            keyAlias 'ilmdaftar'
+            keyPassword System.getenv('KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'); signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2' }

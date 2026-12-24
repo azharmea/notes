@@ -506,9 +506,10 @@ async function pref(k, v) { S.prefs = { ...S.prefs, [k]: v }; await db.put('kv',
 // ইনস্টল: Chrome-এর প্রস্তাবটি অ্যাপ চালু হওয়ার আগেই আসতে পারে, তাই ফাইলের শুরুতেই ধরা হয় (নিচে)
 const phoneOS = /Android/i.test(navigator.userAgent) ? 'A' : /iPhone|iPad/i.test(navigator.userAgent) ? 'I' : '';
 const drawInst = () => { const e = $('inst'); if (e) e.replaceChildren(!framed() && !matchMedia('(display-mode:standalone)').matches && !navigator.standalone && !installed && (installer || phoneOS) ? h('button', { type: 'button', class: 'instb', onclick: install }, icon('download'), h('span', {}, t('inst'))) : ''); };
+const apk = () => HAS_APK ? h('section', { class: 'apk' }, h('h3', {}, t('apkT')), h('p', {}, t('apkWhy')), h('div', { class: 'acts' }, h('a', { class: 'main', href: '/ilm-daftar.apk', download: 'ilm-daftar.apk' }, t('apkGet')))) : null; // HAS_APK বিল্ডের সময় বসে: ফাইলটি সত্যিই থাকলে তবেই বোতাম
 async function install() {
   if (installer) { const x = installer; installer = null; x.prompt(); const r = await x.userChoice.catch(() => null); if (r?.outcome === 'accepted') installed = true; drawInst(); return; }
-  sheet(t('install'), [h('ol', { class: 'steps' }, (phoneOS === 'I' ? ['instI1', 'instI2', 'instI3'] : ['instA1', 'instA2', 'instA3']).map(k => h('li', {}, t(k)))), h('p', {}, t('instWhy'))]);
+  sheet(t('install'), [phoneOS === 'A' ? apk() : null, h('ol', { class: 'steps' }, (phoneOS === 'I' ? ['instI1', 'instI2', 'instI3'] : ['instA1', 'instA2', 'instA3']).map(k => h('li', {}, t(k)))), h('p', {}, t('instWhy'))].filter(Boolean));
 }
 async function settings() {
   document.body.classList.remove('drawer'); const pin = await db.get('kv', 'pin');
@@ -518,7 +519,7 @@ async function settings() {
     h('section', {}, h('h3', {}, t('backup')), h('p', {}, t(Y.account() ? 'backWhy2' : 'backWhy')), h('p', {}, t('last') + ' ' + (S.lastBackup ? when(S.lastBackup, true) : t('never'))), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: restore }, t('backPut')), h('button', { type: 'button', class: 'main', onclick: () => { d.close(); backup(); } }, t('backGet')))),
     h('section', {}, h('h3', {}, t('bring')), h('p', {}, t('bringWhy')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); bring(); } }, t('bringOpen')))),
     h('section', {}, h('h3', {}, t('appLock')), h('p', {}, t('lockWhy')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); pin ? pinOff() : pinOn(); } }, t(pin ? 'offPin' : 'setPin')))),
-    installer ? h('section', {}, h('button', { type: 'button', class: 'main', onclick: () => { d.close(); installer.prompt(); installer = null; } }, t('install'))) : null, h('p', { class: 'by' }, t('by'))), { class: 'side-sheet' });
+    installer ? h('section', {}, h('button', { type: 'button', class: 'main', onclick: () => { d.close(); installer.prompt(); installer = null; } }, t('install'))) : null, phoneOS !== 'I' && !matchMedia('(display-mode:standalone)').matches ? apk() : null, h('p', { class: 'by' }, t('by'))), { class: 'side-sheet' });
 }
 const latin = s => fold(s).out;
 const pinField = (k, l) => ({ k, label: l, type: 'password', inputmode: 'numeric', autocomplete: 'off', w: 'full' });

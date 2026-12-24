@@ -13,7 +13,7 @@ const css = F.map(([fam, p, w, r, s]) => { const f = p.split('/').pop() + '.woff
 const HAFS = '\n@font-face{font-family:"Q Hafs";src:url(fonts/hafs.woff2) format("woff2");font-weight:400;font-display:swap}\n', AYQ = fs.readFileSync('src/ayq.css', 'utf8'); // মদিনা মুসহাফের হরফ: ফাইলটি হুবহু রাখতে হবে (শর্ত: বদলানো ও বেচা যাবে না)
 fs.copyFileSync('static/fonts/hafs.woff2', O + '/fonts/hafs.woff2');
 fs.writeFileSync(O + '/style.css', css + HAFS + fs.readFileSync('src/guilloche.css', 'utf8') + fs.readFileSync('src/style.css', 'utf8') + fs.readFileSync('src/makhtuta.css', 'utf8') + fs.readFileSync('src/premium.css', 'utf8') + AYQ);
-await build({ entryPoints: { app: 'src/app.js' }, bundle: true, loader: { '.css': 'text' }, splitting: true, format: 'esm', outdir: O, minify: true, target: 'es2022', entryNames: '[name]-[hash]', chunkNames: 'chunk-[hash]', legalComments: 'none' });
+await build({ define: { HAS_APK: String(fs.existsSync('static/ilm-daftar.apk')) }, entryPoints: { app: 'src/app.js' }, bundle: true, loader: { '.css': 'text' }, splitting: true, format: 'esm', outdir: O, minify: true, target: 'es2022', entryNames: '[name]-[hash]', chunkNames: 'chunk-[hash]', legalComments: 'none' });
 fs.cpSync('static', O, { recursive: true }); fs.copyFileSync('src/start.js', O + '/start.js');
 // নামে হ্যাশ: নতুন সংস্করণ ওঠার সময় নতুন আর পুরনো ফাইল কখনো মিশে যেতে পারে না
 const CSS = `style-${crypto.createHash('sha256').update(fs.readFileSync(O + '/style.css')).digest('hex').slice(0, 8)}.css`; fs.renameSync(O + '/style.css', `${O}/${CSS}`); for (const f of ['privacy.html']) fs.writeFileSync(`${O}/${f}`, fs.readFileSync(`${O}/${f}`, 'utf8').replaceAll('style.css', CSS)); const APP = fs.readdirSync(O).find(f => /^app-.*\.js$/.test(f));
@@ -22,7 +22,7 @@ fs.writeFileSync(O + '/index.html', fs.readFileSync(O + '/index.html', 'utf8').r
 fs.mkdirSync(O + '/ocr/wasm', { recursive: true }); const cp = (a, b) => fs.copyFileSync('node_modules/' + a, O + '/ocr/' + b);
 cp('tesseract.js/dist/worker.min.js', 'worker.min.js'); for (const k of ['', '-simd', '-relaxedsimd']) cp(`tesseract.js-core/tesseract-core${k}-lstm.wasm.js`, `tesseract-core${k}-lstm.wasm.js`); for (const l of ['ben', 'ara', 'eng']) cp(`@tesseract.js-data/${l}/4.0.0_best_int/${l}.traineddata.gz`, l + '.traineddata.gz');
 cp('pdfjs-dist/legacy/build/pdf.worker.min.mjs', 'pdf.worker.min.mjs'); for (const f of fs.readdirSync('node_modules/pdfjs-dist/wasm')) if (/^(jbig2|openjpeg|qcms).*(wasm|js)$/.test(f)) cp('pdfjs-dist/wasm/' + f, 'wasm/' + f);
-const files = fs.readdirSync(O, { recursive: true }).filter(f => fs.statSync(`${O}/${f}`).isFile() && !/^(sw\.js|_headers|privacy\.html|quran-1\.json|mushaf-1\.json|ocr\/.*)$/.test(f)).map(f => f.replaceAll('\\', '/'));
+const files = fs.readdirSync(O, { recursive: true }).filter(f => fs.statSync(`${O}/${f}`).isFile() && !/^(sw\.js|_headers|\.well-known.*|ilm-daftar\.apk|privacy\.html|quran-1\.json|mushaf-1\.json|ocr\/.*)$/.test(f)).map(f => f.replaceAll('\\', '/'));
 const hash = crypto.createHash('sha256'); for (const f of files.sort()) hash.update(f).update(fs.readFileSync(`${O}/${f}`));
 fs.writeFileSync(O + '/sw.js', fs.readFileSync('src/sw.js', 'utf8').replace('__V__', V + '-' + hash.digest('hex').slice(0, 10)).replace('__FILES__', JSON.stringify(['./', ...files.filter(f => f !== 'index.html')])));
 console.log('v' + V, files.length, 'files,', (files.reduce((a, f) => a + fs.statSync(`${O}/${f}`).size, 0) / 1e6).toFixed(2), 'MB');

@@ -3,3 +3,4 @@ public/
 .wrangler/
 .dev.vars
 wrangler.deploy.jsonc
+static/ilm-daftar.apk
