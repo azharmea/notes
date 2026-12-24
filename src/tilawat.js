@@ -3,8 +3,8 @@ import * as Q from './quran.js';
 import { t, num, lang } from './i18n.js';
 import { h, icon, btn, toast } from './ui.js';
 import { title } from './ayah.js';
+import { GROUPS, QARI } from './qari.js';
 
-const QARI = [['husary', 'মাহমুদ খলিল আল-হুসারি', 'Al-Husary', 'محمود خليل الحصري'], ['minshawi', 'মুহাম্মাদ সিদ্দিক আল-মিনশাবি', 'Al-Minshawi', 'محمد صديق المنشاوي'], ['afasy', 'মিশারি রাশিদ আল-আফাসি', 'Al-Afasy', 'مشاري راشد العفاسي'], ['sudais', 'আব্দুর রহমান আস-সুদাইস', 'As-Sudais', 'عبد الرحمن السديس'], ['basit', 'আব্দুল বাসিত আব্দুস সামাদ', 'Abdul Basit', 'عبد الباسط عبد الصمد']];
 const P = { q: 'husary', n: 1, r: 1 }; try { const x = JSON.parse(localStorage.getItem('ilm-tilawat') || '{}'); if (QARI.some(k => k[0] === x.q)) P.q = x.q; if ([1, 3, 5, 10].includes(x.n)) P.n = x.n; if ([1, .85, .7].includes(x.r)) P.r = x.r; } catch {}
 const keep = () => { try { localStorage.setItem('ilm-tilawat', JSON.stringify(P)); } catch {} };
 
@@ -87,7 +87,7 @@ function setMode(m) {
 }
 export function show(xs) {
   if (!xs.length) return; const same = box && list.length === xs.length && list.every((x, i) => x.s === xs[i].s && x.v === xs[i].v); if (same) return; close(); list = xs; at = 0; mode = 'hear';
-  const li = { bn: 1, en: 2, ar: 3 }[lang()] || 1, pick = (id, label, opts, val, f) => h('select', { id, 'aria-label': label, title: label, onchange: e => { f(e.target.value); keep(); again(); } }, opts.map(([v, l, d]) => h('option', { value: String(v), selected: String(v) === String(val), disabled: !!d }, l)));
+  const li = { bn: 1, en: 2, ar: 3 }[lang()] || 1, pick = (id, label, opts, val, f) => h('select', { id, 'aria-label': label, title: label, onchange: e => { f(e.target.value); keep(); again(); } }, opts.map(function one([v, l, d]) { return Array.isArray(l) ? h('optgroup', { label: v }, l.map(one)) : h('option', { value: String(v), selected: String(v) === String(val), disabled: !!d }, l); }));
   U.txt = h('div', { class: 'ttxt', dir: 'rtl', lang: 'ar' }, xs.map(x => h('span', { class: 'ta' }, chunks(x.ar).flatMap(w => [h('span', { class: 'tw' }, w), ' ']), h('span', { class: 'tn' }, `﴿${String(x.v + 1).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])}﴾ `)))); touchWords(U.txt);
   U.seg = h('div', { class: 'seg', role: 'group' }, [['hear', 'tiHear'], ['mashq', 'tiMashq'], ['hifz', 'tiHifz']].map(([m, k]) => h('button', { type: 'button', 'data-m': m, 'aria-pressed': String(m === 'hear'), onclick: () => setMode(m) }, t(k))));
   U.hide = h('div', { class: 'thide', hidden: true }, [['tiAll', () => true], ['tiFirst', i => i > 0], ['tiNone', () => false]].map(([k, f]) => h('button', { type: 'button', class: 'plain', onclick: () => veil(f) }, t(k))));
@@ -95,7 +95,7 @@ export function show(xs) {
   const step = d => play(Math.max(0, Math.min(list.length - 1, at + d)));
   box = h('section', { id: 'tilawat', 'aria-label': t('tiT') }, h('header', {}, h('strong', {}, title(xs[0].s, xs[0].v, xs.at(-1).s === xs[0].s ? xs.at(-1).v : xs[0].v)), U.say, btn('x', t('close'), close)), U.seg, U.txt, U.tip, U.hide,
     h('div', { class: 'tctl' }, xs.length > 1 ? btn('prev', t('tiPrev'), () => step(-1), { class: 'ib tprev' }) : null, U.play, xs.length > 1 ? btn('next', t('tiNext'), () => step(1), { class: 'ib tnext' }) : null,
-      pick('ti-q', t('tiQari'), [...QARI.map(q => [q[0], q[li]]), ['src', t('tiSrc'), 1]], P.q, v => { P.q = v; }), pick('ti-n', t('tiN'), [1, 3, 5, 10].map(n => [n, t('tiTimes').replace('#', num(n))]), P.n, v => { P.n = +v; }), pick('ti-r', t('tiR'), [[1, t('tiR1')], [.85, t('tiR2')], [.7, t('tiR3')]], P.r, v => { P.r = +v; })));
+      pick('ti-q', t('tiQari'), [...GROUPS.map(([k, l]) => [t(k), l.map(q => [q[0], q[li + 1]])]), ['src', t('tiSrc'), 1]], P.q, v => { P.q = v; }), pick('ti-n', t('tiN'), [1, 3, 5, 10].map(n => [n, t('tiTimes').replace('#', num(n))]), P.n, v => { P.n = +v; }), pick('ti-r', t('tiR'), [[1, t('tiR1')], [.85, t('tiR2')], [.7, t('tiR3')]], P.r, v => { P.r = +v; })));
   document.body.append(box); document.body.classList.add('tila'); face(); addEventListener('keydown', esc, true);
 }
 // নোটের আয়াতে চাপ। ফোনে কীবোর্ড উঠতে দেওয়া হয় না, তবে লেখা চলতে থাকলে স্বাভাবিক কাজই হয়

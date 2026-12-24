@@ -1,0 +1,12 @@
+name: qari
+on:
+  workflow_dispatch:
+  push:
+    branches: [qari-check]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/check-qari.mjs
