@@ -42,7 +42,7 @@ export const isOpen = () => !!box;
 export function close() { if (!box) return; run++; au.pause(); wake?.(); box.remove(); box = null; playing = held = false; removeEventListener('keydown', esc, true); document.body.classList.remove('tila'); }
 const esc = e => { if (e.key === 'Escape' && !document.querySelector('dialog[open],.menu')) { e.stopPropagation(); close(); } };
 const face = () => { U.play.replaceChildren(icon(playing && !held ? 'pause' : 'play')); const l = t(playing && !held ? 'tiPause' : 'tiPlay'); U.play.setAttribute('aria-label', l); U.play.title = l; };
-const mark = () => { U.txt.querySelectorAll('.ta').forEach((e, i) => e.classList.toggle('on', playing && list.length > 1 && i === at)); const e = U.txt.children[at]; if (playing && e && (e.offsetTop < U.txt.scrollTop || e.offsetTop + Math.min(e.offsetHeight, 60) > U.txt.scrollTop + U.txt.clientHeight)) U.txt.scrollTop = e.offsetTop - 8; };
+const mark = () => { const L = U.txt.querySelectorAll('.ta'); L.forEach((e, i) => e.classList.toggle('on', playing && list.length > 1 && i === at)); const e = L[at], T = U.txt; if (playing && e && (e.offsetTop < T.scrollTop || e.offsetTop + Math.min(e.offsetHeight, T.clientHeight) > T.scrollTop + T.clientHeight)) T.scrollTo({ top: Math.max(0, e.offsetTop - 12), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
 const say = s => { U.say.textContent = s; U.say.classList.toggle('turn', s === t('tiTurn')); };
 const until = (ms, me) => new Promise(ok => { const x = setTimeout(ok, ms); wake = () => { clearTimeout(x); ok(); }; }).then(() => { wake = null; if (me !== run) throw 0; });
 const sound = (b, me) => new Promise((ok, no) => {
@@ -82,21 +82,24 @@ function touchWords(txt) {
   txt.addEventListener('pointerup', e => { if (mode === 'hifz' && sx != null && last == null) put(word(e)); sx = null; }); txt.addEventListener('pointercancel', () => { sx = null; });
 }
 function setMode(m) {
-  mode = m; box.dataset.mode = m; U.seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m))); U.hide.hidden = m !== 'hifz'; if (m === 'hifz') veil(() => true); else veil(() => false);
-  U.tip.textContent = t(m === 'hifz' ? 'tiTipH' : m === 'mashq' ? 'tiTipM' : 'tiTipL'); U.tip.hidden = m === 'hear'; again();
+  mode = m; box.lastChild.dataset.mode = m; U.seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m))); U.hide.hidden = m !== 'hifz'; if (m === 'hifz') veil(() => true); else veil(() => false);
+  U.tip.textContent = t(m === 'hifz' ? 'tiTipH' : m === 'mashq' ? 'tiTipM' : 'tiTipL'); U.tip.hidden = m === 'hear'; if (!playing) U.txt.scrollTop = 0; again();
 }
 export function show(xs) {
   if (!xs.length) return; const same = box && list.length === xs.length && list.every((x, i) => x.s === xs[i].s && x.v === xs[i].v); if (same) return; close(); list = xs; at = 0; mode = 'hear';
-  const li = { bn: 1, en: 2, ar: 3 }[lang()] || 1, pick = (id, label, opts, val, f) => h('select', { id, 'aria-label': label, title: label, onchange: e => { f(e.target.value); keep(); again(); } }, opts.map(function one([v, l, d]) { return Array.isArray(l) ? h('optgroup', { label: v }, l.map(one)) : h('option', { value: String(v), selected: String(v) === String(val), disabled: !!d }, l); }));
-  U.txt = h('div', { class: 'ttxt', dir: 'rtl', lang: 'ar' }, xs.map(x => h('span', { class: 'ta' }, chunks(x.ar).flatMap(w => [h('span', { class: 'tw' }, w), ' ']), h('span', { class: 'tn' }, `﴿${String(x.v + 1).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])}﴾ `)))); touchWords(U.txt);
+  const li = { bn: 1, en: 2, ar: 3 }[lang()] || 1, pick = (id, label, opts, val, f) => h('select', { id, 'aria-label': label, onchange: e => { f(e.target.value); keep(); again(); } }, opts.map(function one([v, l, d]) { return Array.isArray(l) ? h('optgroup', { label: v }, l.map(one)) : h('option', { value: String(v), selected: String(v) === String(val), disabled: !!d }, l); }));
+  U.txt = h('div', { class: 'ttxt', dir: 'rtl', lang: 'ar' }, xs.map((x, i) => h('p', { class: 'ta', onclick: () => { if (mode !== 'hifz' && xs.length > 1) play(i); } }, chunks(x.ar).flatMap(w => [h('span', { class: 'tw' }, w), ' ']), h('span', { class: 'tn' }, `﴿${String(x.v + 1).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])}﴾`)))); touchWords(U.txt);
   U.seg = h('div', { class: 'seg', role: 'group' }, [['hear', 'tiHear'], ['mashq', 'tiMashq'], ['hifz', 'tiHifz']].map(([m, k]) => h('button', { type: 'button', 'data-m': m, 'aria-pressed': String(m === 'hear'), onclick: () => setMode(m) }, t(k))));
   U.hide = h('div', { class: 'thide', hidden: true }, [['tiAll', () => true], ['tiFirst', i => i > 0], ['tiNone', () => false]].map(([k, f]) => h('button', { type: 'button', class: 'plain', onclick: () => veil(f) }, t(k))));
   U.play = h('button', { type: 'button', class: 'tplay', onclick: toggle }); U.say = h('span', { class: 'tsay', role: 'status' }); U.tip = h('p', { class: 'ttip', hidden: true });
   const step = d => play(Math.max(0, Math.min(list.length - 1, at + d)));
-  box = h('section', { id: 'tilawat', 'aria-label': t('tiT') }, h('header', {}, h('strong', {}, title(xs[0].s, xs[0].v, xs.at(-1).s === xs[0].s ? xs.at(-1).v : xs[0].v)), U.say, btn('x', t('close'), close)), U.seg, U.txt, U.tip, U.hide,
-    h('div', { class: 'tctl' }, xs.length > 1 ? btn('prev', t('tiPrev'), () => step(-1), { class: 'ib tprev' }) : null, U.play, xs.length > 1 ? btn('next', t('tiNext'), () => step(1), { class: 'ib tnext' }) : null,
-      pick('ti-q', t('tiQari'), [...GROUPS.map(([k, l]) => [t(k), l.map(q => [q[0], q[li + 1]])]), ['src', t('tiSrc'), 1]], P.q, v => { P.q = v; }), pick('ti-n', t('tiN'), [1, 3, 5, 10].map(n => [n, t('tiTimes').replace('#', num(n))]), P.n, v => { P.n = +v; }), pick('ti-r', t('tiR'), [[1, t('tiR1')], [.85, t('tiR2')], [.7, t('tiR3')]], P.r, v => { P.r = +v; })));
-  document.body.append(box); document.body.classList.add('tila'); face(); addEventListener('keydown', esc, true);
+  const lab = (k, e) => h('label', {}, h('span', {}, t(k)), e), sum = () => { U.sum.textContent = [QARI.find(q => q[0] === P.q)[li + 1], P.n > 1 && t('tiTimes').replace('#', num(P.n)), P.r < 1 && t(P.r > .8 ? 'tiR2' : 'tiR3')].filter(Boolean).join(', '); };
+  U.sum = h('span', {}); U.set = h('div', { class: 'tset', hidden: true }, lab('tiQari', pick('ti-q', t('tiQari'), [...GROUPS.map(([k, l]) => [t(k), l.map(q => [q[0], q[li + 1]])]), ['src', t('tiSrc'), 1]], P.q, v => { P.q = v; sum(); })), lab('tiN', pick('ti-n', t('tiN'), [1, 3, 5, 10].map(n => [n, t('tiTimes').replace('#', num(n))]), P.n, v => { P.n = +v; sum(); })), lab('tiR', pick('ti-r', t('tiR'), [[1, t('tiR1')], [.85, t('tiR2')], [.7, t('tiR3')]], P.r, v => { P.r = +v; sum(); })));
+  const chip = h('button', { type: 'button', class: 'tchip', 'aria-expanded': 'false', onclick: () => { U.set.hidden = !U.set.hidden; chip.setAttribute('aria-expanded', String(!U.set.hidden)); } }, icon('settings'), U.sum); sum();
+  const many = xs.length > 1, side = (ic, k, d) => many ? btn(ic, t(k), () => step(d), { class: 'ib t' + ic }) : h('i', { class: 'ib' });
+  box = h('div', { id: 'tilabox' }, h('div', { class: 'tscrim', onclick: close }), h('section', { id: 'tilawat', 'aria-label': t('tiT') }, h('header', {}, h('strong', {}, title(xs[0].s, xs[0].v, xs.at(-1).s === xs[0].s ? xs.at(-1).v : xs[0].v)), btn('x', t('close'), close)), U.seg, U.txt, U.hide, U.tip,
+    h('footer', {}, U.say, h('div', { class: 'tctl' }, side('prev', 'tiPrev', -1), U.play, side('next', 'tiNext', 1)), chip, U.set)));
+  document.getElementById('toasts')?.replaceChildren(); document.body.append(box); document.body.classList.add('tila'); face(); addEventListener('keydown', esc, true);
 }
 // নোটের আয়াতে চাপ। ফোনে কীবোর্ড উঠতে দেওয়া হয় না, তবে লেখা চলতে থাকলে স্বাভাবিক কাজই হয়
 export function listen(view) {

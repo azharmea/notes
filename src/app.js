@@ -541,7 +541,7 @@ async function boot() {
   for (const n of [...S.notes.values()]) if (n.deleted && Date.now() - n.deleted > 30 * DAY) await wipe(n.id);
   draw(); document.body.classList.add('ready'); warm(live());
   document.addEventListener('visibilitychange', () => document.hidden && draft()); addEventListener('pagehide', draft);
-  addEventListener('popstate', () => { if (document.body.classList.contains('reading')) closeNote(true); });
+  addEventListener('popstate', () => { if (Tila.isOpen()) { Tila.close(); if (innerWidth < 760) history.pushState({ note: 1 }, ''); return; } if (document.body.classList.contains('reading')) closeNote(true); });
   addEventListener('pointerdown', poke, true); addEventListener('keydown', poke, true);
   addEventListener('keydown', e => { const c = e.ctrlKey || e.metaKey; if (document.querySelector('dialog')) return; if (c && e.key === 's') { e.preventDefault(); commit(); } if (c && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); $('q').focus(); $('q').select(); } if (e.altKey && e.code === 'KeyN') { e.preventDefault(); newNote(); } if (e.key === 'Escape') document.body.classList.remove('focus', 'drawer'); });
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change', apply); addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
