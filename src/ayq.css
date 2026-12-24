@@ -1,0 +1,8 @@
+/* কুরআনের আয়াত: মদিনা মুসহাফের হরফ, দুই পাশ সমান সারি, নিচেই অর্থ। অ্যাপ, শেয়ার পাতা, পড়ার পর্দা ও PDF সবখানে এই একটিই ফাইল */
+.prose blockquote.ayq.ayq.ayq{--aq:color-mix(in srgb,#178a69 22%,transparent);position:relative;margin:1.25em 0;padding:.6em 1.05em .25em;border:1px solid var(--aq);outline:0;border-radius:14px;background:color-mix(in srgb,#178a69 5%,var(--sheet,var(--paper)));box-shadow:none;font-size:1em;line-height:1.6}
+.prose blockquote.ayq.ayq.ayq::before{content:attr(data-ref);position:static;display:block;width:auto;height:auto;transform:none;background:none;box-shadow:none;margin-bottom:.2em;text-align:center;direction:ltr;font:600 .74em/1.6 var(--ui);color:#0f6b52}.prose blockquote.ayq.ayq.ayq:not([data-ref])::before,.prose blockquote.ayq.ayq.ayq::after{display:none}
+.prose blockquote.ayq.ayq.ayq p{margin:0;font:400 1.28em/1.96 "Q Hafs","Q Arab",serif;text-align:justify;text-align-last:right;color:var(--ink)}.prose blockquote.ayq.ayq.ayq.kam p{text-align:center;text-align-last:center}
+.ayq .ab{font-size:0}.prose blockquote.ayq.ayq.ayq .cite{font-size:.42em;background:none;vertical-align:1.3em}
+.prose blockquote.ayq.ayq.ayq:has(+.aym){margin-bottom:0;border-bottom:0;border-radius:14px 14px 0 0}
+.prose p.aym.aym{margin:0 0 1.25em;padding:.1em 1.15em .75em;border:1px solid color-mix(in srgb,#178a69 22%,transparent);border-top:0;border-radius:0 0 14px 14px;background:color-mix(in srgb,#178a69 5%,var(--sheet,var(--paper)));font-size:.93em;line-height:1.75}.prose p.aym strong:first-child{color:#0f6b52}
+[data-theme=dark] .prose blockquote.ayq.ayq.ayq::before,[data-theme=dark] .prose p.aym strong:first-child{color:#79d3b7}

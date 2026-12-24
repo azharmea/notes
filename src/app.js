@@ -6,7 +6,8 @@ import { search, mark, forget, fold, warm } from './search.js';
 import { t, num, when, dayName, period, setLang, LANGS } from './i18n.js';
 import { h, icon, btn, toast, sheet, ask, form, menu } from './ui.js';
 import { makeEditor, emptyDoc, digest, plain, render, dirOf, setAssetLoader, assetUrl, mapImages, HAS, GAP, BN, swapDoc } from './editor.js';
-import { download, framed, toPrint, toDocx, makeBackup, readBackup, citeText } from './export.js';
+import * as Reader from './reader.js';
+import { download, framed, toPrint, toDocx, toText, makeBackup, readBackup, citeText } from './export.js';
 
 import * as Y from './sync.js';
 import * as A from './account.js';
@@ -291,18 +292,29 @@ const grow = e => { e.style.height = 'auto'; e.style.height = e.scrollHeight + '
 function bar(n) {
   if (n.deleted) return h('div', { class: 'bar' }, btn('back', t('back'), () => closeNote(), { class: 'ib only-narrow flip' }), h('span', { class: 'gap' }), h('button', { type: 'button', class: 'plain', onclick: async () => { await patch(n.id, { deleted: 0 }); openNote(n.id, { stay: true }); } }, t('recover')), h('button', { type: 'button', class: 'danger', onclick: async () => { if (await ask(t('forever'), t('foreverQ'), t('forever'))) { await wipe(n.id); closeNote(); } } }, t('forever')));
   return h('div', { class: 'bar' }, btn('back', t('back'), () => closeNote(), { class: 'ib only-narrow flip' }), h('span', { id: 'status', class: 'status', role: 'status' }), h('span', { class: 'gap' }),
-    btn('quoteBook', t('cite'), () => citeForm()), btn('share', t('share'), () => P.open(S.cur)), btn('history', t('history'), history_), btn('focus', t('focus'), () => { document.body.classList.toggle('focus'); setTimeout(hashiya, 250); }, { id: 'fbtn' }),
+    btn('quoteBook', t('cite'), () => citeForm(), { class: 'ib only-wide' }), btn('mushaf', t('read'), readNote, { class: 'ib rdb' }), btn('download', t('save_'), saveNote), btn('share', t('share'), () => P.open(S.cur)), btn('history', t('history'), history_, { class: 'ib only-wide' }), btn('focus', t('focus'), () => { document.body.classList.toggle('focus'); setTimeout(hashiya, 250); }, { id: 'fbtn', class: 'ib only-wide' }),
     btn('dots', t('more'), e => noteMenu(e.currentTarget)));
 }
+const nowNote = () => ({ title: $('title').value.trim(), doc: S.ed.getJSON() });
+function readNote() { const n = S.notes.get(S.cur); if (!n || !S.ed) return; S.ed.view.dom.blur(); $('title').blur(); Reader.open({ ...nowNote(), sub: when(n.updated), tags: n.tags }, { onSave: saveNote, onShare: () => P.open(S.cur) }); }
+// "নামাও": এক জায়গায় PDF, টেক্সট, Word ও প্রিন্ট
+let saving = false;
+function saveNote() {
+  if (!S.ed) return; if (framed()) return toast(t('noDl')); const x = nowNote(), name = x.title || digest(x.doc).text.split('\n').find(s => s.trim())?.slice(0, 40) || t('untitled');
+  const give = (blob, ext) => { download(blob, name + ext); const f = new File([blob], name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ') + ext, { type: blob.type }); toast(t('saved_').replace('#', name.slice(0, 24) + ext), navigator.canShare?.({ files: [f] }) ? t('share') : null, () => navigator.share({ files: [f] }).catch(() => {}), 9000); };
+  const run = f => async () => { d.close(); if (saving) return; saving = true; try { await f(); } catch (e) { console.error(e); toast(String(e.message || e)); } finally { saving = false; } };
+  const one = (k, ic, l, sub, f) => h('button', { type: 'button', class: 'svb s-' + k, onclick: run(f) }, h('i', {}, icon(ic)), h('span', {}, h('strong', {}, t(l)), h('small', {}, t(sub))));
+  const d = sheet(t('save_'), h('div', { class: 'svs' }, one('pdf', 'filetext', 'svPdf', 'svPdf2', async () => {
+    toast(t('pdfing'), null, null, 60000); let b; try { b = await (await import('./pdf.js')).toPdf(x.title, x.doc, (i, n) => { if (n > 2) toast(`${t('pdfing')} ${num(i)}/${num(n)}`, null, null, 60000); }); } catch (e) { console.error(e); $('toasts').replaceChildren(); return toPrint(x.title, x.doc); } give(b, '.pdf'); // পুরনো ব্রাউজারে প্রিন্টের পথ
+  }), one('txt', 'notebook', 'svTxt', 'svTxt2', () => give(new Blob(['\ufeff' + toText(x.title, x.doc).replace(/\n/g, '\r\n')], { type: 'text/plain;charset=utf-8' }), '.txt')), one('doc', 'pencil', 'word', 'svDoc2', async () => give(await toDocx(x.title, x.doc), '.docx')), one('copy', 'copy', 'copy', 'svCopy2', async () => { await navigator.clipboard.writeText(toText(x.title, x.doc)); toast(t('copied')); }), one('print', 'printer', 'svPrint', 'svPrint2', () => toPrint(x.title, x.doc))));
+}
 function noteMenu(a) {
-  const n = S.notes.get(S.cur), v = () => ({ title: $('title').value.trim(), doc: S.ed.getJSON() });
+  const n = S.notes.get(S.cur);
   const swatch = h('div', { class: 'swatches', role: 'group', 'aria-label': t('color') }, Array.from({ length: COLORS }, (_, i) => h('button', { type: 'button', 'aria-label': t('color') + ' ' + num(i), 'aria-pressed': String(n.color === i), onclick: () => { shut(); patch(n.id, { color: i }).then(dress); } }, h('i', { class: 'nuqta c' + i }))));
   const papers = h('div', { class: 'papersel', role: 'group', 'aria-label': t('paper') }, [0, 1, 2, 3, 4].map(i => h('button', { type: 'button', class: 'p' + i, title: t('paper' + i), 'aria-label': t('paper') + ': ' + t('paper' + i), 'aria-pressed': String((n.paper || 0) === i), onclick: () => { shut(); patch(n.id, { paper: i }).then(dress); } })));
-  const exp = f => async () => { if (framed()) return toast(t('noDl')); try { await f(v()); } catch (e) { console.error(e); toast(String(e.message || e)); } };
   const shut = menu(a, [swatch, papers, '-', { icon: 'pin', label: t(n.pin ? 'unpin' : 'pin'), do: () => patch(n.id, { pin: !n.pin }) }, { icon: 'folder', label: t('folder'), do: pickFolder },
     { icon: n.enc ? 'unlock' : 'lock', label: t(n.enc ? 'unSec' : 'makeSec'), do: n.enc ? makeOpen : makeSecret }, '-',
-    { icon: 'printer', label: t('pdf'), do: exp(x => toPrint(x.title, x.doc)) }, { icon: 'filetext', label: t('word'), do: exp(async x => download(await toDocx(x.title, x.doc), (x.title || t('untitled')) + '.docx')) },
-    { icon: 'copy', label: t('copy'), do: async () => { const x = v(); try { await navigator.clipboard.writeText((x.title ? x.title + '\n\n' : '') + plain(x.doc)); toast(t('copied')); } catch (e) { toast(String(e.message)); } } }, '-',
+    ...(small() ? [{ icon: 'quoteBook', label: t('cite'), do: () => citeForm() }, { icon: 'history', label: t('history'), do: history_ }, '-'] : []),
     { icon: 'trash', label: t('del'), danger: true, do: async () => { const id = n.id; await patch(id, { deleted: Date.now(), pin: false }); await closeNote(); draw(); toast(t('toTrash'), t('undo'), () => patch(id, { deleted: 0 })); } }]);
 }
 const dress = () => { const n = S.notes.get(S.cur), l = $('leaf'); if (n && l) l.className = l.className.replace(/\bk\d\b/, 'k' + (n.color || 0)).replace(/\bp\d\b/, 'p' + (n.paper || 0)); };
@@ -583,7 +595,7 @@ async function boot() {
   for (const n of [...S.notes.values()]) if (n.deleted && Date.now() - n.deleted > 30 * DAY) await wipe(n.id);
   draw(); document.body.classList.add('ready'); try { sessionStorage.removeItem('ilm-stuck'); } catch {} warm(live());
   document.addEventListener('visibilitychange', () => document.hidden && draft()); addEventListener('pagehide', draft);
-  addEventListener('popstate', () => { if (Tila.isOpen()) { Tila.close(); if (innerWidth < 760 && document.body.classList.contains('reading')) history.pushState({ note: 1 }, ''); return; } if (document.body.classList.contains('reading')) closeNote(true); });
+  addEventListener('popstate', () => { if (Reader.isOpen()) { if (Tila.isOpen()) Tila.close(); else Reader.close(); return; } if (Tila.isOpen()) { Tila.close(); if (innerWidth < 760 && document.body.classList.contains('reading')) history.pushState({ note: 1 }, ''); return; } if (document.body.classList.contains('reading')) closeNote(true); });
   addEventListener('pointerdown', poke, true); addEventListener('keydown', poke, true);
   addEventListener('keydown', e => { const c = e.ctrlKey || e.metaKey; if (document.querySelector('dialog')) return; if (c && e.key === 's') { e.preventDefault(); commit(); } if (c && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); $('q').focus(); $('q').select(); } if (e.altKey && e.code === 'KeyN') { e.preventDefault(); newNote(); } if (e.key === 'Escape') document.body.classList.remove('focus', 'drawer'); });
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change', apply);

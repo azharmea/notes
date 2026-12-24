@@ -13,6 +13,7 @@ def mail(to):
         finally: c.close()
 T=lambda s:{'type':'text','text':s}; Pp=lambda *c:{'type':'paragraph','content':list(c)}; C=lambda **a:{'type':'cite','attrs':{**dict.fromkeys(['book','author','vol','page','pub','note'],''),**a}}
 DOC=[Pp(T('প্রতিটি কাজের মূল্য তার নিয়তে। ইমাম নববী রহিমাহুল্লাহ এই হাদিস দিয়েই তাঁর সংকলন শুরু করেছেন, যাতে পাঠক প্রথম পাতাতেই নিজের উদ্দেশ্য ঠিক করে নেন।'),C(book='রিয়াদুস সালিহীন',author='ইমাম নববী',vol='১',page='৩')),
+ {'type':'blockquote','content':[Pp(T('قُلۡ هُوَ ٱللَّهُ أَحَدٌ ﴿١﴾'),{'type':'cite','attrs':{'book':'আল-কুরআনুল কারীম','author':'','vol':'','page':'','pub':'','note':'সূরা ইখলাস, আয়াত ১'}})]},Pp(T('অর্থ: বলুন, তিনি আল্লাহ্‌, এক-অদ্বিতীয়')),
  {'type':'blockquote','content':[Pp(T('إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى'))]},
  Pp(T('অর্থ: কাজের ফল নিয়তের ওপর, আর মানুষ তা-ই পাবে যা সে নিয়ত করেছে।'),C(book='সহিহ বুখারি',author='ইমাম বুখারি',page='১',note='হাদিস ১')),
  {'type':'heading','attrs':{'level':2},'content':[T('দরস থেকে যা নিলাম')]},

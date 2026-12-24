@@ -16,14 +16,22 @@ const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/, STRONG = /\p{L}/u;
 // প্রথম অক্ষর দেখে লেখার দিক
 export function dirOf(text) { for (const c of text || '') if (STRONG.test(c)) return RTL.test(c) ? 'rtl' : 'ltr'; return null; }
 
+// কুরআনের আয়াত চেনা: উদ্ধৃতির ভেতরে ﴿১﴾ চিহ্ন থাকলে। ঠিক পরের "অর্থ:" অনুচ্ছেদটি তার অনুবাদ।
+const AYAH = /﴿\s*[٠-٩]+\s*﴾/, MEAN = /^\s*(অর্থ|Meaning|المعنى)\s*[:：]/, brief = s => s.replace(/[^\u0621-\u064a]/g, '').length < 34;
 export function dirDecos(doc) {
   const out = [];
   const walk = (parent, base, inherit) => {
-    let prev = inherit;
+    let prev = inherit, quran = false;
     parent.forEach((n, off) => {
       if (!n.isBlock || n.isLeaf) return;
       const pos = base + off, d = dirOf(n.textBetween(0, Math.min(n.content.size, 400), ' ')) || prev;
-      if (d) out.push(Decoration.node(pos, pos + n.nodeSize, { dir: d }));
+      const at = d ? { dir: d } : {}, was = quran; quran = false;
+      if (n.type.name === 'blockquote' && AYAH.test(n.textContent)) {
+        quran = true; at.class = 'ayq' + (brief(n.textContent) ? ' kam' : '');
+        n.descendants((x, p) => { if (x.type.name === 'cite') at['data-ref'] ||= x.attrs.note; if (x.isText) for (const m of x.text.matchAll(/[﴿﴾]/g)) out.push(Decoration.inline(pos + 1 + p + m.index, pos + 2 + p + m.index, { class: 'ab' })); });
+        if (!at['data-ref']) delete at['data-ref'];
+      } else if (was && n.type.name === 'paragraph' && MEAN.test(n.textContent)) at.class = 'aym';
+      if (d || at.class) out.push(Decoration.node(pos, pos + n.nodeSize, at));
       if (!n.isTextblock) walk(n, pos + 1, d);
       prev = d;
     });
@@ -230,6 +238,11 @@ export async function render(doc) {
   const node = PMNode.fromJSON(schema, doc || emptyDoc()), box = document.createElement('div'); box.className = 'prose';
   box.append(DOMSerializer.fromSchema(schema).serializeFragment(node.content));
   for (const e of box.querySelectorAll('p,h1,h2,h3,ul,ol,li,blockquote,table,td,th')) { const d = dirOf(e.textContent); if (d) e.dir = d; }
+  for (const q of box.querySelectorAll('blockquote')) if (AYAH.test(q.textContent)) {
+    q.classList.add('ayq'); const r = q.querySelector('.cite')?.dataset.note, m = q.nextElementSibling; if (r) q.dataset.ref = r; if (brief(q.textContent)) q.classList.add('kam'); if (m?.tagName === 'P' && MEAN.test(m.textContent)) m.classList.add('aym');
+    const w = document.createTreeWalker(q, NodeFilter.SHOW_TEXT), ts = []; while (w.nextNode()) ts.push(w.currentNode);
+    for (const x of ts) if (/[﴿﴾]/.test(x.data)) x.replaceWith(...x.data.split(/([﴿﴾])/).filter(Boolean).map(s => { if (!/[﴿﴾]/.test(s)) return s; const e = document.createElement('span'); e.className = 'ab'; e.textContent = s; return e; }));
+  }
   await Promise.all([...box.querySelectorAll('img')].map(async i => { const s = i.getAttribute('src'); i.removeAttribute('src'); const u = await assetUrl(s); if (u) { i.src = u; await i.decode().catch(() => {}); } }));
   return box;
 }

@@ -27,6 +27,21 @@ export async function toPrint(title, doc) {
   window.print();
 }
 
+// টেক্সট ফাইল: তালিকা, টেবিল ও তথ্যসূত্রসহ, যেকোনো জায়গায় খোলা যায়
+export function toText(title, doc) {
+  const node = PMNode.fromJSON(schema, doc), cites = [], out = [];
+  const inline = n => { let s = ''; n.forEach(c => { if (c.isText) s += c.text; else if (c.type.name === 'hardBreak') s += '\n'; else if (c.type.name === 'cite') { cites.push(c.attrs); s += `[${num(cites.length)}]`; } }); return s; };
+  const block = (n, pad, mark) => { const k = n.type.name;
+    if (n.isTextblock) { const s = inline(n); out.push((pad + mark + s).replace(/\n/g, '\n' + pad + ' '.repeat(mark.length)).trimEnd()); if (!pad && !mark) out.push(''); return; }
+    if (k === 'horizontalRule') return out.push('----------', ''); if (k === 'image') return out.push(`[${t('image')}]`, '');
+    if (k === 'table') { n.forEach(r => { const c = []; r.forEach(x => c.push(x.textBetween(0, x.content.size, ' ', () => ' ').trim())); out.push(pad + c.join('\t')); }); return out.push(''); }
+    if (/List$/.test(k)) { let i = n.attrs.start || 1; n.forEach(li => { const m = k === 'orderedList' ? num(i++) + '. ' : k === 'taskList' ? (li.attrs.checked ? '☑ ' : '☐ ') : '• '; let first = true; li.forEach(x => { block(x, x.isTextblock && !first ? pad + '  ' : pad + (x.isTextblock ? '' : '  '), first ? m : ''); first = false; }); }); if (!pad) out.push(''); return; }
+    n.forEach(x => block(x, pad, '')); };
+  node.forEach(n => block(n, '', ''));
+  if (cites.length) out.push(t('refs') + ':', ...cites.map((c, i) => `${num(i + 1)}. ${citeText(c)}`));
+  return (title ? title + '\n\n' : '') + out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+}
+
 export async function toDocx(title, doc) {
   const D = await import('docx');
   const node = PMNode.fromJSON(schema, doc), cites = []; let olist = 0; const numbering = [];

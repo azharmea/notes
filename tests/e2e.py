@@ -34,11 +34,12 @@ try:
         g.fill('#q',q); g.wait_for_timeout(300); ok(w in rt(),'search '+q)
     g.fill('#q','الاعمال'); g.wait_for_timeout(300); ok(g.locator('.row mark').count()>0,'highlight'); g.screenshot(path='/tmp/s/3.png'); g.fill('#q',''); g.wait_for_timeout(300)
     # exports
+    def sv(k): g.click('.bar [aria-label="নামাও"]'); g.click('.s-'+k)
     def more(t): g.click('.bar [aria-label="আরও"]'); g.click(f'.menu >> text={t}')
-    with g.expect_download() as d: more('Word ফাইল')
+    with g.expect_download() as d: sv('doc')
     d.value.save_as('/tmp/s/a.docx'); x=zipfile.ZipFile('/tmp/s/a.docx').read('word/document.xml').decode(); ok(all(s in x for s in('নিয়ত','الْأَعْمَالُ','w:bidi','w:tbl>','a:blip','☑')),'docx '+d.value.suggested_filename)
-    g.evaluate("window.print=()=>{window.__p=document.querySelector('#print').innerText};0"); more('PDF বা প্রিন্ট'); g.wait_for_timeout(700); ok('রিয়াদুস' in g.evaluate('window.__p'),'print view'); g.pdf(path='/tmp/s/a.pdf'); g.evaluate("dispatchEvent(new Event('afterprint'))")
-    more('লেখা কপি'); g.wait_for_timeout(200); ok('[রিয়াদুস' in g.evaluate('navigator.clipboard.readText()'),'copy')
+    g.evaluate("window.print=()=>{window.__p=document.querySelector('#print').innerText};0"); sv('print'); g.wait_for_timeout(700); ok('রিয়াদুস' in g.evaluate('window.__p'),'print view'); g.pdf(path='/tmp/s/a.pdf'); g.evaluate("dispatchEvent(new Event('afterprint'))")
+    sv('copy'); g.wait_for_timeout(200); ok('রিয়াদুস' in g.evaluate('navigator.clipboard.readText()'),'copy')
     # versions: wipe text -> restore
     g.locator('.prose').click(position={'x':5,'y':5}); before=g.evaluate(IDB,['versions']); g.keyboard.press('Control+a'); g.keyboard.press('Delete'); g.wait_for_timeout(900)
     g.click('.bar [aria-label="আগের ভার্সন"]'); g.wait_for_timeout(500); g.screenshot(path='/tmp/s/4.png'); ok(g.locator('.vlist button').count()>=1 and 'الْأَعْمَالُ' in g.locator('.vprev').inner_text(),'version kept after wipe'); g.click('dialog .acts .main'); g.wait_for_timeout(900); ok('الْأَعْمَالُ' in g.locator('.prose').inner_text() and g.locator('.prose img').count()==1,'version restored')

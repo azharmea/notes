@@ -179,4 +179,11 @@ export function listen(view) {
     if (!text) return; try { await Q.load(); } catch { if (text.includes('﴿')) toast(t('ayahNet')); return; } const xs = refs(text, note); if (xs.length && !box) mushaf(xs);
   });
 }
+// পড়ার পর্দার আয়াতে চাপ: সেই পাতা রঙিন হয়ে খোলে, পেছনে গেলে পড়াতেই ফেরে
+export function listenPage(root) {
+  root.addEventListener('click', async e => {
+    const b = e.target.closest('.ayq'); if (!b || box || !getSelection().isCollapsed) return; const c = b.cloneNode(true); c.querySelectorAll('.cite').forEach(x => x.remove());
+    try { await Q.load(); } catch { return toast(t('ayahNet')); } const xs = refs([...c.querySelectorAll('p')].map(p => p.textContent).join(' ') || c.textContent, b.dataset.ref || ''); if (xs.length && !box) mushaf(xs, null, true);
+  });
+}
 export function hint() { try { if (localStorage.getItem('ilm-tila-hint')) return; localStorage.setItem('ilm-tila-hint', '1'); } catch {} toast(t('tiHint'), null, null, 7000); }
