@@ -1,4 +1,4 @@
-# ইলম দফতর (Ilm Daftar, دفتر العلم): বর্তমান অবস্থা (v1.6.1, ২০২৬-১২-২৪)
+# ইলম দফতর (Ilm Daftar, دفتر العلم): বর্তমান অবস্থা (v1.6.2, ২০২৬-১২-২৪)
 
 নাম মালিকের অনুমোদিত, আর বদলাবে না। ঠিকানা `notes.ilmchat.com` (২০২৬-১২-২৪ থেকে চালু, Worker-এর Custom domain)। ব্রাউজারের ভেতরের নাম (`qalam` ডাটাবেস, cache) ইচ্ছা করে পুরনো রাখা, বদলালে মানুষের নোট হারাবে।
 
@@ -39,7 +39,7 @@
 - পরীক্ষা: `tests/dev.sh` + `node tests/share-serve.mjs`, তারপর `node tests/share.mjs`; নতুন করে `dev.sh` চালিয়ে `python3 tests/share.py`।
 
 ## আয়াত, নতুন সাজ, ছবি/PDF (v1.5)
-- `static/quran-1.json` বানায় `data/make-quran.mjs` (আরবি KFGQPC-র সাথে মেলানো, বাংলা QuranEnc-এর ড. আবু বকর যাকারিয়া v1.1.1)। হাতে কখনো বদলাবেন না; ডাটা বদলালে ফাইলের নাম `quran-2.json` করুন। খোঁজা `src/quran.js`, পর্দা `src/ayah.js`। পরীক্ষা `tests/ayah.py`, `tests/quran-font.py`।
+- `static/quran-1.json` বানায় `data/make-quran.mjs` (আরবি KFGQPC-র সাথে মেলানো, বাংলা QuranEnc-এর ড. আবু বকর যাকারিয়া v1.1.1)। হাতে কখনো বদলাবেন না; ডাটা বদলালে ফাইলের নাম `quran-2.json` করুন। খোঁজা `src/quran.js`, পর্দা `src/ayah.js`। পরীক্ষা `tests/quran-find.mjs`, `tests/ayah.py`, `tests/quran-font.py`।
 - আরবি অক্ষরের পরিবার আলাদা রাখতে হবে (`"Q Arab","Q Text"`): এক পরিবারে রাখলে Chrome আরবিতে Amiri ধরে না।
 - সাজের স্তর `src/premium.css` (সবার শেষে বসে)। নোটের কাগজ `paper` 0-4।
 - ছবি ও PDF: `src/scan.js` (পর্দা), `src/prep.js` (পরিষ্কার ও সোজা করা)। সব ডিভাইসে; যন্ত্র `public/ocr/`-এ, `build.mjs` কপি করে, প্রথম ব্যবহারে নামে। tesseract/pdfjs-এর ভার্সন বদলালে `sw.js`-এর `ilm-data-1` বাড়ান। `ben+ara` একসঙ্গে দেবেন না, ফল ভেঙে যায়। CSP-তে `'wasm-unsafe-eval'` লাগে। পরীক্ষা `tests/scan.py`।

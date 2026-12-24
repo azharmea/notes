@@ -11,7 +11,7 @@ export function stem(w) { if (!BN.test(w)) return w.replace(/^(وال|بال|ف�
 // মানুষ যা বলে আর অনুবাদে যা আছে
 const TWIN = [['নামাজ', 'নামায', 'সালাত', 'সলাত', 'ছালাত'], ['রোজা', 'রোযা', 'সিয়াম', 'সাওম', 'সওম'], ['বেহেশত', 'বেহেস্ত', 'জান্নাত'], ['দোজখ', 'দোযখ', 'নরক', 'জাহান্নাম'], ['ধৈর্য', 'সবর', 'ধৈর্যশীল', 'ছবর'], ['আকাশ', 'আসমান'], ['পৃথিবী', 'জমিন', 'যমীন', 'দুনিয়া'], ['পিতামাতা', 'বাবামা', 'মাতাপিতা', 'পিতা', 'মাতা'], ['মা', 'মাতা'], ['বাবা', 'পিতা'], ['স্বামী', 'স্ত্রী'], ['দান', 'সদকা', 'সাদাকাহ', 'ব্যয়'], ['নবী', 'রাসূল', 'রসুল'], ['ফেরেশতা', 'ফিরিশতা', 'ফেরেস্তা'], ['বই', 'কিতাব', 'গ্রন্থ'], ['প্রভু', 'রব', 'পালনকর্তা', 'প্রতিপালক'], ['মাবুদ', 'উপাস্য', 'ইলাহ'], ['ইবাদত', 'ইবাদাত', 'এবাদত', 'উপাসনা'], ['মাফ', 'ক্ষমা'], ['গুনাহ', 'গোনাহ', 'পাপ'], ['পানি', 'জল'], ['কোরআন', 'কুরআন', 'কুরান'], ['দোয়া', 'দুআ', 'ডাক', 'আহ্বান'], ['কষ্ট', 'কঠিন', 'দুঃখ'], ['সহজ', 'স্বস্তি'], ['সৃষ্টি', 'বানানো'], ['শয়তান', 'ইবলিস'], ['জ্ঞান', 'ইলম', 'জ্ঞানী'], ['সুদ', 'রিবা'], ['ব্যবসা', 'বেচাকেনা', 'ক্রয়বিক্রয়'], ['হজ', 'হজ্জ', 'হজ্ব'], ['যাকাত', 'জাকাত'], ['বিশ্বাস', 'ঈমান'], ['বিশ্বাসী', 'মুমিন'], ['আল্লাহভীতি', 'তাকওয়া', 'মুত্তাকী'], ['স্মরণ', 'জিকির', 'যিকির'], ['ভাই', 'ভ্রাতা'], ['নিশ্চয়ই', 'নিশ্চয়'], ['রজ্জু', 'রশি', 'দড়ি'], ['ফরজ', 'ফরয', 'বিধান'], ['বৃদ্ধি', 'সমৃদ্ধ', 'বাড়াও'], ['আঁকড়ে', 'ধারণ', 'ধর', 'দৃঢ়ভাবে'], ['জিনা', 'যিনা', 'ব্যভিচার'], ['ভরসা', 'তাওয়াক্কুল', 'নির্ভর'], ['অন্তর', 'মন', 'হৃদয়', 'দিল'], ['শান্তি', 'প্রশান্ত', 'প্রশান্তি'], ['রহমত', 'অনুগ্রহ', 'দয়া', 'করুণা'], ['বান্দা', 'দাস', 'বান্দাগণ'], ['বোঝা', 'দায়িত্ব', 'সাধ্য', 'সাধ্যাতীত'], ['দরুদ', 'সালাত', 'প্রশংসা'], ['মৃত্যু', 'মরণ', 'মারা'], ['নারী', 'মহিলা', 'স্ত্রীলোক'], ['এতিম', 'ইয়াতীম', 'ইয়াতিম'], ['রিজিক', 'রিযিক', 'রিযক']];
 const twins = new Map(); for (const g of TWIN) { const k = [...new Set(g.map(x => stem(foldText(x))))]; for (const w of k) twins.set(w, [...new Set([...(twins.get(w) || []), ...k])]); }
-const FILL = new Set('সুরা সুরার সুরাহ আয়াত আয়াতের আয়াতটি নম্বর নং নাম্বার নাম্বারের দাও দিন দেন দেখাও বসাও আনো এনে খোঁজো অর্থ বাংলা আরবি আরবী কুরআন কুরআনের কোরআন কোরআনের এর টি যে এই সেই থেকে পর্যন্ত سوره ايه الايه surah sura ayah ayat verse number no'.split(' ').map(x => foldText(x)));
+const FILL = new Set('থেকে পর্যন্ত হতে পুরা পুরো পুরোটা সম্পূর্ণ সব to from full whole all সুরা সুরার সুরাহ আয়াত আয়াতের আয়াতটি নম্বর নং নাম্বার নাম্বারের দাও দিন দেন দেখাও বসাও আনো এনে খোঁজো অর্থ বাংলা আরবি আরবী কুরআন কুরআনের কোরআন কোরআনের এর টি যে এই সেই থেকে পর্যন্ত سوره ايه الايه surah sura ayah ayat verse number no'.split(' ').map(x => foldText(x)));
 
 export function use(d) {
   Q = d; IX = { list: [], bn: [], ar: [], df: new Map(), names: [] };
@@ -37,15 +37,20 @@ const KNOWN = [[/আয়াতুল\s*কুরসি|ايه\s*الكرسي|a
 
 // ফেরত: [{s, v, to?, why}]; why: 'num' (নম্বর দিয়ে), 'phrase' (হুবহু অংশ), 'near' (কাছাকাছি)
 export function find(q, max = 25) {
-  const f = foldText(q.toLowerCase().replace(/শূরা|শুরা/g, 'shura')).trim(); if (!f) return []; // "শূরা" ভাঁজ করলে "সূরা" হয়ে যায়, তাই আলাদা
+  const f = foldText(q.toLowerCase().replace(/([\d০-৯])\s*ঃ\s*(?=[\d০-৯])/g, '$1:').replace(/শূরা|শুরা/g, 'shura')).trim(); if (!f) return []; // "শূরা" ভাঁজ করলে "সূরা" হয়ে যায়, তাই আলাদা
   for (const [r, s, a, b] of KNOWN) if (r.test(f)) return [{ s, v: a, to: b, why: 'num' }];
-  const nums = (f.match(/\d+/g) || []).map(Number), only = /^\D*(\d{1,3})\s*[:/.\u2236،, ]\s*(\d{1,3})(?:\s*(?:-|–|থেকে|to|الي)\s*(\d{1,3}))?\D*$/.exec(f);
-  const one = (s, v, to) => s >= 0 && s < 114 && v >= 1 && v <= count(s) ? [{ s, v: v - 1, to: Math.min(Math.max(to || v, v), count(s), v + 19) - 1, why: 'num' }] : null;
+  const nums = (f.match(/\d+/g) || []).map(Number);
+  const one = (s, v, to) => s >= 0 && s < 114 && v >= 1 && v <= count(s) ? [{ s, v: v - 1, to: Math.min(Math.max(to || v, v), count(s)) - 1, why: 'num' }] : null;
+  const whole = s => [{ s, v: 0, to: count(s) - 1, why: 'whole' }, ...Array.from({ length: Math.min(count(s), max) }, (_, v) => ({ s, v, why: 'name' }))];
   const rest = words(f.replace(/\d+/g, ' ')).filter(w => !FILL.has(w));
-  if (!rest.length && only) return one(only[1] - 1, +only[2], +only[3]) || [];
+  if (!rest.length && nums.length) { // শুধু নম্বর: 1 | 2:255 | 1:1-7 | 1.1-1.7 | ১ নম্বর সূরার ১ থেকে ৭ | 1:6-2:3
+    const [s, v, x, y] = nums; if (s < 1 || s > 114 || nums.length > 4) return []; if (v == null) return whole(s - 1);
+    if (y == null) return one(s - 1, v, x) || []; if (x === s) return one(s - 1, v, y) || []; if (x < s || x > Math.min(114, s + 4)) return [];
+    const out = []; for (let k = s; k <= x; k++) out.push(...(one(k - 1, k === s ? v : 1, k === x ? y : count(k - 1)) || [])); return out;
+  }
   if (rest.length && rest.length <= 4) {
     const s = surahOf(rest.map(w => w).join(' ')), s2 = s < 0 ? surahOf(rest.join(' ').replace(/(র|ের|ে)$/, '')) : s;
-    if (s2 >= 0) { if (nums.length) { const r = one(s2, nums[0], nums[1]); if (r) return r; } else if (rest.length <= 2 && (exactName(rest, s2) || /সুরা|سوره|sura/.test(f))) return Array.from({ length: Math.min(count(s2), max) }, (_, v) => ({ s: s2, v, why: 'name' })).concat(text(f, 5)); }
+    if (s2 >= 0) { if (nums.length) { const r = nums.length > 2 ? one(s2, nums.at(-3) === s2 + 1 || nums.length > 3 ? nums[1] : nums[0], nums.at(-1)) : one(s2, nums[0], nums[1]); if (r) return r; } else if (rest.length <= 2 && (exactName(rest, s2) || /সুরা|سوره|sura/.test(f))) return whole(s2).concat(text(f, 5)); }
   }
   return text(f, max);
 }
