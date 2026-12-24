@@ -14,7 +14,11 @@ fs.writeFileSync(O + '/style.css', css + '\n' + fs.readFileSync('src/style.css',
 await build({ entryPoints: { app: 'src/app.js' }, bundle: true, splitting: true, format: 'esm', outdir: O, minify: true, target: 'es2022', chunkNames: 'chunk-[hash]', legalComments: 'none' });
 fs.cpSync('static', O, { recursive: true });
 fs.writeFileSync(O + '/index.html', fs.readFileSync(O + '/index.html', 'utf8').replace('<!--logo-->', logo.trim()));
-const files = fs.readdirSync(O, { recursive: true }).filter(f => fs.statSync(`${O}/${f}`).isFile() && !/^(sw\.js|_headers|privacy\.html|quran-1\.json)$/.test(f)).map(f => f.replaceAll('\\', '/'));
+// ছবি ও PDF পড়ার যন্ত্র: দরকার হলে তবেই নামে, তাই অ্যাপের মূল ফাইলের তালিকায় নেই
+fs.mkdirSync(O + '/ocr/wasm', { recursive: true }); const cp = (a, b) => fs.copyFileSync('node_modules/' + a, O + '/ocr/' + b);
+cp('tesseract.js/dist/worker.min.js', 'worker.min.js'); for (const k of ['', '-simd', '-relaxedsimd']) cp(`tesseract.js-core/tesseract-core${k}-lstm.wasm.js`, `tesseract-core${k}-lstm.wasm.js`); for (const l of ['ben', 'ara', 'eng']) cp(`@tesseract.js-data/${l}/4.0.0_best_int/${l}.traineddata.gz`, l + '.traineddata.gz');
+cp('pdfjs-dist/legacy/build/pdf.worker.min.mjs', 'pdf.worker.min.mjs'); for (const f of fs.readdirSync('node_modules/pdfjs-dist/wasm')) if (/^(jbig2|openjpeg|qcms).*(wasm|js)$/.test(f)) cp('pdfjs-dist/wasm/' + f, 'wasm/' + f);
+const files = fs.readdirSync(O, { recursive: true }).filter(f => fs.statSync(`${O}/${f}`).isFile() && !/^(sw\.js|_headers|privacy\.html|quran-1\.json|ocr\/.*)$/.test(f)).map(f => f.replaceAll('\\', '/'));
 const hash = crypto.createHash('sha256'); for (const f of files.sort()) hash.update(f).update(fs.readFileSync(`${O}/${f}`));
 fs.writeFileSync(O + '/sw.js', fs.readFileSync('src/sw.js', 'utf8').replace('__V__', V + '-' + hash.digest('hex').slice(0, 10)).replace('__FILES__', JSON.stringify(['./', ...files.filter(f => f !== 'index.html')])));
 console.log('v' + V, files.length, 'files,', (files.reduce((a, f) => a + fs.statSync(`${O}/${f}`).size, 0) / 1e6).toFixed(2), 'MB');

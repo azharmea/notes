@@ -12,6 +12,7 @@ import * as Y from './sync.js';
 import * as A from './account.js';
 import * as P from './share.js';
 import * as Ay from './ayah.js';
+import * as Scan from './scan.js';
 import * as Quran from './quran.js';
 import { cover, hash, HIDE } from './cover.js';
 
@@ -223,7 +224,7 @@ function blankPage() {
   const wall = h('div', { class: 'wall' }), rest = ns.filter(n => n !== last || ns.length === 1).sort((a, b) => b.pin - a.pin);
   const box = h('div', { class: 'home' }, h('div', { class: 'hin' + (homeSeen ? ' calm' : '') }, h('p', { class: 'hday' }, dayName()),
     h('button', { type: 'button', class: 'unwan', onclick: () => last ? openNote(last.id) : newNote() }, h('span', { class: 'uk' }, t(last ? 'resume' : 'begin')), h('strong', { dir: last ? dirOf(name(last)) : null }, last ? name(last) : t('newNote')), h('p', { dir: last ? dirOf(flat(last)) : null }, last ? flat(last).slice(0, 260) : t('pick')), seal),
-    h('div', { class: 'quicks', role: 'group', 'aria-label': t('quick') }, q('ayah', 'book', 'qAyah'), q('dars', 'quoteBook', 'qDars'), q('list', 'check', 'qList')),
+    h('div', { class: 'quicks', role: 'group', 'aria-label': t('quick') }, q('ayah', 'book', 'qAyah'), q('dars', 'quoteBook', 'qDars'), q('list', 'check', 'qList'), q('file', 'scan', 'qFile')),
     bs.length ? [h('h2', {}, t('shelf')), h('div', { class: 'shelf' }, bs.map(b => cover(b, num(b.ids.size), () => go({ type: 'book', key: b.key })))), h('div', { class: 'plank' })] : null,
     rest.length ? [h('h2', {}, t('all')), wall] : null));
   layWall(box, wall, rest, name, flat, old ? Math.max(40, Math.ceil(at / 90)) : 40);
@@ -236,7 +237,7 @@ const TPL = {
 };
 async function quick(k) {
   await newNote(); if (!S.ed) return;
-  if (k === 'ayah') return putAyah();
+  if (k === 'ayah') return putAyah(); if (k === 'file') return putScan();
   if (TPL[k]) { if (k === 'dars') { $('title').value = t('dTitle'); await patch(S.cur, { color: 1, paper: 3 }); dress(); } S.ed.commands.setContent(TPL[k](), { emitUpdate: true }); if (k === 'dars') { const e = $('title'); e.focus(); e.setSelectionRange(e.value.length, e.value.length); } else S.ed.commands.focus('end'); }
 }
 async function newNote() {
@@ -331,15 +332,16 @@ function tools() {
   const tb = (k, f) => h('button', { type: 'button', class: 'tx', onmousedown: ev => ev.preventDefault(), onclick: () => run(f) }, t(k));
   const ay = h('button', { type: 'button', class: 'ayb1', onmousedown: ev => ev.preventDefault(), onclick: () => putAyah() }, icon('book'), h('span', {}, t('qAyah0')));
   return h('div', { class: 'tools', id: 'tools' }, h('div', { class: 'trow', id: 'ttable', hidden: true }, tb('rowAdd', c => c.addRowAfter()), tb('colAdd', c => c.addColumnAfter()), tb('rowDel', c => c.deleteRow()), tb('colDel', c => c.deleteColumn()), tb('tabDel', c => c.deleteTable())),
-    h('div', { class: 'trow', role: 'toolbar' }, ay, sel, b('bold', 'bold', c => c.toggleBold(), 'bold'), b('highlighter', 'hl', c => c.toggleHighlight(), 'highlight'), b('check', 'check', c => c.toggleTaskList(), 'taskList'), b('list', 'bullet', c => c.toggleBulletList(), 'bulletList'), b('listordered', 'ordered', c => c.toggleOrderedList(), 'orderedList'), h('i', { class: 'sep' }),
+    h('div', { class: 'trow', role: 'toolbar' }, ay, btn('scan', t('scanT'), () => putScan()), sel, b('bold', 'bold', c => c.toggleBold(), 'bold'), b('highlighter', 'hl', c => c.toggleHighlight(), 'highlight'), b('check', 'check', c => c.toggleTaskList(), 'taskList'), b('list', 'bullet', c => c.toggleBulletList(), 'bulletList'), b('listordered', 'ordered', c => c.toggleOrderedList(), 'orderedList'), h('i', { class: 'sep' }),
       b('italic', 'italic', c => c.toggleItalic(), 'italic'), b('underline', 'underline', c => c.toggleUnderline(), 'underline'), b('strike', 'strike', c => c.toggleStrike(), 'strike'), b('quote', 'quote', c => c.toggleBlockquote(), 'blockquote'), h('i', { class: 'sep' }),
       btn('image', t('image'), () => file.click()), file, b('table', 'table', c => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true })), btn('link', t('link'), linkForm), b('minus', 'hr', c => c.setHorizontalRule()), h('i', { class: 'sep' }), b('undo', 'undo', c => c.undo()), b('redo', 'redo', c => c.redo())));
 }
 // আয়াত বসানো ও "/" চাপলে ছোট তালিকা
 function putAyah(start) { const ed = S.ed; if (!ed?.isEditable) return; const { from, to } = ed.state.selection; Ay.open(nodes => { if (S.ed !== ed) return; const $p = ed.state.doc.resolve(Math.min(from, ed.state.doc.content.size)), blank = $p.parent.isTextblock && !$p.parent.content.size && $p.depth === 1; ed.chain().focus().insertContentAt(blank ? { from: $p.before(), to: $p.after() } : $p.depth ? $p.after(1) : to, nodes).run(); hashiya(); }, start); }
+function putScan() { const ed = S.ed; if (!ed?.isEditable) return; Scan.open((nodes, pics) => { if (S.ed !== ed) return; const { doc, selection: s } = ed.state, $p = doc.resolve(Math.min(s.from, doc.content.size)), blank = $p.depth === 1 && $p.parent.isTextblock && !$p.parent.content.size; if (nodes.length) ed.chain().focus().insertContentAt(blank ? { from: $p.before(), to: $p.after() } : $p.depth ? $p.after(1) : s.to, nodes).run(); if (pics.length) addImages(pics); }); }
 function insertMenu(at) {
   const x = (ic, k, f) => ({ icon: ic, label: t(k), do: f });
-  menu(at, [x('book', 'ayah', () => putAyah()), x('quoteBook', 'cite', () => citeForm()), x('image', 'image', () => $('tools').querySelector('input[type=file]').click()), '-', x('check', 'check', () => run(c => c.toggleTaskList())), x('table', 'table', () => run(c => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }))), x('quote', 'quote', () => run(c => c.toggleBlockquote())), x('minus', 'hr', () => run(c => c.setHorizontalRule()))]);
+  menu(at, [x('book', 'ayah', () => putAyah()), x('quoteBook', 'cite', () => citeForm()), x('scan', 'scanT', () => putScan()), x('image', 'image', () => $('tools').querySelector('input[type=file]').click()), '-', x('check', 'check', () => run(c => c.toggleTaskList())), x('table', 'table', () => run(c => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }))), x('quote', 'quote', () => run(c => c.toggleBlockquote())), x('minus', 'hr', () => run(c => c.setHorizontalRule()))]);
 }
 let sx;
 function syncTools() { cancelAnimationFrame(sx); sx = requestAnimationFrame(() => {
