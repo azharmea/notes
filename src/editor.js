@@ -1,6 +1,6 @@
 // লেখার এডিটর (Tiptap): ডান-বাম দিক নিজে ঠিক করা, কিতাবের উৎস, ডিভাইসে রাখা ছবি
 import { Editor, Node, Extension, InputRule, mergeAttributes } from '@tiptap/core';
-import { answer, OLD } from './calc.js';
+import { answer, isTotal, total, OLD } from './calc.js';
 import StarterKit from '@tiptap/starter-kit';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
@@ -70,14 +70,22 @@ const Conjunct = Extension.create({
 });
 
 // "=" চাপলেই হিসাবের উত্তর। সঙ্গে সঙ্গে Backspace দিলে উত্তরটি সরে যায় (Tiptap-এর undoInputRule)
+const words = n => n.textBetween(0, n.content.size, '\n', x => x.type.name === 'hardBreak' ? '\n' : ' ').split('\n');
+// "মোট="-এর উপরের লাইনগুলো: ছকের ভেতরে হলে একই কলামের উপরের ঘর, নইলে নোটের আগের সব লাইন (ছক বাদে)
+function above($p) {
+  for (let d = $p.depth; d > 0; d--) if ($p.node(d).type.name === 'table') { const col = $p.index(d + 1), out = []; for (let r = 0; r < $p.index(d); r++) { const c = $p.node(d).child(r).maybeChild(col); if (c) out.push(words(c).join(' ')); } return out; }
+  const out = [], me = $p.before(); $p.doc.descendants((n, pos) => { if (pos >= me || n.type.name === 'table') return false; if (n.type.name === 'heading') out.push(null); else if (n.isTextblock) out.push(...words(n)); return !n.isTextblock; });
+  return [...out, ...$p.parent.textBetween(0, $p.parentOffset, '\n', x => x.type.name === 'hardBreak' ? '\n' : ' ').split('\n').slice(0, -1)];
+}
 const Calc = Extension.create({
   name: 'calc',
   addInputRules: () => [new InputRule({
-    find: text => { const a = answer(text); return a ? { index: text.length - 1, text: '=', data: { a } } : null; },
+    find: text => { if (!text.endsWith('=')) return null; const a = answer(text), line = text.slice(text.lastIndexOf('\n') + 1); return a || isTotal(line) ? { index: text.length - 1, text: '=', data: { a, line } } : null; },
     handler: ({ state, match }) => {
+      const res = match.data.a || total(match.data.line, above(state.selection.$from)); if (!res) return null;
       const at = state.selection.from, $p = state.selection.$from, has = $p.parent.textBetween(Math.max(0, $p.parentOffset - 1), $p.parentOffset) === '='; // কিছু কীবোর্ডে "=" আগেই বসে যায়
       const old = OLD.exec($p.parent.textBetween($p.parentOffset, $p.parent.content.size, '\n', '\ufffc'))?.[0].length || 0;
-      state.tr.insertText((has ? '' : '=') + match.data.a, at, at + old);
+      state.tr.insertText((has ? '' : '=') + res, at, at + old);
     },
   })],
 });
