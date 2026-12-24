@@ -223,7 +223,7 @@ async function openNote(id, { fresh, stay } = {}) {
       h('textarea', { id: 'title', rows: 1, dir: 'auto', placeholder: t('title'), 'aria-label': t('title'), readOnly: ro, oninput: e => { grow(e.target); touch(); }, onbeforeinput: conjunct, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); S.ed.commands.setTextSelection(1); S.ed.view.focus(); } } }),
       h('div', { id: 'meta', class: 'meta' }), h('div', { id: 'prose' })), h('aside', { id: 'hashiya', 'aria-label': t('sources') }))), ro ? '' : tools());
   $('title').value = v.title || '';
-  S.ed = makeEditor({ el: $('prose'), doc: v.doc, editable: !ro, placeholder: t('slashTip'), onSlash: c => insertMenu({ getBoundingClientRect: () => ({ left: c.left, right: c.left + 230, top: c.top, bottom: c.bottom }), focus: () => S.ed?.view.focus() }), onChange: () => { touch(); hashiya(); }, onSelect: syncTools, onFiles: addImages, onCite: ro ? () => {} : citeForm }); Tila.listen(S.ed.view);
+  S.ed = makeEditor({ el: $('prose'), doc: v.doc, editable: !ro, placeholder: t('slashTip'), say: (k, a) => t({ used: 'calcUsed', skipped: 'calcSkip', fix: 'calcFix' }[k]).replace('#', typeof a === 'number' ? num(a) : a), onSlash: c => insertMenu({ getBoundingClientRect: () => ({ left: c.left, right: c.left + 230, top: c.top, bottom: c.bottom }), focus: () => S.ed?.view.focus() }), onChange: () => { touch(); hashiya(); }, onSelect: syncTools, onFiles: addImages, onCite: ro ? () => {} : citeForm }); Tila.listen(S.ed.view);
   document.body.classList.add('reading'); grow($('title')); meta(); hashiya(); syncTools(); status('saved'); drawList();
   if (innerWidth < 760 && !history.state?.note) try { history.pushState({ note: 1 }, ''); } catch {}
   if (fresh) $('title').focus();

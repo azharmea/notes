@@ -1,6 +1,6 @@
 // লেখার এডিটর (Tiptap): ডান-বাম দিক নিজে ঠিক করা, কিতাবের উৎস, ডিভাইসে রাখা ছবি
 import { Editor, Node, Extension, InputRule, mergeAttributes } from '@tiptap/core';
-import { answer, isTotal, total, OLD } from './calc.js';
+import { answer, isTotal, same, tally, total, OLD } from './calc.js';
 import StarterKit from '@tiptap/starter-kit';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
@@ -70,24 +70,95 @@ const Conjunct = Extension.create({
 });
 
 // "=" চাপলেই হিসাবের উত্তর। সঙ্গে সঙ্গে Backspace দিলে উত্তরটি সরে যায় (Tiptap-এর undoInputRule)
-const words = n => n.textBetween(0, n.content.size, '\n', x => x.type.name === 'hardBreak' ? '\n' : ' ').split('\n');
-// "মোট="-এর উপরের লাইনগুলো: ছকের ভেতরে হলে একই কলামের উপরের ঘর, নইলে নোটের আগের সব লাইন (ছক বাদে)
-function above($p) {
-  for (let d = $p.depth; d > 0; d--) if ($p.node(d).type.name === 'table') { const col = $p.index(d + 1), out = []; for (let r = 0; r < $p.index(d); r++) { const c = $p.node(d).child(r).maybeChild(col); if (c) out.push(words(c).join(' ')); } return out; }
-  const out = [], me = $p.before(); $p.doc.descendants((n, pos) => { if (pos >= me || n.type.name === 'table') return false; if (n.type.name === 'heading') out.push(null); else if (n.isTextblock) out.push(...words(n)); return !n.isTextblock; });
-  return [...out, ...$p.parent.textBetween(0, $p.parentOffset, '\n', x => x.type.name === 'hardBreak' ? '\n' : ' ').split('\n').slice(0, -1)];
+// নোটকে হিসাবের পাতায় ভাগ করা: মূল লেখা একটি, আর টেবিলের প্রতিটি কলাম একটি করে। প্রতি লাইনের সঙ্গে নোটে তার জায়গা থাকে।
+function sheets(doc) {
+  const body = [], out = [body];
+  const add = (n, pos, to) => { let o = pos + 1; for (const text of n.textBetween(0, n.content.size, '', x => x.type.name === 'hardBreak' ? '\n' : '\ufffc').split('\n')) { to.push({ text, pos: o, end: pos + n.nodeSize }); o += text.length + 1; } };
+  doc.descendants((n, pos) => {
+    if (n.type.name === 'table') { const cols = []; n.forEach((row, ro) => row.forEach((cell, co, c) => { const at = pos + 1 + ro + 1 + co; (cols[c] ||= []); cell.descendants((x, xo) => { if (!x.isTextblock) return true; add(x, at + 1 + xo, cols[c]); return false; }); })); out.push(...cols.filter(Boolean)); return false; }
+    if (n.type.name === 'heading') { body.push({ text: null }); return false; }
+    if (n.isTextblock) { if (!n.type.spec.code) add(n, pos, body); return false; }
+  });
+  return out;
 }
+// নোটের সব "=": লেখা আছে কী (have), হওয়া উচিত কী (want)
+function look(doc) {
+  const eqs = [], sums = []; if (!doc.textContent.includes('=')) return { eqs, sums };
+  for (const lines of sheets(doc)) { const texts = lines.map(l => l.text); lines.forEach((l, i) => {
+    if (l.text === null) return;
+    for (let k = l.text.indexOf('='); k >= 0; k = l.text.indexOf('=', k + 1)) {
+      const before = l.text.slice(0, k + 1), sum = isTotal(before) && tally(before, texts.slice(0, i)), want = (sum ? sum.text : answer(before)).trim(), m = OLD.exec(l.text.slice(k + 1))?.[0] || '', have = m.trim();
+      const e = { pos: l.pos + k, from: l.pos + k + 1 + m.length - have.length, to: l.pos + k + 1 + m.length, have, want, line: l.pos, lineEnd: l.pos + l.text.length, end: l.end };
+      eqs.push(e); if (sum && have) sums.push({ ...e, used: sum.used.map(([x, n]) => ({ ...n, pos: lines[x].pos, len: lines[x].text.length })), skipped: sum.skipped.map(([x, n]) => ({ ...n, pos: lines[x].pos, len: lines[x].text.length })) });
+    }
+  }); }
+  return { eqs, sums };
+}
+const calcKey = new PluginKey('calcLive');
+// live: যে উত্তরগুলো একবার ঠিক ছিল। সংখ্যা বদলালে শুধু এগুলোই নিজে বদলায়; মানুষের নিজের লেখা উত্তরে হাত পড়ে না, গরমিল হলে শুধু জানানো হয়।
+function live(old, tr, eqs) {
+  const was = new Map(), out = new Map(); if (old && tr.getMeta('preventUpdate') === undefined) for (const [p, e] of old) was.set(tr.mapping.map(p, 1), e);
+  for (const e of eqs) { if (!e.have) continue; const w = was.get(e.pos); if (w && w.have === e.have) out.set(e.pos, w); else if (e.want && same(e.have, e.want)) out.set(e.pos, { have: e.have, want: e.want }); }
+  return out;
+}
+const stale = (st, e) => { const w = st.live.get(e.pos); return w && e.want && !same(w.want, e.want); };
+const wrong = (st, e) => e.have && e.want && !st.live.has(e.pos) && !same(e.have, e.want);
 const Calc = Extension.create({
   name: 'calc',
-  addInputRules: () => [new InputRule({
-    find: text => { if (!text.endsWith('=')) return null; const a = answer(text), line = text.slice(text.lastIndexOf('\n') + 1); return a || isTotal(line) ? { index: text.length - 1, text: '=', data: { a, line } } : null; },
+  addOptions: () => ({ say: (k, a) => k + ' ' + a }),
+  addInputRules: () => [new InputRule({ // "=" চাপলেই উত্তর। সঙ্গে সঙ্গে Backspace দিলে উত্তরটি সরে যায় (Tiptap-এর undoInputRule)
+    find: text => { if (!text.endsWith('=')) return null; const a = answer(text), line = text.slice(text.lastIndexOf('\n') + 1); return a || isTotal(line) ? { index: text.length - 1, text: '=', data: { a } } : null; },
     handler: ({ state, match }) => {
-      const res = match.data.a || total(match.data.line, above(state.selection.$from)); if (!res) return null;
       const at = state.selection.from, $p = state.selection.$from, has = $p.parent.textBetween(Math.max(0, $p.parentOffset - 1), $p.parentOffset) === '='; // কিছু কীবোর্ডে "=" আগেই বসে যায়
+      let res = match.data.a; if (!res) for (const ls of sheets(state.doc)) { const i = ls.findIndex(l => l.text !== null && l.pos <= at && at <= l.pos + l.text.length); if (i >= 0) res = total(ls[i].text.slice(0, at - ls[i].pos) + (has ? '' : '='), ls.slice(0, i).map(l => l.text)); }
+      if (!res) return null;
       const old = OLD.exec($p.parent.textBetween($p.parentOffset, $p.parent.content.size, '\n', '\ufffc'))?.[0].length || 0;
       state.tr.insertText((has ? '' : '=') + res, at, at + old);
     },
   })],
+  addProseMirrorPlugins() {
+    const { say } = this.options;
+    const fix = (v, list) => { const tr = v.state.tr; for (const e of [...list].sort((a, b) => b.from - a.from)) tr.insertText(e.want, e.from, e.to); v.dispatch(tr); };
+    const note = (cls, text, act) => () => { const d = document.createElement('div'); d.className = 'calcn ' + cls; d.contentEditable = 'false'; d.append(...text); if (act) { d.addEventListener('mousedown', e => e.preventDefault()); d.addEventListener('click', act); } return d; };
+    const decos = (st, sel) => { // যে লাইনে কার্সর সেখানে দাগ নয়, লেখার সময় ফোনের কীবোর্ড যেন না আটকায়
+      const out = [], here = l => st.focus && sel.from >= l.pos && sel.from <= l.pos + l.len;
+      for (const s of st.sums) {
+        for (const n of s.used) if (!here(n)) out.push(Decoration.inline(n.pos + n.from, n.pos + n.to, { class: 'calcy' }));
+        for (const n of s.skipped) if (!here(n)) out.push(Decoration.inline(n.pos + n.from, n.pos + n.to, { class: 'calcs' }));
+        const u = s.used.map(n => (n.v < 0 ? '-' : '') + n.raw.replace(/\d/g, d => n.set[d])), text = u.length > 1 && u.length < 7 ? u.join(' + ').replace(/\+ -/g, '- ') : say('used', u.length), k = [text]; if (s.skipped.length) { const b = document.createElement('b'); b.textContent = say('skipped', s.skipped.length); k.push(b); }
+        out.push(Decoration.widget(s.end, note('', k), { side: -1, key: `s${text}|${s.skipped.length}`, ignoreSelection: true }));
+      }
+      for (const e of st.eqs) if (wrong(st, e) && !(st.focus && sel.from >= e.line && sel.from <= e.lineEnd)) {
+        out.push(Decoration.inline(e.from, e.to, { class: 'calcw' }));
+        out.push(Decoration.widget(e.end, v => note('bad', [say('fix', e.want)], v.editable ? () => { const x = calcKey.getState(v.state).eqs.find(q => q.want === e.want && q.have === e.have && wrong(calcKey.getState(v.state), q)); if (x) fix(v, [x]); } : null)(), { side: -1, key: `w${e.pos}|${e.want}`, ignoreSelection: true }));
+      }
+      return DecorationSet.create(st.doc, out);
+    };
+    return [new Plugin({
+      key: calcKey,
+      state: {
+        init: (_, s) => { const x = look(s.doc), st = { ...x, doc: s.doc, focus: false, live: live(null, null, x.eqs) }; return { ...st, set: decos(st, s.selection) }; },
+        apply(tr, old, _, s) {
+          const focus = tr.getMeta(calcKey) ?? old.focus; if (!tr.docChanged && focus === old.focus && !tr.selectionSet) return old;
+          const x = tr.docChanged ? look(tr.doc) : old, st = { eqs: x.eqs, sums: x.sums, doc: tr.doc, focus, live: tr.docChanged ? live(old.live, tr, x.eqs) : old.live };
+          return { ...st, set: x.eqs.length ? decos(st, s.selection) : DecorationSet.empty };
+        },
+      },
+      props: {
+        decorations(s) { return this.getState(s).set; },
+        handleDOMEvents: {
+          focus: v => { v.dispatch(v.state.tr.setMeta(calcKey, true)); return false; }, blur: v => { setTimeout(() => { if (!v.isDestroyed && !v.hasFocus()) v.dispatch(v.state.tr.setMeta(calcKey, false)); }); return false; },
+          compositionend: v => { setTimeout(() => { if (!v.isDestroyed) refresh(v); }, 60); return false; },
+        },
+      },
+      view: () => { let due = false; return { update: v => { if (due) return; due = true; queueMicrotask(() => { due = false; if (!v.isDestroyed) refresh(v); }); } }; }, // একটু পরে, যাতে "="-এর নিয়মটি আগে শেষ হয়
+    })];
+    // উপরের সংখ্যা বদলেছে: উত্তর নতুন করা। Undo-তে আলাদা ধাপ হয় না; সংখ্যা ফিরলে উত্তরও নিজে ফেরে।
+    function refresh(v) {
+      if (!v.editable || v.composing) return; const st = calcKey.getState(v.state), list = st.eqs.filter(e => stale(st, e)); if (!list.length) return;
+      const tr = v.state.tr.setMeta('addToHistory', false); for (const e of list.sort((a, b) => b.from - a.from)) tr.insertText(e.want, e.from, e.to); v.dispatch(tr);
+    }
+  },
 });
 
 export const CITE = ['book', 'author', 'vol', 'page', 'pub', 'note'];
@@ -124,10 +195,10 @@ const base = [
 export const schema = getSchema(base);
 export const emptyDoc = () => ({ type: 'doc', content: [{ type: 'paragraph' }] });
 
-export function makeEditor({ el, doc, editable, placeholder, onChange, onSelect, onFiles, onCite, onSlash }) {
+export function makeEditor({ el, doc, editable, placeholder, onChange, onSelect, onFiles, onCite, onSlash, say }) {
   return new Editor({
     element: el, editable, content: doc || emptyDoc(),
-    extensions: [...base, Conjunct, Calc, AutoDir, Placeholder.configure({ placeholder })],
+    extensions: [...base, Conjunct, Calc.configure(say ? { say } : {}), AutoDir, Placeholder.configure({ placeholder })],
     editorProps: {
       attributes: { class: 'prose', spellcheck: 'false', 'aria-label': placeholder },
       handleTextInput: (v, from, to, text) => { const p = v.state.selection.$from; if (text !== '/' || !onSlash || p.parent.type.name !== 'paragraph' || p.parent.content.size || v.composing) return false; onSlash(v.coordsAtPos(from)); return true; },

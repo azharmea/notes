@@ -137,3 +137,8 @@
 #side{transition:transform .3s var(--ease),visibility .3s}.reading #page{animation:sheetup .3s var(--ease)}@keyframes sheetup{from{opacity:0;transform:translateY(26px) scale(.985)}}
 }
 @media screen and (max-width:759px) and (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* নোটের হিসাব: কী যোগ হলো আর কী হলো না, চোখে দেখা যায় (সেভ হয় না, ছাপাতেও আসে না) */
+.calcn{font:400 13.5px/1.5 var(--ui);color:#0f6b52;margin:2px 0 10px;user-select:none;-webkit-user-select:none}.calcn b{font-weight:600;color:#9a5b00;margin-inline-start:12px}.calcn.bad{display:inline-block;color:#b3261e;font-weight:600;background:color-mix(in srgb,#b3261e 9%,var(--paper));border-radius:99px;padding:7px 14px;cursor:pointer}
+.calcy{border-bottom:2px solid color-mix(in srgb,#178a69 60%,transparent)}.calcs{border-bottom:2px dotted #c77700}.calcw{text-decoration:underline wavy #b3261e 1.5px;text-underline-offset:4px}
+[data-theme=dark] .calcn:not(.bad){color:#79d3b7}[data-theme=dark] .calcn b{color:#f0b65a}[data-theme=dark] .calcn.bad{color:#ff9d94}
+@media print{.calcn{display:none}.calcy,.calcs{border:0}.calcw{text-decoration:none}}

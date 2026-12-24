@@ -1,6 +1,7 @@
 // নোটের ভেতরে হিসাব: "১২+৮=" লিখলেই উত্তর। বাংলা, আরবি ও ইংরেজি সংখ্যা; + - × ÷ % ও বন্ধনী।
 // eval নেই; নিজের ছোট হিসাবযন্ত্র, তাই অক্ষর যা-ই আসুক শুধু অঙ্কই হয়।
 const SETS = ['0123456789', '০১২৩৪৫৬৭৮৯', '٠١٢٣٤٥٦٧٨٩', '۰۱۲۳۴۵۶۷۸۹'], ANY = /[0-9০-৯٠-٩۰-۹]/;
+const digits = s => s.replace(/[০-৯٠-٩۰-۹]/g, c => SETS.map(x => x.indexOf(c)).find(i => i >= 0)).replace(/[−–—]/g, '-').replace(/٫/g, '.').replace(/٬/g, ',').replace(/\u00a0/g, ' '); // প্রতি অক্ষরের জায়গায় একটিই অক্ষর
 const plain = s => s.replace(/[০-৯٠-٩۰-۹]/g, c => SETS.map(x => x.indexOf(c)).find(i => i >= 0)).replace(/[−–—]/g, '-').replace(/[×xX]/g, '*').replace(/÷/g, '/').replace(/٫/g, '.').replace(/٬/g, ',').replace(/٪/g, '%');
 const NUM = /^(\d{1,3}(,\d{2,3})*,\d{3}|\d+)?(\.\d+)?/;
 
@@ -16,41 +17,61 @@ export function calc(src) { // ফেরত: সংখ্যা, অথবা nu
   try { const v = sum(); skip(); if (i < s.length || !ops || !Number.isFinite(v) || Math.abs(v) > 1e15) return null; return tidy(v); } catch { return null; }
 }
 const setOf = e => SETS.find(x => x.includes([...e].findLast(c => ANY.test(c))));
-const tidy = v => Math.abs(v - Math.round(v)) < 1e-9 * Math.max(1, Math.abs(v)) ? Math.round(v) || 0 : +v.toFixed(Math.abs(v) < 1 ? 8 : 4);
+const tidy = v => +v.toFixed(Math.abs(v) < 1 ? 8 : 4) || 0; // পয়সা কখনো হারায় না, আর ০.১+০.২-এর মতো যন্ত্রের খুঁতও থাকে না
 // উত্তর সেই সংখ্যাতেই, যাতে লেখা হয়েছে; লাখের কমা থাকলে উত্তরেও লাখের কমা
 function show(v, set, like) {
   let t = String(v); if (/e/.test(t)) t = v.toFixed(8).replace(/0+$/, '');
   if (/\d,\d/.test(like)) { const [a, b] = t.split('.'); t = a.replace(/\d+/, n => BigInt(n).toLocaleString(/\d,\d\d,/.test(like) ? 'en-IN' : 'en-US')) + (b ? '.' + b : ''); }
   return t.replace(/\d/g, d => set[d]);
 }
-// before: কার্সরের আগের লেখা, শেষে "="। ফেরত: বসানোর উত্তর বা ''
+const CUR = '(?:৳|\\$|€|£|/-|টাকা(?:র)?|taka|tk\\.?|bdt|রি(?:\u09df|\u09af\u09bc)াল|riyals?|sar|sr|ريال|ر\\.س\\.?|درهم|aed|ডলার|dollars?|usd)(?![\\p{L}\\p{M}])';
+// before: কার্সরের আগের লেখা, শেষে "="। ফেরত: বসানোর উত্তর বা ''। নিয়ম: সন্দেহ থাকলে ভুল উত্তরের চেয়ে উত্তর না দেওয়া ভালো
 export function answer(before) {
   const line = before.slice(before.lastIndexOf('\n') + 1), m = /([0-9০-৯٠-٩۰-۹.,٫٬()+\-−–—*×xX÷/%٪ \u00a0]+)=$/.exec(line); if (!m) return '';
-  let e = m[1], v = null; const gap = /[ \u00a0]$/.test(e) ? ' ' : '', pre = line.slice(0, m.index).trimEnd();
-  if (pre && !pre.endsWith('=')) e = e.replace(/^[\s\u00a0\-−–—+*/.,]+(?=[0-9০-৯٠-٩۰-۹(])/, ''); // "আজহার - ১+২": নামের পরের ড্যাশ বিয়োগ নয়
-  e = e.replace(/^[ \u00a0]*[-−–—][ \u00a0]+/, ''); // "- ৫+৩": লাইনের শুরুর ড্যাশ তালিকার চিহ্ন
-  for (;;) { v = calc(e); if (v !== null) break; const k = e.trimStart().search(/[ \u00a0]/); if (k < 0) return ''; e = e.trimStart().slice(k).replace(/^[ \u00a0]*[-−–—][ \u00a0]+/, ''); } // আগের সংখ্যা ("১. ৫+৩=") বাদ দিয়ে দেখা
-  return gap + show(v, setOf(e), plain(e));
+  let e = m[1]; const gap = /[ \u00a0]$/.test(e) ? ' ' : '', head = line.slice(0, m.index), pre = digits(head).trimEnd();
+  if (pre && !pre.endsWith('=')) {
+    if (/\p{L}\p{M}*$/u.test(head)) e = e.replace(/^[xX]+(?=[ \u00a0])/, ''); // "max 5+3"
+    if (/\d\s*:$/.test(pre)) return '';
+    const op = plain(e).trimStart()[0];
+    if ('+*/%'.includes(op) || op === '-' && new RegExp(`\\d\\s*${CUR}$`, 'iu').test(pre)) return ''; // "one+2+5=", "৫ টাকা-৩+১=": আগের সংখ্যাটি বাদ পড়ে যেত
+    e = e.replace(/^[\s\u00a0\-−–—.,)]+/, ''); // "আজহার - ১+২": নামের পরের ড্যাশ বিয়োগ নয়
+  } else if (!pre) e = e.replace(/^[ \u00a0]*[0-9০-৯٠-٩۰-۹]+[.)][ \u00a0]+/, '').replace(/^[ \u00a0]*[-−–—][ \u00a0]+/, ''); // "১. ৫+৩", "- ৫+৩": তালিকার চিহ্ন
+  const v = calc(e); return v === null ? '' : gap + show(v, setOf(e), plain(e));
 }
+export const value = s => +digits(s).replace(/[, ]/g, '');
+// লেখা উত্তর আর আসল উত্তর এক কি না; "৩.৩৩"-এর মতো নিজে ছোট করে লেখা চলে
+export const same = (have, want) => { const h = digits(have).trim(), dec = (h.split('.')[1] || '').length; return Math.abs(value(have) - value(want)) <= (Number.isInteger(value(want)) ? 1e-9 : .5 * 10 ** -dec + 1e-9); };
 
 /* ---------- মোট= : উপরের প্রতি লাইনের শেষ সংখ্যার যোগফল ---------- */
 const WORD = '(?:total|sum|মোট|মােট|টোটাল|সর্বমোট|সর্বমােট|المجموع|مجموع|الإجمالي|الاجمالي|إجمالي|اجمالي)', GRAND = /^\s*(?:grand\s|সর্ব)/i;
 const HEAD = new RegExp(`^\\s*(?:grand\\s+)?${WORD}(?![\\p{L}\\p{M}])(?:[ \\u00a0]+[^\\s\\d=০-৯٠-٩۰-۹]+){0,3}[ \\u00a0]*[:-]?[ \\u00a0]*=`, 'iu');
+export const isHead = line => HEAD.test(line);
 export const isTotal = line => HEAD.test(line) && line.trimEnd().endsWith('=') && line.indexOf('=') === line.trimEnd().length - 1;
-// লাইনের শেষ সংখ্যা; তারিখ, সময়, আয়াত নম্বর (২:২৫৫), ফোন নম্বর ও "১." ক্রমিক বাদ
-export function lastNumber(line) {
-  let s = plain(line).trim(); if (s.endsWith('=')) s += plain(answer(line.trim()) || '');
-  s = s.replace(/^\d+[.)](?!\d)/, m => ' '.repeat(m.length));
-  const all = [...s.matchAll(/\d[\d,:/.]*\d|\d/g)], m = all.at(-1); if (!m) return null;
-  const x = m[0], before = s.slice(0, m.index); if (/:/.test(x) || /^\d+\/\d+\/\d+$/.test(x) || /\d-$/.test(before) && /\d{1,2}-\d{1,2}-\d{4}$/.test(s) || /^0\d{8,}$/.test(x) || /\+$/.test(before) && x.length > 9) return null;
-  const raw = /\//.test(x) ? x.split('/').at(-1) : x, n = NUM.exec(raw)?.[0]; if (!n || n !== raw) return null;
-  return { v: +n.replace(/,/g, '') * (/(^|=)\s*-$/.test(before) ? -1 : 1), raw: n, set: setOf(line) }; // বিয়োগ শুধু "=-৫০" বা লাইনের শুরুর "-৫০"; "চাল -৫০" মানে চাল ৫০
+const N = '(\\d[\\d,.]*\\d|\\d)', END = new RegExp(`(-?)${N}\\s*(?:${CUR})?(?:\\s*(?:মাত্র|only|فقط))?[\\s.।,;]*$`, 'iu'), MONEY = new RegExp(`(-?)${N}\\s*${CUR}`, 'giu');
+const DATE = /\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}|\d+\s*:\s*\d+(?:\s*[-:]\s*\d+)*|\+?\d{11,}|(?<![\d.,])0\d{8,}/g; // তারিখ, সময়, আয়াত নম্বর, ফোন নম্বর
+// একটি লাইন থেকে কত ধরা হবে: {v, from, to} নেওয়া হলো; {skip, from, to} সংখ্যা আছে কিন্তু কোনটি টাকা নিশ্চিত নয়; null ধরার কিছু নেই
+export function lineValue(line) {
+  let s = digits(line).replace(/\/=(?=\s*$)/, '/-').replace(/^\s*\d+[.)](?!\d)/, m => ' '.repeat(m.length)); if (!/\d/.test(s)) return null;
+  const first = s.search(/\d/), last = s.length - [...s].reverse().join('').search(/\d/), no = { skip: true, from: first, to: last };
+  const take = (sign, raw, at) => { const n = NUM.exec(raw)[0]; return n && n === raw ? { v: sign * +n.replace(/,/g, ''), raw: n, set: setOf(line.slice(at, at + raw.length)), from: at, to: at + raw.length } : no; };
+  const eq = s.lastIndexOf('=');
+  if (eq >= 0) { // হিসাবের লাইন: শেষ "="-এর পরের উত্তর
+    const m = /^(\s*)(-?)(\d[\d,.]*\d|\d)/.exec(s.slice(eq + 1));
+    if (m) return /^\s*([+*/×÷%:]|[xX-]\s*\d)/.test(s.slice(eq + 1 + m[0].length)) ? no : take(m[2] ? -1 : 1, m[3], eq + 1 + m[1].length + m[2].length);
+    const a = s.slice(eq + 1).trim() ? '' : answer(line.slice(0, eq + 1)); return a ? { v: value(a), raw: digits(a).trim().replace('-', ''), set: setOf(a), from: first, to: last } : no;
+  }
+  const bare = s.replace(DATE, ''); if (!/\d/.test(bare)) return null;
+  let m = END.exec(s); if (!m) { m = [...s.matchAll(MONEY)].at(-1); if (!m) { const k = /^\s*-(\d[\d,.]*\d|\d)(?=\s+\D*$)/.exec(s); return k ? take(-1, k[1], k[0].length - k[1].length) : no; } } // "-৫০ ফেরত"
+  const pre = s.slice(0, m.index); // আগে আরেকটি সংখ্যা বা চিহ্ন লেগে থাকলে ("১ ২০০", "৫-২০০", "৩x৫০") নিশ্চিত নই
+  if (/[\d.,:/+*×÷@%#]\s*$/.test(pre) && !/[^\d\s][.,:]\s*$/.test(pre) || /(^|[\s\d])[xX]\s*$/.test(pre) || m[1] && /\d\s*$/.test(pre) || /\d\s*-\s*$/.test(pre)) return no;
+  return take(m[1] && !pre.trim() ? -1 : 1, m[2], m.index + m[1].length);
 }
-// lines: উপরের লাইনগুলো, উপর থেকে নিচে; null মানে সেখানে নতুন ভাগ (শিরোনাম)
-export function total(line, lines) {
-  const grand = GRAND.test(line), got = [];
-  for (const l of [...lines].reverse()) { if (l === null || !grand && HEAD.test(l)) break; if (HEAD.test(l)) continue; const n = lastNumber(l); if (n) got.push(n); }
-  if (!got.length) return ''; const v = got.reduce((a, n) => a + n.v, 0); if (Math.abs(v) > 1e15) return '';
-  return (/[ \u00a0]=$/.test(line) ? ' ' : '') + show(tidy(v), got[0].set, got.map(n => n.raw).find(r => /\d,\d\d,/.test(r)) || got.map(n => n.raw).find(r => r.includes(',')) || '');
+// lines: উপরের লাইনগুলো, উপর থেকে নিচে; null মানে সেখানে নতুন ভাগ (শিরোনাম)। ফেরত: {text, used: [[লাইন, মান]], skipped}
+export function tally(line, lines) {
+  const grand = GRAND.test(line), used = [], skipped = [];
+  for (let i = lines.length - 1; i >= 0; i--) { const l = lines[i]; if (l === null || !grand && HEAD.test(l)) break; if (HEAD.test(l)) continue; const n = lineValue(l); if (n) (n.skip ? skipped : used).unshift([i, n]); }
+  const v = used.reduce((a, [, n]) => a + n.v, 0), raws = used.map(([, n]) => n.raw);
+  return { used, skipped, text: !used.length || Math.abs(v) > 1e15 ? '' : show(tidy(v), used.at(-1)[1].set, raws.find(r => /\d,\d\d,/.test(r)) || raws.find(r => r.includes(',')) || '') };
 }
+export const total = (line, lines) => { const r = tally(line, lines).text; return r && (/[ \u00a0]=$/.test(line) ? ' ' : '') + r; };
 export const OLD = /^[ \u00a0]?-?[0-9০-৯٠-٩۰-۹][0-9০-৯٠-٩۰-۹,]*(\.[0-9০-৯٠-٩۰-۹]+)?/; // "=" আবার লিখলে আগের উত্তর এটিতে মেলে, তার জায়গায় নতুনটি বসে
