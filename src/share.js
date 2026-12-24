@@ -48,7 +48,7 @@ export async function open(id) {
     if (go.disabled) return; go.disabled = true; err.textContent = '';
     try {
       if (mode === 'off') { await api('share/off', { note: id }); d.close(); toast(t('unshared')); return; }
-      await X.flush(); let rev = await Y.sent(id); if (rev == null) { await Y.sync(); rev = await Y.sent(id); } if (rev == null) { err.textContent = t('e_notyet'); return; }
+      await X.flush(); let rev = await Y.sent(id); for (let k = 0; rev == null && k < 3; k++) { Y.include(id); await Y.sync(); rev = await Y.sent(id); } if (rev == null) { err.textContent = t('e_notyet'); return; }
       await api('share', { note: id, rev, mode, lang: lang(), name: F.name.value.trim(), bio: F.bio.value.trim(), slug: F.slug.value.trim(), ...(urow && { username: F.username.value.trim() }) });
       api('me').then(x => x.me && Y.setMe(x.me)).catch(() => {}); d.close(); toast(t('published')); open(id);
     } catch (e) { if (!e.code) console.error(e); err.textContent = why(e); } finally { go.disabled = false; }

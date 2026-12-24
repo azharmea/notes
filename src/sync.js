@@ -27,7 +27,9 @@ export async function begin(me) { if (acct?.id !== me.id) { acct = { id: me.id, 
 export function end() { clearTimeout(timer); acct = null; st = 'out'; H.state(); }
 
 const kindKey = (k, id) => k + ':' + id;
-const untouched = n => n.id === 'welcome' && n.rev <= 1;
+const wanted = new Set(); // হাত না দেওয়া স্বাগতম নোট সার্ভারে যায় না, তবে কেউ সেটি শেয়ার করতে চাইলে যায়
+export const include = id => { wanted.add(id); gen++; };
+const untouched = n => n.id === 'welcome' && n.rev <= 1 && !wanted.has(n.id);
 const dirty = (x, s) => !s || s.gone || s.lrev !== x.rev;
 const pack = n => ({ title: n.title, doc: n.doc, enc: n.enc, folder: n.folder, tags: n.tags, color: n.color, ...(n.paper && { paper: n.paper }), pin: n.pin, created: n.created, updated: n.updated, deleted: n.deleted });
 const alike = (a, b) => JSON.stringify({ ...pack(a), updated: 0 }) === JSON.stringify({ ...pack(b), updated: 0 });
