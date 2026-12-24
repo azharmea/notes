@@ -1,5 +1,6 @@
 // লেখার এডিটর (Tiptap): ডান-বাম দিক নিজে ঠিক করা, কিতাবের উৎস, ডিভাইসে রাখা ছবি
-import { Editor, Node, Extension, mergeAttributes } from '@tiptap/core';
+import { Editor, Node, Extension, InputRule, mergeAttributes } from '@tiptap/core';
+import { answer, OLD } from './calc.js';
 import StarterKit from '@tiptap/starter-kit';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
@@ -68,6 +69,19 @@ const Conjunct = Extension.create({
   })],
 });
 
+// "=" চাপলেই হিসাবের উত্তর। সঙ্গে সঙ্গে Backspace দিলে উত্তরটি সরে যায় (Tiptap-এর undoInputRule)
+const Calc = Extension.create({
+  name: 'calc',
+  addInputRules: () => [new InputRule({
+    find: text => { const a = answer(text); return a ? { index: text.length - 1, text: '=', data: { a } } : null; },
+    handler: ({ state, match }) => {
+      const at = state.selection.from, $p = state.selection.$from, has = $p.parent.textBetween(Math.max(0, $p.parentOffset - 1), $p.parentOffset) === '='; // কিছু কীবোর্ডে "=" আগেই বসে যায়
+      const old = OLD.exec($p.parent.textBetween($p.parentOffset, $p.parent.content.size, '\n', '\ufffc'))?.[0].length || 0;
+      state.tr.insertText((has ? '' : '=') + match.data.a, at, at + old);
+    },
+  })],
+});
+
 export const CITE = ['book', 'author', 'vol', 'page', 'pub', 'note'];
 const Cite = Node.create({
   name: 'cite', group: 'inline', inline: true, atom: true, selectable: true,
@@ -105,7 +119,7 @@ export const emptyDoc = () => ({ type: 'doc', content: [{ type: 'paragraph' }] }
 export function makeEditor({ el, doc, editable, placeholder, onChange, onSelect, onFiles, onCite, onSlash }) {
   return new Editor({
     element: el, editable, content: doc || emptyDoc(),
-    extensions: [...base, Conjunct, AutoDir, Placeholder.configure({ placeholder })],
+    extensions: [...base, Conjunct, Calc, AutoDir, Placeholder.configure({ placeholder })],
     editorProps: {
       attributes: { class: 'prose', spellcheck: 'false', 'aria-label': placeholder },
       handleTextInput: (v, from, to, text) => { const p = v.state.selection.$from; if (text !== '/' || !onSlash || p.parent.type.name !== 'paragraph' || p.parent.content.size || v.composing) return false; onSlash(v.coordsAtPos(from)); return true; },

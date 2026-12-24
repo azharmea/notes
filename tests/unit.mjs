@@ -18,4 +18,8 @@ ok(!JSON.stringify(e).includes('গোপন'), 'সাইফারটেক্�
 ok(await C.openVault(vault, 'ভুল') === null, 'ভুল পাসওয়ার্ড'); const r = await C.resetVault(vault, code.toLowerCase().replaceAll('-', ' '), 'new12345');
 ok((await C.decrypt(r.key, e)).a === 'গোপন' && await C.openVault(r.vault, 'new12345') && !await C.openVault(r.vault, 'সোনা1234'), 'রিকভারি কোড'); ok(await C.resetVault(vault, C.newCode(), 'x') === null, 'ভুল কোড');
 import { missing } from '../src/i18n.js'; ok(!missing.length, 'তিন ভাষার লেখা পূর্ণ ' + missing);
+{ const { calc, answer } = await import('../src/calc.js'), A = (q, w) => { const g = answer(q); ok(g === w, `হিসাব ${q} ${g}${g === w ? '' : ' (চাই ' + w + ')'}`); };
+  A('1+2+8+2+2=', '15'); A('১২+৮=', '২০'); A('٥×٣=', '١٥'); A('মোট 5 + 3 =', ' 8'); A('১. ৫+৩=', '৮'); A('0.1+0.2=', '0.3'); A('১০/৪=', '২.৫'); A('10/3=', '3.3333'); A('(২+৩)×৪=', '২০'); A('500-10%=', '450'); A('২০০*১৫%=', '৩০'); A('২+৩×৪=', '১৪'); A('5-8=', '-3'); A('১,২০,০০০+৫,০০০=', '১,২৫,০০০'); A('1,000,000+1=', '1,000,001'); A('5+3=8+2=', '10'); A('5x3=', '15'); A('-5+2=', '-3'); A('99999*99999=', '9999800001'); A('1/1000000=', '0.000001');
+  for (const q of ['=', '5=', 'a=', 'ক+খ=', '5/0=', '5+=', '+=', '২:২৫৫=', '(5+3=', 'E=', 'x=', '5+3', '999999999999999*99=', '1..2+3=', '()=']) A(q, '');
+  let same = true; const R = n => Math.floor(Math.random() * n); for (let i = 0; i < 5000; i++) { let e = String(R(500)); for (let k = 0; k <= R(5); k++) e += '+-*/'[R(4)] + (R(4) ? 1 + R(99) : `(${1 + R(9)}+${1 + R(9)})`); const w = Function('return ' + e)(), g = calc(e); if (Math.abs(w - g) > 1e-4 && Math.abs(w - g) > Math.abs(w) * 1e-12) { same = false; console.log(e, w, g); break; } } ok(same, 'এলোমেলো ৫০০০ হিসাব মেলে'); }
 process.exit(bad ? 1 : 0);
