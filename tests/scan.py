@@ -35,6 +35,10 @@ try:
         except Exception: ok(False,name+' '+q.inner_text('.scanbox')); return ''
         v=q.input_value('#scan-out'); e=wer(truth,v); (e>limit and print('    ',v[:200]));ok(e<=limit,f'{name}: শব্দ ভুল {e*100:.0f}%, {time.time()-t0:.1f} সেকেন্ড'); return v
     run(f'{D}/bn.jpg','bn',BN,.15,'বাংলা ছবি (বাঁকা, ছায়া, দানা)'); q.screenshot(path='/tmp/s/scan1.png'); run(f'{D}/bn-scan.pdf','bn',BN,.2,'স্ক্যান করা বাংলা PDF'); run(f'{D}/bn-text.pdf','bn',BN,.1,'লেখা-PDF বাংলা'); run(f'{D}/en-text.pdf','en',EN,.02,'লেখা-PDF ইংরেজি'); run(f'{D}/ar.jpg','ar',AR,.2,'আরবি ছবি'); run(f'{D}/ar-text.pdf','ar',AR,.15,'লেখা-PDF আরবি')
+    for k in range(4):  # পড়ার মাঝপথে বারবার ভাষা বদল
+        q.set_input_files('#scan-file',f'{D}/bn.jpg'); q.wait_for_timeout(120*k)
+        for z in (1,0,2,1): q.click(f'.scanbox .seg button >> nth={z}'); q.wait_for_timeout(70*k)
+    q.click('.scanbox .seg button >> nth=0'); q.wait_for_selector('#scan-out:visible',timeout=60000); e=wer(BN,q.input_value('#scan-out')); ok(e<.15,f'বারবার ভাষা বদলেও শেষ বাছাইয়ের ফল আসে ({e*100:.0f}%)'); q.wait_for_timeout(1500); ws=[x.url.split('/')[-1] for x in q.workers]; ok(len(ws)<=1,f'যন্ত্র একটাই থাকে {ws}')
     run(f'{D}/en.png','en',EN,.05,'ইংরেজি স্ক্রিনশট'); q.check('#scan-keep'); q.click('.scanbox .acts >> nth=-1 >> .main'); q.wait_for_timeout(900); ok('Seeking knowledge' in q.inner_text('.prose') and q.locator('.prose img').count()==1,'নোটে লেখা ও ছবি বসে')
     open(f'{D}/x.txt','w').write('x'); open(f'{D}/bad.pdf','w').write('not a pdf'); q.click('.tools [aria-label="ছবি বা PDF থেকে লেখা"]'); q.set_input_files('#scan-file',f'{D}/bad.pdf'); q.wait_for_selector('.scanbox .err:not(:empty)'); ok(True,'ভাঙা ফাইলে বুঝিয়ে বলে: '+q.inner_text('.scanbox .err'))
     ok(not out,'কিছুই বাইরে যায়নি '+str(out[:3])); ok(not errs,'কনসোল পরিষ্কার '+' | '.join(errs[:3])); b.close()

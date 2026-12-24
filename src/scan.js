@@ -5,13 +5,15 @@ import { clean, skew } from './prep.js';
 import { dirOf } from './editor.js';
 
 const PAGES = 30, SIDE = 2600, LANG = { bn: ['ben', 'eng'], ar: ['ara'], en: ['eng'] };
-let eng = null; // {key, w}
-async function engine(key, say) {
-  if (eng?.key === key) return eng.w; await stop(); const m0 = await import('tesseract.js'), createWorker = m0.createWorker || m0.default.createWorker, at = new URL('ocr/', document.baseURI).href;
-  const w = await createWorker(LANG[key], 1, { workerPath: at + 'worker.min.js', corePath: at.replace(/\/$/, ''), langPath: at.replace(/\/$/, ''), workerBlobURL: false, cacheMethod: 'none', logger: m => say(m) });
-  eng = { key, w }; return w;
-}
-async function stop() { const e = eng; eng = null; try { await e?.w.terminate(); } catch {} }
+// যন্ত্র একটাই। বানানো ও বন্ধ করা সারি ধরে হয়, নইলে মাঝপথে ভাষা বদলালে দুটো কাজ একে অন্যেরটা বন্ধ করে দেয়
+let eng = null, gate = Promise.resolve(); const line = f => { const p = gate.then(f); gate = p.catch(() => {}); return p; }, STALE = new Error('stale'), fresh = say => { if (!say.live()) throw STALE; };
+async function kill() { const e = eng; eng = null; if (e) { e.halt(STALE); await e.sent; try { await e.w.terminate(); } catch {} } }
+const stop = () => line(kill);
+const engine = (key, say) => line(async () => {
+  fresh(say); if (eng?.key === key && !eng.busy) { eng.say = say; return eng; } await kill();
+  const m0 = await import('tesseract.js'), createWorker = m0.createWorker || m0.default.createWorker, at = new URL('ocr/', document.baseURI).href, dir = at.replace(/\/$/, ''), e = { key, say };
+  e.off = new Promise((_, no) => { e.halt = no; }); e.off.catch(() => {}); e.w = await createWorker(LANG[key], 1, { workerPath: at + 'worker.min.js', corePath: dir, langPath: dir, workerBlobURL: false, cacheMethod: 'none', logger: m => { if (m.status === 'recognizing text') e.go?.(); e.say(m); } }); return eng = e;
+});
 
 const canvas = (w, h_) => { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h_); return c; };
 function tidy(src, w, h_) { // সোজা ও পরিষ্কার করা ছবি
@@ -20,7 +22,8 @@ function tidy(src, w, h_) { // সোজা ও পরিষ্কার কর�
   let b = draw(0); const a = skew(b, cv.width, cv.height); if (Math.abs(a) >= .3) b = draw(a);
   const o = new ImageData(cv.width, cv.height); for (let i = 0; i < b.length; i++) { o.data[i * 4] = o.data[i * 4 + 1] = o.data[i * 4 + 2] = b[i]; o.data[i * 4 + 3] = 255; } g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(o, 0, 0); return cv;
 }
-async function read(src, w, h_, key, say) { const cv = tidy(src, w, h_), e = await engine(key, say), { data } = await e.recognize(cv); return { text: flow(data.text).replace(/([\u0980-\u09ff]) ?\|(?=\s|$)/gm, '$1।'), sure: data.confidence }; }
+async function read(src, w, h_, key, say) { const cv = tidy(src, w, h_), e = await engine(key, say); fresh(say); if (eng !== e) throw STALE; e.busy = true; let go; e.sent = new Promise(r => { go = r; }); e.go = go; // ছবি যন্ত্রে পৌঁছানোর আগে বন্ধ করলে tesseract হোঁচট খায়, তাই sent
+  const job = e.w.recognize(cv); job.then(go, go).then(() => { e.busy = false; }); const { data } = await Promise.race([job, e.off]); return { text: flow(data.text).replace(/([\u0980-\u09ff]) ?\|(?=\s|$)/gm, '$1।'), sure: data.confidence }; }
 // ছাপার সারি ভেঙে অনুচ্ছেদ: ফাঁকা সারি মানে নতুন অনুচ্ছেদ
 export const flow = s => s.replace(/\r/g, '').split(/\n\s*\n/).map(p => p.split('\n').map(x => x.trim()).filter(x => /[\p{L}\p{N}]/u.test(x)).reduce((a, x) => !a ? x : /[-\u00ad]$/.test(a) && /^[a-z]/.test(x) ? a.slice(0, -1) + x : /^([-•*●▪]|[০-৯\d]{1,3}[.)।])\s/.test(x) ? a + '\n' + x : a + ' ' + x, '')).filter(Boolean).join('\n\n').normalize('NFC');
 // PDF-এর ভেতরের লেখা ব্যবহারযোগ্য কি না: খালি, পুরনো বিজয় ফন্ট, বা ভাঙা বাংলা হলে নয়
@@ -43,14 +46,17 @@ function lines(items) { // pdf.js-এর টুকরো থেকে সার�
 }
 async function readPdf(file, key, say, step) {
   const P = await import('pdfjs-dist/legacy/build/pdf.min.mjs'); P.GlobalWorkerOptions.workerSrc = new URL('ocr/pdf.worker.min.mjs', document.baseURI).href;
-  const doc = await P.getDocument({ data: new Uint8Array(await file.arrayBuffer()), wasmUrl: new URL('ocr/wasm/', document.baseURI).href, isEvalSupported: false }).promise, n = Math.min(PAGES, doc.numPages), out = []; let seen = 0;
-  for (let i = 1; i <= n; i++) {
-    step(i, n); const pg = await doc.getPage(i), raw = lines((await pg.getTextContent()).items);
-    if (usable(raw)) { out.push(flow(raw)); continue; }
-    const v = pg.getViewport({ scale: 1 }), k = Math.min(3, SIDE / Math.max(v.width, v.height)), vp = pg.getViewport({ scale: k }), cv = canvas(vp.width, vp.height); await pg.render({ canvas: cv, canvasContext: cv.getContext('2d'), viewport: vp, background: '#fff' }).promise;
-    seen++; out.push((await read(cv, cv.width, cv.height, key, say)).text);
-  }
-  const more = doc.numPages > n; await (doc.destroy?.() ?? doc.loadingTask?.destroy()); return { text: out.filter(Boolean).join('\n\n'), seen, more };
+  const task = P.getDocument({ data: new Uint8Array(await file.arrayBuffer()), wasmUrl: new URL('ocr/wasm/', document.baseURI).href, isEvalSupported: false });
+  try {
+    const doc = await task.promise, n = Math.min(PAGES, doc.numPages), out = [];
+    for (let i = 1; i <= n; i++) {
+      fresh(say); step(i, n); const pg = await doc.getPage(i), raw = lines((await pg.getTextContent()).items);
+      if (usable(raw)) { out.push(flow(raw)); continue; }
+      const v = pg.getViewport({ scale: 1 }), k = Math.min(3, SIDE / Math.max(v.width, v.height)), vp = pg.getViewport({ scale: k }), cv = canvas(vp.width, vp.height); await pg.render({ canvas: cv, canvasContext: cv.getContext('2d'), viewport: vp, background: '#fff' }).promise;
+      out.push((await read(cv, cv.width, cv.height, key, say)).text);
+    }
+    return { text: out.filter(Boolean).join('\n\n'), more: doc.numPages > n };
+  } finally { await task.destroy().catch(() => {}); }
 }
 export const toNodes = s => s.split(/\n+/).map(x => x.trim()).filter(Boolean).map(x => ({ type: 'paragraph', content: [{ type: 'text', text: x }] }));
 
@@ -68,13 +74,13 @@ export function open(insert) {
     const me = ++busy, live = () => me === busy && !dead, all = files.filter(x => x.type.startsWith('image/') || x.type === 'application/pdf' || /\.pdf$/i.test(x.name)).slice(0, 20); err.textContent = ''; if (!all.length) { err.textContent = t('scanBad'); return; }
     out.hidden = put.hidden = note.hidden = kl.hidden = true; const got = []; let low = false, more = false, where = '';
     const log = m => { if (!live()) return; if (m.status === 'recognizing text') { say.textContent = where + t('scanRead'); pc(m.progress); } else { say.textContent = where + t('scanLoad'); pc(/loading/.test(m.status) ? m.progress : 0); } };
-    say.textContent = t('scanLoad'); pc(0);
+    log.live = live; say.textContent = t('scanLoad'); pc(0);
     for (const [i, x] of all.entries()) {
       where = all.length > 1 ? `${num(i + 1)}/${num(all.length)}: ` : '';
       try {
         if (/pdf/i.test(x.type) || /\.pdf$/i.test(x.name)) { const r = await readPdf(x, key, log, (a, b) => { if (live()) { where = `${t('page')} ${num(a)}/${num(b)}: `; say.textContent = where + t('scanRead'); pc(a / b); } }); got.push(r.text); more ||= r.more; }
         else { const bmp = await createImageBitmap(x), r = await read(bmp, bmp.width, bmp.height, key, log); bmp.close?.(); got.push(r.text); low ||= r.sure < 65; }
-      } catch (e) { console.warn('scan', e?.name, e?.message || e); await stop(); if (live()) err.textContent = /Password/.test(e?.name) ? t('scanLock') : navigator.onLine ? t('scanFail') : t('ayahNet'); }
+      } catch (e) { if (!live()) return; console.warn('scan', e?.name, e?.message || e); await stop(); if (live()) err.textContent = /Password/.test(e?.name) ? t('scanLock') : navigator.onLine ? t('scanFail') : t('ayahNet'); }
       if (!live()) return;
     }
     pc(null); const s = got.filter(Boolean).join('\n\n'); say.textContent = !s ? '' : [low && t('scanLow'), more && t('scanMore')].filter(Boolean).join(' ');
