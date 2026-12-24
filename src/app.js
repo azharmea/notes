@@ -550,16 +550,16 @@ async function boot() {
     const n = S.notes.get(S.cur); draw(); if (S.cur && !n) { S.ed?.destroy(); S.ed = null; S.cur = null; S.dirty = false; closeNote(); } else if (n && !S.dirty && n.rev !== had && !document.hasFocus()) openNote(n.id, { stay: true });
   };
   if (!framed()) {
-    const q = new URLSearchParams(location.search).get('login'); if (q) history.replaceState(null, '', location.pathname);
+    const q = new URLSearchParams(location.search).get('login'), ad = new URLSearchParams(location.search).has('admin'); if (q || ad) history.replaceState(null, '', location.pathname);
     await Y.init(hooks); draw();
-    if (q === 'fail') toast(t('googleFail')); if (q === 'ok') A.arrived();
+    if (q === 'fail') toast(t('googleFail')); if (q === 'ok') A.arrived(); if (ad) A.adminGate();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { Y.poke(); Y.wake(); } }); addEventListener('online', Y.wake); addEventListener('focus', Y.wake);
     addEventListener('pointerdown', Y.poke, true); addEventListener('keydown', Y.poke, true);
   }
   if (!framed()) setTimeout(() => { if (!navigator.connection?.saveData) Quran.load().catch(() => {}); }, 8000); // আয়াতের ভাণ্ডার চুপচাপ নামিয়ে রাখা, যাতে নেট ছাড়াও চলে
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !framed()) navigator.serviceWorker.register('sw.js').then(r => {
     const swap = async w => { await commit(); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); w.postMessage('go'); };
-    if (r.waiting && navigator.serviceWorker.controller && !S.dirty) return swap(r.waiting); // আগেরবার নামানো নতুন সংস্করণ অ্যাপ খুললেই চালু হয়
+    if (r.waiting && navigator.serviceWorker.controller && !S.dirty && !document.querySelector('dialog[open]')) return swap(r.waiting); // আগেরবার নামানো নতুন সংস্করণ অ্যাপ খুললেই চালু হয়
     r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast(t('update'), t('reload'), () => swap(w), 60000); }); });
   }).catch(console.error);
 }

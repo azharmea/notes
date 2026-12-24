@@ -14,6 +14,7 @@ export default {
       if (!env.SHARE_HOST || url.host !== env.SHARE_HOST) return new Response(null, { status: 404 });
       try { return await view(env, req, ctx, url.pathname.slice(3)); } catch (e) { if (e instanceof Bad) return new Response(null, { status: e.status }); console.error(url.pathname, e.stack || e.message); return new Response(null, { status: 500 }); }
     }
+    if (/^\/admin\/?$/.test(url.pathname)) return new Response(null, { status: 302, headers: { location: '/?admin=1', 'cache-control': 'no-store' } }); // সহজ ঠিকানা; ঢোকার অনুমতি দেখে /api/admin
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
       const path = url.pathname.slice(5);

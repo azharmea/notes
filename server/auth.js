@@ -37,7 +37,7 @@ const cleanMail = v => { v = text(v, 254).toLowerCase(); if (!/^[^\s@<>"',;]+@[^
 const cleanPw = v => { if (typeof v !== 'string' || v.length < 8 || v.length > 200) throw new Bad('short'); return v; };
 
 async function issue(env, u, purpose, email, lang) {
-  await limit(env, `code1:${u.id}:${purpose}`, 1, 60); await limit(env, `code:${u.id}`, 10, 86400);
+  await limit(env, `code1:${u.id}:${purpose}`, 1, 60); await limit(env, `code:${u.id}`, 25, 86400);
   const code = sixDigits();
   await env.DB.prepare('INSERT OR REPLACE INTO codes (user,purpose,email,hash,expires,tries) VALUES (?,?,?,?,?,0)').bind(u.id, purpose, email, sha(u.id + code), Date.now() + 600e3).run();
   await sendCode(env, email, purpose, code, lang);
@@ -85,17 +85,19 @@ export const routes = {
   async 'POST forgot'(env, req, b, ctx) {
     await limit(env, 'forgot:' + ipOf(req), 10, 3600);
     const name = text(b.username, 254, 1).toLowerCase();
-    const u = await env.DB.prepare(name.includes('@') ? 'SELECT * FROM users WHERE email=? AND email_ok=1' : 'SELECT * FROM users WHERE username=? AND email_ok=1').bind(name).first();
+    // যাচাই না হওয়া ইমেইলেও কোড যায়: কোড বসানোই মালিকানার প্রমাণ। একই ইমেইলে একাধিক হলে যাচাই করাটি, নইলে যেটিতে নোট বেশি
+    const u = await env.DB.prepare(name.includes('@') ? 'SELECT * FROM users WHERE email=? AND blocked=0 ORDER BY email_ok DESC, used DESC, created LIMIT 1' : 'SELECT * FROM users WHERE username=? AND email IS NOT NULL').bind(name).first();
     if (u && !u.blocked) ctx.waitUntil(issue(env, u, 'reset', u.email, b.lang).catch(e => console.error('mail', e.code || e.message)));
     return {}; // অ্যাকাউন্ট আছে কি না, কখনো বলা হয় না
   },
   async 'POST reset'(env, req, b) {
     await limit(env, 'reset:' + ipOf(req), 20, 3600);
     const name = text(b.username, 254, 1).toLowerCase(), pw = cleanPw(b.password);
-    const u = await env.DB.prepare(name.includes('@') ? 'SELECT * FROM users WHERE email=? AND email_ok=1' : 'SELECT * FROM users WHERE username=? AND email_ok=1').bind(name).first();
+    const u = await env.DB.prepare(`SELECT u.* FROM users u JOIN codes c ON c.user=u.id AND c.purpose='reset' WHERE ${name.includes('@') ? 'c.email' : 'u.username'}=? ORDER BY c.expires DESC LIMIT 1`).bind(name).first();
     if (!u || u.blocked) throw new Bad('code');
-    await redeem(env, u.id, 'reset', b.code);
-    await env.DB.batch([env.DB.prepare('UPDATE users SET pw=? WHERE id=?').bind(await hashPassword(pw), u.id), env.DB.prepare('UPDATE sessions SET revoked=2 WHERE user=? AND revoked=0').bind(u.id)]);
+    const hash = await hashPassword(pw), email = await redeem(env, u.id, 'reset', b.code), fresh = !u.email_ok || u.email !== email;
+    // প্রথমবার প্রমাণ হলে পুরনো Google সংযোগ ও অন্য কোডও বাতিল: অন্য কেউ আপনার ইমেইল লিখে অ্যাকাউন্ট খুলে রাখলেও তার আর ঢোকার পথ থাকে না
+    try { await env.DB.batch([env.DB.prepare(`UPDATE users SET pw=?, email=?, email_ok=1${fresh ? ', google=NULL' : ''} WHERE id=?`).bind(hash, email, u.id), env.DB.prepare('UPDATE sessions SET revoked=2 WHERE user=? AND revoked=0').bind(u.id), env.DB.prepare('DELETE FROM codes WHERE user=?').bind(u.id)]); } catch (e) { if (/UNIQUE/.test(e.message)) throw new Bad('mailused', 409); throw e; }
     return [{ me: await profile(env, await byId(env, u.id)) }, await startSession(env, req, u.id)];
   },
   async 'POST password'(env, req, b) {

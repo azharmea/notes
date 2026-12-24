@@ -27,10 +27,10 @@ async function entered(m, mailed) {
 }
 const seal = () => h('div', { class: 'seal' }, h('i', {}, icon('logo')), h('p', {}, t('signWhy')));
 const googleBtn = () => google && h('div', { class: 'gwrap' }, h('a', { class: 'google', href: '/api/google', onclick: () => X.flush() }, icon('google'), h('span', {}, t('withGoogle'))), h('div', { class: 'or' }, h('span', {}, t('or'))));
-export async function signIn() {
+export async function signIn(top) {
   await run(async () => { google = (await api('me')).google; });
-  let r, flip; const v = await form(t('signIn'), { top: h('div', {}, seal(), googleBtn() || null), yes: t('signIn'), fields: [{ k: 'username', label: t('userOrMail'), autocomplete: 'username', autocapitalize: 'none', dir: 'ltr', w: 'full' }, pw('password', t('pass'), 'current-password')], check: go(async v => { r = await api('login', v); }), extra: [t('forgot'), () => { flip = forgot; }], second: [t('noAcct'), () => { flip = signUp; }] });
-  if (flip) return flip(); if (v) await entered(r.me);
+  let r, flip; const v = await form(top?.title || t('signIn'), { why: top?.why, top: h('div', {}, seal(), googleBtn() || null), yes: t('signIn'), fields: [{ k: 'username', label: t('userOrMail'), autocomplete: 'username', autocapitalize: 'none', dir: 'ltr', w: 'full' }, pw('password', t('pass'), 'current-password')], check: go(async v => { r = await api('login', v); }), extra: [t('forgot'), () => { flip = forgot; }], second: [t('noAcct'), () => { flip = signUp; }] });
+  if (flip) return flip(); if (v) return entered(r.me);
 }
 export async function signUp() {
   let r, flip; const v = await form(t('signUp'), { top: h('div', {}, seal(), googleBtn() || null), yes: t('signUp'), fields: [{ k: 'username', label: t('username'), autocomplete: 'username', autocapitalize: 'none', dir: 'ltr', w: 'full', placeholder: 'abdullah.92' }, pw('password', t('passNew'), 'new-password'), { k: 'email', label: t('emailOpt'), type: 'email', autocomplete: 'email', dir: 'ltr', w: 'full' }], check: go(async v => { if (v.password.length < 8) return t('short'); r = await api('signup', { ...v, lang: lang() }); }), second: [t('haveAcct'), () => { flip = signIn; }], foot: h('a', { class: 'foot', href: '/privacy', target: '_blank', rel: 'noopener' }, t('privacy')) });
@@ -38,12 +38,12 @@ export async function signUp() {
 }
 export const arrived = () => run(async () => { const r = await api('me'); if (r.me) await entered(r.me); });
 async function forgot() {
-  let name; if (!await form(t('forgot'), { why: t('forgotWhy'), yes: t('sendCode'), fields: [{ k: 'username', label: t('userOrMail'), dir: 'ltr', autocapitalize: 'none', w: 'full' }], check: go(async v => { name = v.username; await api('forgot', { ...v, lang: lang() }); }) })) return;
-  let r; if (await form(t('newPass'), { why: t('codeSent'), yes: t('save'), fields: [{ k: 'code', label: t('sixCode'), inputmode: 'numeric', autocomplete: 'one-time-code', dir: 'ltr', maxlength: 6, w: 'full' }, pw('password', t('newPass'), 'new-password')], check: go(async v => { if (v.password.length < 8) return t('short'); r = await api('reset', { username: name, code: digits(v.code), password: v.password }); }) })) await entered(r.me);
+  let name; if (!await form(t('forgot'), { why: t('forgotWhy'), yes: t('sendCode'), fields: [{ k: 'username', label: t('userOrAnyMail'), dir: 'ltr', autocapitalize: 'none', w: 'full' }], check: go(async v => { name = v.username; await api('forgot', { ...v, lang: lang() }); }) })) return;
+  let r; if (await form(t('newPass'), { why: t('codeSent'), yes: t('save'), fields: [{ k: 'code', label: t('sixCode'), inputmode: 'numeric', autocomplete: 'one-time-code', dir: 'ltr', maxlength: 6, w: 'full' }, pw('password', t('newPass'), 'new-password')], check: go(async v => { if (v.password.length < 8) return t('short'); r = await api('reset', { username: name, code: digits(v.code), password: v.password }); }) })) return entered(r.me);
 }
 const digits = s => s.replace(/[০-৯]/g, c => c.charCodeAt(0) - 0x9e6).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660).replace(/\D/g, '');
 export async function verify(send) {
-  if (send) { const ok = await run(async () => { await api('verify/send', { lang: lang() }); return true; }); if (!ok) return; }
+  if (send) { try { await api('verify/send', { lang: lang() }); } catch (e) { toast(why(e)); if (e.code !== 'slow') return; } }
   let r; const v = await form(t('verifyT'), { why: `${t('verifyWhy')} ${me()?.email || ''}`, yes: t('verifyBtn'), fields: [{ k: 'code', label: t('sixCode'), inputmode: 'numeric', autocomplete: 'one-time-code', dir: 'ltr', maxlength: 6, w: 'full' }], check: go(async v => { r = await api('verify', { code: digits(v.code) }); }), extra: [t('resend'), () => verify(true)] });
   if (v) { await Y.setMe(r.me); toast(t('verified')); X.draw(); }
 }
@@ -99,6 +99,15 @@ export function nag() {
 }
 
 /* ---------- অ্যাডমিন (শুধু মালিক, তাই শুধু বাংলা) ---------- */
+// notes.ilmchat.com/admin: লগইন, যাচাই, তারপর সোজা অ্যাডমিন পাতা। অনুমতি সার্ভারই দেখে
+export async function adminGate() {
+  const r = await run(() => api('me')); if (!r) return;
+  if (!r.me) { if (!await signIn({ title: 'অ্যাডমিন লগইন', why: 'পাসওয়ার্ড মনে না থাকলে "ভুলে গেছি" চাপুন, ইমেইলে কোড যাবে।' })) return; }
+  else if (me()?.id !== r.me.id) { if (!await entered(r.me)) return; } else await Y.setMe(r.me);
+  if (!me()?.admin && me()?.email && !me().emailOk) await verify(true);
+  X.draw(); if (me()?.admin) return admin();
+  if (me()?.emailOk || !me()?.email) if (await ask('এটি অ্যাডমিন অ্যাকাউন্ট নয়', `এই অ্যাকাউন্টের ইমেইল: ${me()?.email || 'দেওয়া নেই'}। অ্যাডমিনের ইমেইল বসালে পাতাটি খুলবে।`, t(me()?.email ? 'mailChange' : 'mailAdd'), false)) { await setEmail(); if (me()?.admin) return admin(); }
+}
 async function admin() {
   const r = await run(() => api('admin')); if (!r) return; const s = r.settings, pend = r.payments.filter(p => p.status === 'pending');
   const act = async (id, ok) => { let note = ''; if (!ok) { const v = await form('বাতিলের কারণ', { fields: [{ k: 'n', label: 'কারণ (ব্যবহারকারী দেখবেন)', w: 'full' }], yes: 'বাতিল করো' }); if (!v) return; note = v.n; } await run(() => api('admin/decide', { id, ok, note })); d.close(); admin(); };
