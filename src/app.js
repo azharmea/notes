@@ -15,6 +15,7 @@ import * as Ay from './ayah.js';
 import * as Scan from './scan.js';
 import * as Tila from './tilawat.js';
 import * as Mushaf from './mushaf.js';
+import * as Sura from './sura.js';
 import * as Quran from './quran.js';
 import { cover, hash, HIDE } from './cover.js';
 
@@ -23,6 +24,7 @@ const $ = id => document.getElementById(id);
 const cut = (s, n) => { if (s.length <= n) return s; const i = s.lastIndexOf(' ', n); return s.slice(0, i > n * .4 ? i : n) + '…'; };
 const small = () => innerWidth < 760;
 const DAY = 864e5, SNAP = 5 * 60e3, COLORS = 7;
+let installer = null, installed = false; addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; drawInst(); }); addEventListener('appinstalled', () => { installed = true; installer = null; drawInst(); });
 const S = { notes: new Map(), folders: [], view: { type: 'all' }, q: '', cur: null, ed: null, dirty: false, key: null, dec: new Map(), vault: null, limit: 80, snap: new Map(), prefs: { lang: 'bn', theme: 'auto', size: 'medium' }, lastBackup: 0 };
 const bus = 'BroadcastChannel' in self ? new BroadcastChannel('qalam') : null;
 const tell = m => { bus?.postMessage(m); if (!m.remote) Y.schedule(); };
@@ -96,12 +98,12 @@ function drawSide() {
   const ns = live(), v = S.view, tags = new Map();
   for (const n of ns) for (const x of n.tags) tags.set(x, (tags.get(x) || 0) + 1);
   const item = (type, ic, label, count, key) => h('button', { type: 'button', class: 'nav', 'aria-current': v.type === type && v.key === key ? 'page' : null, onclick: () => go({ type, key }) }, h('i', { class: 'tile t-' + type }, icon(ic)), h('span', { dir: 'auto' }, label), count ? h('b', {}, num(count)) : null);
-  $('who').replaceChildren(framed() ? '' : A.badge()); const at = { all: 0, kitab: 1, book: 1, secret: 3 }[v.type] ?? 0; $('dock').dataset.at = at; $('dock').querySelectorAll('button').forEach(b => b.dataset.k === String(at) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  $('who').replaceChildren(framed() ? '' : A.badge()); const at = { all: 0, kitab: 1, book: 1, quran: 2, secret: 3 }[v.type] ?? 0; $('dock').dataset.at = at; $('dock').querySelectorAll('button').forEach(b => b.dataset.k === String(at) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('side').replaceChildren(
     h('div', { class: 'brand' }, h('span', { class: 'mark' }, icon('logo')), h('strong', {}, t('app'), h('small', {}, t('tagline'))), btn('x', t('close'), () => document.body.classList.remove('drawer'), { class: 'ib only-drawer' })),
     h('nav', {},
       item('all', 'notebook', t('all'), ns.length), item('pinned', 'pin', t('pinned'), ns.filter(n => n.pin).length), item('kitab', 'book', t('kitab'), books().length),
-      h('button', { type: 'button', class: 'nav', onclick: () => { document.body.classList.remove('drawer'); Tila.mushaf(); } }, h('i', { class: 'tile t-mushaf' }, icon('mushaf')), h('span', {}, t('mushaf'))),
+      item('quran', 'mushaf', t('quran')),
       item('secret', S.key ? 'unlock' : 'lock', t('secret'), ns.filter(n => n.enc).length), item('trash', 'trash', t('trash'), S.notes.size - ns.length),
       h('div', { class: 'navh' }, h('h2', {}, t('folders')), btn('folderplus', t('newFolder'), () => editFolder())),
       S.folders.map(f => h('div', { class: 'navrow' }, item('folder', 'folder', f.name, ns.filter(n => n.folder === f.id).length, f.id), btn('dots', t('more') + ': ' + f.name, e => menu(e.currentTarget, [{ icon: 'pencil', label: t('rename'), do: () => editFolder(f) }, { icon: 'trash', label: t('delFolder'), danger: true, do: () => dropFolder(f) }])))),
@@ -160,9 +162,8 @@ function grouped(l, type) {
 }
 // ফোনের শুরুর পাতা: মুসহাফ, এক চাপে নতুন নোট, আর ফোল্ডার-ট্যাগের সারি (বড় পর্দায় এগুলো ডান পাশে ও মেনুতে আছে)
 function phoneTop() {
-  const p = Tila.lastPage(), leafs = h('i', { class: 'mbk', 'aria-hidden': 'true' }, h('i'), h('i'));
   const q = (k, ic, l) => h('button', { type: 'button', class: 'mq q-' + k, onclick: () => quick(k) }, h('i', {}, icon(ic)), h('span', {}, t(l)));
-  return h('div', { class: 'mtop' }, h('button', { type: 'button', class: 'mkit', onclick: () => Tila.mushaf() }, h('span', {}, h('strong', {}, t('madina')), h('small', {}, p > 1 ? t('mFrom').replace('#', num(p)) : t('mStart'))), leafs),
+  return h('div', { class: 'mtop' }, Tila.resume(),
     h('div', { class: 'mqs', role: 'group', 'aria-label': t('quick') }, q('ayah', 'book', 'sAyah'), q('dars', 'quoteBook', 'sDars'), q('list', 'check', 'qList'), q('file', 'scan', 'sFile')));
 }
 let chipAt = 0;
@@ -175,12 +176,14 @@ function chips() {
 }
 function drawList() {
   const box = $('list'), { type } = S.view, q = S.q.trim();
-  $('ltitle').textContent = q ? t('search') : small() && type === 'all' ? t('app') : viewName(); $('ltitle').dir = 'auto';
+  $('ltitle').textContent = q && type !== 'quran' ? t('search') : small() && type === 'all' ? t('app') : viewName(); $('ltitle').dir = 'auto'; $('q').placeholder = t(type === 'quran' ? 'qSearch' : 'search');
   const out = [], age = performance.now() - came; box.classList.toggle('enter', !q && age < 900); box.style.setProperty('--el', -Math.round(age) + 'ms');
   if (!q && small()) { if (type === 'all') out.push(phoneTop()); if (['all', 'folder', 'tag'].includes(type)) { const c = chips(); if (c) out.push(c); } }
   if (!q && type === 'all') { const g = A.nag(); if (g) out.push(g); }
   if (!q && type === 'all' && !Y.account() && live().length > 1 && Date.now() - (S.lastBackup || S.firstRun) > 7 * DAY) out.push(h('div', { class: 'nag' }, h('span', {}, t('nag')), h('button', { type: 'button', onclick: backup }, t('backGet'))));
-  if (q) {
+  if (type === 'quran') {
+    out.push(...Sura.panel(q, () => { if (S.view.type === 'quran') drawList(); }, () => { enter(); drawList(); $('list').scrollTop = 0; })); S.more = false;
+  } else if (q) {
     const r = search(live(), q);
     if (!r.length) out.push(h('p', { class: 'none' }, t('noHit'))); out.push(...r.slice(0, S.limit).map(x => row(x.note, x.hits)));
     S.more = r.length > S.limit;
@@ -269,7 +272,7 @@ async function quick(k) {
   if (TPL[k]) { if (k === 'dars') { $('title').value = t('dTitle'); await patch(S.cur, { color: 1, paper: 3 }); dress(); } S.ed.commands.setContent(TPL[k](), { emitUpdate: true }); if (k === 'dars') { const e = $('title'); e.focus(); e.setSelectionRange(e.value.length, e.value.length); } else S.ed.commands.focus('end'); }
 }
 async function newNote() {
-  if (['trash', 'kitab', 'book', 'pinned'].includes(S.view.type)) S.view = { type: 'all' };
+  if (['trash', 'kitab', 'book', 'pinned', 'quran'].includes(S.view.type)) S.view = { type: 'all' };
   const sec = S.view.type === 'secret'; if (sec && !await needKey(true)) return;
   S.q = ''; const n = blank();
   if (sec) { n.enc = await C.encrypt(S.key, { title: '', doc: n.doc }); S.dec.set(n.id, { title: '', doc: n.doc }); n.doc = null; }
@@ -478,7 +481,13 @@ function apply() {
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0d1334' : '#141e56');
 }
 async function pref(k, v) { S.prefs = { ...S.prefs, [k]: v }; await db.put('kv', S.prefs, 'prefs'); apply(); await commit(); shell(); draw(); if (S.cur) await openNote(S.cur, { stay: true }); tell({ prefs: 1 }); }
-let installer;
+// ইনস্টল: Chrome-এর প্রস্তাবটি অ্যাপ চালু হওয়ার আগেই আসতে পারে, তাই ফাইলের শুরুতেই ধরা হয় (নিচে)
+const phoneOS = /Android/i.test(navigator.userAgent) ? 'A' : /iPhone|iPad/i.test(navigator.userAgent) ? 'I' : '';
+const drawInst = () => { const e = $('inst'); if (e) e.replaceChildren(!framed() && !matchMedia('(display-mode:standalone)').matches && !navigator.standalone && !installed && (installer || phoneOS) ? h('button', { type: 'button', class: 'instb', onclick: install }, icon('download'), h('span', {}, t('inst'))) : ''); };
+async function install() {
+  if (installer) { const x = installer; installer = null; x.prompt(); const r = await x.userChoice.catch(() => null); if (r?.outcome === 'accepted') installed = true; drawInst(); return; }
+  sheet(t('install'), [h('ol', { class: 'steps' }, (phoneOS === 'I' ? ['instI1', 'instI2', 'instI3'] : ['instA1', 'instA2', 'instA3']).map(k => h('li', {}, t(k)))), h('p', {}, t('instWhy'))]);
+}
 async function settings() {
   document.body.classList.remove('drawer'); const pin = await db.get('kv', 'pin');
   const seg = (k, opts) => h('div', { class: 'seg', role: 'group', 'aria-label': t(k === 'lang' ? 'language' : k) }, opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(S.prefs[k] === v), onclick: async () => { d.close(); await pref(k, v); settings(); } }, l)));
@@ -535,14 +544,14 @@ A.setup({ draw, flush: commit, wiped: () => location.reload(), closeAll: async (
 /* ---------- শুরু ---------- */
 function dock() { // ফোনের নিচের সারি: মূল ভাগগুলো সবসময় হাতের কাছে
   const d = (k, ic, l, f) => h('button', { type: 'button', 'data-k': k, onclick: f }, icon(ic), h('span', {}, t(l)));
-  return h('nav', { id: 'dock', 'aria-label': t('sections') }, h('i', { class: 'dk' }), d(0, 'notebook', 'dockAll', () => go({ type: 'all' })), d(1, 'quoteBook', 'kitab', () => go({ type: 'kitab' })), h('b'), d(2, 'mushaf', 'mushaf', () => Tila.mushaf()), d(3, 'lock', 'secret', () => go({ type: 'secret' })));
+  return h('nav', { id: 'dock', 'aria-label': t('sections') }, h('i', { class: 'dk' }), d(0, 'notebook', 'dockAll', () => go({ type: 'all' })), d(1, 'quoteBook', 'kitab', () => go({ type: 'kitab' })), h('b'), d(2, 'mushaf', 'quran', () => go({ type: 'quran' })), d(3, 'lock', 'secret', () => go({ type: 'secret' })));
 }
 function shell() {
   $('app').replaceChildren(h('aside', { id: 'side' }), h('div', { class: 'veil', onclick: () => document.body.classList.remove('drawer') }),
-    h('section', { id: 'pane' }, h('header', {}, btn('menu', t('menu'), () => document.body.classList.add('drawer'), { class: 'ib only-drawer' }), h('div', { class: 'lt' }, h('h1', { id: 'ltitle' }), h('small', {}, dayName())), h('span', { id: 'who' }), h('button', { type: 'button', class: 'main newb', id: 'new', 'aria-label': t('newNote'), onclick: () => newNote() }, icon('plus'), h('span', {}, t('newNote')))),
-      h('label', { class: 'find' }, icon('search'), h('input', { id: 'q', type: 'search', dir: 'auto', placeholder: t('search'), 'aria-label': t('search'), autocomplete: 'off', oninput: e => { S.q = e.target.value; S.limit = 30; clearTimeout(S.qt); S.qt = setTimeout(drawList, 90); } })), h('div', { id: 'list', onscroll: e => { const l = e.target; if (small()) { const c = $('pane').classList; if (l.scrollTop > 80 && l.scrollHeight - l.clientHeight > 420) c.add('slim'); else if (l.scrollTop < 14) c.remove('slim'); } if (S.more && l.scrollTop + l.clientHeight > l.scrollHeight - 500) { S.limit += 80; drawList(); } } }), dock()),
+    h('section', { id: 'pane' }, h('div', { class: 'top' }, h('i', { class: 'gl', 'aria-hidden': 'true' }), h('header', {}, btn('menu', t('menu'), () => document.body.classList.add('drawer'), { class: 'ib only-drawer' }), h('div', { class: 'lt' }, h('h1', { id: 'ltitle' }), h('small', {}, dayName(true))), h('span', { id: 'inst' }), h('span', { id: 'who' }), h('button', { type: 'button', class: 'main newb', id: 'new', 'aria-label': t('newNote'), onclick: () => newNote() }, icon('plus'), h('span', {}, t('newNote')))),
+      h('label', { class: 'find' }, icon('search'), h('input', { id: 'q', type: 'search', dir: 'auto', placeholder: t('search'), 'aria-label': t('search'), autocomplete: 'off', oninput: e => { S.q = e.target.value; S.limit = 30; clearTimeout(S.qt); S.qt = setTimeout(drawList, 90); } }))), h('div', { id: 'list', onscroll: e => { const l = e.target; if (small()) { const c = $('pane').classList; if (l.scrollTop > 80 && l.scrollHeight - l.clientHeight > 420) c.add('slim'); else if (l.scrollTop < 14) c.remove('slim'); } if (S.more && l.scrollTop + l.clientHeight > l.scrollHeight - 500) { S.limit += 80; drawList(); } } }), dock()),
     h('main', { id: 'page' }));
-  $('q').value = S.q; new ResizeObserver(hashiya).observe($('page'));
+  drawInst(); $('q').value = S.q; new ResizeObserver(hashiya).observe($('page'));
 }
 async function load() {
   const [n, f, v, lb, fr] = [await db.all('notes'), await db.all('folders'), await db.get('kv', 'vault'), await db.get('kv', 'lastBackup'), await db.get('kv', 'firstRun')];
@@ -574,8 +583,9 @@ async function boot() {
   addEventListener('popstate', () => { if (Tila.isOpen()) { Tila.close(); if (innerWidth < 760 && document.body.classList.contains('reading')) history.pushState({ note: 1 }, ''); return; } if (document.body.classList.contains('reading')) closeNote(true); });
   addEventListener('pointerdown', poke, true); addEventListener('keydown', poke, true);
   addEventListener('keydown', e => { const c = e.ctrlKey || e.metaKey; if (document.querySelector('dialog')) return; if (c && e.key === 's') { e.preventDefault(); commit(); } if (c && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); $('q').focus(); $('q').select(); } if (e.altKey && e.code === 'KeyN') { e.preventDefault(); newNote(); } if (e.key === 'Escape') document.body.classList.remove('focus', 'drawer'); });
-  matchMedia('(prefers-color-scheme:dark)').addEventListener('change', apply); addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
-  visualViewport?.addEventListener('resize', () => document.documentElement.style.setProperty('--vh', visualViewport.height + 'px'));
+  matchMedia('(prefers-color-scheme:dark)').addEventListener('change', apply);
+  addEventListener('ilm-read', () => { if (S.view.type === 'quran' || small()) drawList(); }); // মুসহাফ বন্ধ হলে "যেখানে থেমেছিলেন" নতুন হয়
+  visualViewport?.addEventListener('resize', () => { document.documentElement.style.setProperty('--vh', visualViewport.height + 'px'); document.body.classList.toggle('kb', visualViewport.height * visualViewport.scale < innerHeight * .78); });
   if (bus) bus.onmessage = async ({ data }) => { // অন্য ট্যাবে বদল হলে
     if (data.prefs) { S.prefs = { ...S.prefs, ...await db.get('kv', 'prefs') }; return apply(); }
     const had = S.notes.get(S.cur)?.rev, keep = S.dirty ? S.notes.get(S.cur) : null; await load(); if (keep) S.notes.set(keep.id, keep); if (S.key) { S.dec.clear(); await decryptAll(); }
