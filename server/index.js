@@ -6,6 +6,7 @@ import { routes as pay } from './pay.js';
 import { routes as share, view } from './share.js';
 import { nightly } from './backup.js';
 import { tilawat } from './tilawat.js';
+import { mushaf } from './mushaf.js';
 const routes = { ...auth, ...sync, ...pay, ...share };
 
 export default {
@@ -23,6 +24,7 @@ export default {
         const o = req.headers.get('origin'); if (o && o !== url.origin || req.headers.get('x-app') !== '1') throw new Bad('origin', 403);
       }
       let r;
+      if (path.startsWith('mushaf/') && req.method === 'GET') return await mushaf(env, req, ctx, path.slice(7));
       if (path.startsWith('tilawat/') && req.method === 'GET') return await tilawat(env, req, ctx, path.slice(8));
       if (path.startsWith('asset/') && /^(GET|POST)$/.test(req.method)) r = await asset(env, req, path.slice(6));
       else {

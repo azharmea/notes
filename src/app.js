@@ -14,6 +14,7 @@ import * as P from './share.js';
 import * as Ay from './ayah.js';
 import * as Scan from './scan.js';
 import * as Tila from './tilawat.js';
+import * as Mushaf from './mushaf.js';
 import * as Quran from './quran.js';
 import { cover, hash, HIDE } from './cover.js';
 
@@ -94,6 +95,7 @@ function drawSide() {
     h('div', { class: 'brand' }, h('span', { class: 'mark' }, icon('logo')), h('strong', {}, t('app'), h('small', {}, t('tagline'))), btn('x', t('close'), () => document.body.classList.remove('drawer'), { class: 'ib only-drawer' })),
     h('nav', {},
       item('all', 'notebook', t('all'), ns.length), item('pinned', 'pin', t('pinned'), ns.filter(n => n.pin).length), item('kitab', 'book', t('kitab'), books().length),
+      h('button', { type: 'button', class: 'nav', onclick: () => { document.body.classList.remove('drawer'); Tila.mushaf(); } }, h('i', { class: 'tile t-mushaf' }, icon('mushaf')), h('span', {}, t('mushaf'))),
       item('secret', S.key ? 'unlock' : 'lock', t('secret'), ns.filter(n => n.enc).length), item('trash', 'trash', t('trash'), S.notes.size - ns.length),
       h('div', { class: 'navh' }, h('h2', {}, t('folders')), btn('folderplus', t('newFolder'), () => editFolder())),
       S.folders.map(f => h('div', { class: 'navrow' }, item('folder', 'folder', f.name, ns.filter(n => n.folder === f.id).length, f.id), btn('dots', t('more') + ': ' + f.name, e => menu(e.currentTarget, [{ icon: 'pencil', label: t('rename'), do: () => editFolder(f) }, { icon: 'trash', label: t('delFolder'), danger: true, do: () => dropFolder(f) }])))),
@@ -226,7 +228,7 @@ function blankPage() {
   const wall = h('div', { class: 'wall' }), rest = ns.filter(n => n !== last || ns.length === 1).sort((a, b) => b.pin - a.pin);
   const box = h('div', { class: 'home' }, h('div', { class: 'hin' + (homeSeen ? ' calm' : '') }, h('p', { class: 'hday' }, dayName()),
     h('button', { type: 'button', class: 'unwan', onclick: () => last ? openNote(last.id) : newNote() }, h('span', { class: 'uk' }, t(last ? 'resume' : 'begin')), h('strong', { dir: last ? dirOf(name(last)) : null }, last ? name(last) : t('newNote')), h('p', { dir: last ? dirOf(flat(last)) : null }, last ? flat(last).slice(0, 260) : t('pick')), seal),
-    h('div', { class: 'quicks', role: 'group', 'aria-label': t('quick') }, q('ayah', 'book', 'qAyah'), q('dars', 'quoteBook', 'qDars'), q('list', 'check', 'qList'), q('file', 'scan', 'qFile')),
+    h('div', { class: 'quicks', role: 'group', 'aria-label': t('quick') }, h('button', { type: 'button', class: 'qk q-mushaf', onclick: () => Tila.mushaf() }, h('i', {}, icon('mushaf')), h('span', {}, t('mushaf'))), q('ayah', 'book', 'qAyah'), q('dars', 'quoteBook', 'qDars'), q('list', 'check', 'qList'), q('file', 'scan', 'qFile')),
     bs.length ? [h('h2', {}, t('shelf')), h('div', { class: 'shelf' }, bs.map(b => cover(b, num(b.ids.size), () => go({ type: 'book', key: b.key })))), h('div', { class: 'plank' })] : null,
     rest.length ? [h('h2', {}, t('all')), wall] : null));
   layWall(box, wall, rest, name, flat, old ? Math.max(40, Math.ceil(at / 90)) : 40);
@@ -541,7 +543,7 @@ async function boot() {
   for (const n of [...S.notes.values()]) if (n.deleted && Date.now() - n.deleted > 30 * DAY) await wipe(n.id);
   draw(); document.body.classList.add('ready'); warm(live());
   document.addEventListener('visibilitychange', () => document.hidden && draft()); addEventListener('pagehide', draft);
-  addEventListener('popstate', () => { if (Tila.isOpen()) { Tila.close(); if (innerWidth < 760) history.pushState({ note: 1 }, ''); return; } if (document.body.classList.contains('reading')) closeNote(true); });
+  addEventListener('popstate', () => { if (Tila.isOpen()) { Tila.close(); if (innerWidth < 760 && document.body.classList.contains('reading')) history.pushState({ note: 1 }, ''); return; } if (document.body.classList.contains('reading')) closeNote(true); });
   addEventListener('pointerdown', poke, true); addEventListener('keydown', poke, true);
   addEventListener('keydown', e => { const c = e.ctrlKey || e.metaKey; if (document.querySelector('dialog')) return; if (c && e.key === 's') { e.preventDefault(); commit(); } if (c && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); $('q').focus(); $('q').select(); } if (e.altKey && e.code === 'KeyN') { e.preventDefault(); newNote(); } if (e.key === 'Escape') document.body.classList.remove('focus', 'drawer'); });
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change', apply); addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
@@ -558,7 +560,7 @@ async function boot() {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { Y.poke(); Y.wake(); } }); addEventListener('online', Y.wake); addEventListener('focus', Y.wake);
     addEventListener('pointerdown', Y.poke, true); addEventListener('keydown', Y.poke, true);
   }
-  if (!framed()) setTimeout(() => { if (!navigator.connection?.saveData) Quran.load().catch(() => {}); }, 8000); // আয়াতের ভাণ্ডার চুপচাপ নামিয়ে রাখা, যাতে নেট ছাড়াও চলে
+  if (!framed()) setTimeout(() => { if (!navigator.connection?.saveData) Quran.load().then(() => Mushaf.load()).catch(() => {}); }, 8000); // আয়াতের ভাণ্ডার চুপচাপ নামিয়ে রাখা, যাতে নেট ছাড়াও চলে
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !framed()) navigator.serviceWorker.register('sw.js').then(r => {
     const swap = async w => { await commit(); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); w.postMessage('go'); };
     if (r.waiting && navigator.serviceWorker.controller && !S.dirty && !document.querySelector('dialog[open]')) return swap(r.waiting); // আগেরবার নামানো নতুন সংস্করণ অ্যাপ খুললেই চালু হয়
