@@ -102,12 +102,13 @@ const base = [
 export const schema = getSchema(base);
 export const emptyDoc = () => ({ type: 'doc', content: [{ type: 'paragraph' }] });
 
-export function makeEditor({ el, doc, editable, placeholder, onChange, onSelect, onFiles, onCite }) {
+export function makeEditor({ el, doc, editable, placeholder, onChange, onSelect, onFiles, onCite, onSlash }) {
   return new Editor({
     element: el, editable, content: doc || emptyDoc(),
     extensions: [...base, Conjunct, AutoDir, Placeholder.configure({ placeholder })],
     editorProps: {
       attributes: { class: 'prose', spellcheck: 'false', 'aria-label': placeholder },
+      handleTextInput: (v, from, to, text) => { const p = v.state.selection.$from; if (text !== '/' || !onSlash || p.parent.type.name !== 'paragraph' || p.parent.content.size || v.composing) return false; onSlash(v.coordsAtPos(from)); return true; },
       handlePaste: (_, e) => onFiles([...e.clipboardData?.files || []]),
       handleDrop: (_, e) => onFiles([...e.dataTransfer?.files || []]),
       handleClickOn: (_, pos, node, npos) => { if (node.type.name === 'cite') { onCite(node.attrs, npos); return true; } },

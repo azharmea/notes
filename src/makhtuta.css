@@ -1,6 +1,6 @@
 /* মাখতুতা সাজ: জদওয়াল (হাতে লেখা কিতাবের জোড়া রেখা), সোনালি শুধু রেখা ও নুকতায়, লেখার জায়গা শান্ত */
 @media screen{
-:root{--neel:#24348f;--neel2:#1a2774;--soft:#eceffb;--rail:#141e56;--railhot:#27357f;--railink:#d9dffc;--desk:#f7f7f5;--line:#e4e4df;--gold:#b98a2e;--goldlit:#d9b45f;--goldink:#87600f;--head:"Q Head","Q Text",serif;--ease:cubic-bezier(.2,.7,.2,1)}
+:root{--neel:#24348f;--neel2:#1a2774;--soft:#eceffb;--rail:#141e56;--railhot:#27357f;--railink:#d9dffc;--desk:#f7f7f5;--line:#e4e4df;--gold:#b98a2e;--goldlit:#d9b45f;--goldink:#87600f;--head:"Q Head","Q Arab","Q Text",serif;--ease:cubic-bezier(.2,.7,.2,1)}
 :root[data-theme=dark]{--neel:#a9b5ff;--neel2:#c2cbff;--soft:#232945;--rail:#0d1334;--railhot:#202a62;--paper:#13151d;--desk:#191c26;--line:#2a2e3d;--gold:#c79d4c;--goldink:#dbb865}
 /* জদওয়াল: এক সোনালি, এক নীল রেখা */
 #side{position:relative;box-shadow:inset 0 0 0 0 transparent}#side::after{content:"";position:absolute;inset-block:0;inset-inline-end:5px;width:3px;border-inline:1px solid;border-inline-color:color-mix(in srgb,var(--goldlit) 75%,transparent) color-mix(in srgb,var(--goldlit) 28%,transparent);pointer-events:none}#side{padding-inline-end:17px}

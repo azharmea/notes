@@ -1,0 +1,66 @@
+// কুরআনের আয়াত খোঁজা: নম্বর, সূরার নাম, বাংলা অর্থের অংশ বা আরবির অংশ দিয়ে। নেট ছাড়াও চলে।
+// এখানে কোনো AI নেই: যা দেখানো হয় তা হুবহু static/quran-1.json থেকে।
+import { foldText, words, distance } from './search.js';
+
+let Q = null, IX = null, job = null;
+export const load = () => job ??= fetch('quran-1.json').then(r => { if (!r.ok) throw new Error('quran'); return r.json(); }).then(d => { use(d); return d; }).catch(e => { job = null; throw e; });
+const AR = /[\u0600-\u06ff]/, BN = /[\u0980-\u09ff]/;
+// বাংলা শব্দের শেষের বিভক্তি বাদ: "সালাতের", "সালাতকে" → "সালাত" (fold-এর পরের রূপে)
+const TAIL = /(সমুহের|সমুহে|সমুহ|গুলোকে|গুলোর|গুলো|গুলি|দেরকে|দের|কেই|কে|তেই|তে|েরই|ের|েই|ে|রা|টির|টি|টা|র|ও|ই)$/;
+export function stem(w) { if (!BN.test(w)) return w.replace(/^(وال|بال|فال|كال|لل|ال)(?=.{3})/, ''); const s = w.replace(TAIL, ''); return s.length >= 3 ? s : w; }
+// মানুষ যা বলে আর অনুবাদে যা আছে
+const TWIN = [['নামাজ', 'নামায', 'সালাত', 'সলাত', 'ছালাত'], ['রোজা', 'রোযা', 'সিয়াম', 'সাওম', 'সওম'], ['বেহেশত', 'বেহেস্ত', 'জান্নাত'], ['দোজখ', 'দোযখ', 'নরক', 'জাহান্নাম'], ['ধৈর্য', 'সবর', 'ধৈর্যশীল', 'ছবর'], ['আকাশ', 'আসমান'], ['পৃথিবী', 'জমিন', 'যমীন', 'দুনিয়া'], ['পিতামাতা', 'বাবামা', 'মাতাপিতা', 'পিতা', 'মাতা'], ['মা', 'মাতা'], ['বাবা', 'পিতা'], ['স্বামী', 'স্ত্রী'], ['দান', 'সদকা', 'সাদাকাহ', 'ব্যয়'], ['নবী', 'রাসূল', 'রসুল'], ['ফেরেশতা', 'ফিরিশতা', 'ফেরেস্তা'], ['বই', 'কিতাব', 'গ্রন্থ'], ['প্রভু', 'রব', 'পালনকর্তা', 'প্রতিপালক'], ['মাবুদ', 'উপাস্য', 'ইলাহ'], ['ইবাদত', 'ইবাদাত', 'এবাদত', 'উপাসনা'], ['মাফ', 'ক্ষমা'], ['গুনাহ', 'গোনাহ', 'পাপ'], ['পানি', 'জল'], ['কোরআন', 'কুরআন', 'কুরান'], ['দোয়া', 'দুআ', 'ডাক', 'আহ্বান'], ['কষ্ট', 'কঠিন', 'দুঃখ'], ['সহজ', 'স্বস্তি'], ['সৃষ্টি', 'বানানো'], ['শয়তান', 'ইবলিস'], ['জ্ঞান', 'ইলম', 'জ্ঞানী'], ['সুদ', 'রিবা'], ['ব্যবসা', 'বেচাকেনা', 'ক্রয়বিক্রয়'], ['হজ', 'হজ্জ', 'হজ্ব'], ['যাকাত', 'জাকাত'], ['বিশ্বাস', 'ঈমান'], ['বিশ্বাসী', 'মুমিন'], ['আল্লাহভীতি', 'তাকওয়া', 'মুত্তাকী'], ['স্মরণ', 'জিকির', 'যিকির'], ['ভাই', 'ভ্রাতা'], ['নিশ্চয়ই', 'নিশ্চয়'], ['রজ্জু', 'রশি', 'দড়ি'], ['ফরজ', 'ফরয', 'বিধান'], ['বৃদ্ধি', 'সমৃদ্ধ', 'বাড়াও'], ['আঁকড়ে', 'ধারণ', 'ধর', 'দৃঢ়ভাবে'], ['জিনা', 'যিনা', 'ব্যভিচার'], ['ভরসা', 'তাওয়াক্কুল', 'নির্ভর'], ['অন্তর', 'মন', 'হৃদয়', 'দিল'], ['শান্তি', 'প্রশান্ত', 'প্রশান্তি'], ['রহমত', 'অনুগ্রহ', 'দয়া', 'করুণা'], ['বান্দা', 'দাস', 'বান্দাগণ'], ['বোঝা', 'দায়িত্ব', 'সাধ্য', 'সাধ্যাতীত'], ['দরুদ', 'সালাত', 'প্রশংসা'], ['মৃত্যু', 'মরণ', 'মারা'], ['নারী', 'মহিলা', 'স্ত্রীলোক'], ['এতিম', 'ইয়াতীম', 'ইয়াতিম'], ['রিজিক', 'রিযিক', 'রিযক']];
+const twins = new Map(); for (const g of TWIN) { const k = [...new Set(g.map(x => stem(foldText(x))))]; for (const w of k) twins.set(w, [...new Set([...(twins.get(w) || []), ...k])]); }
+const FILL = new Set('সুরা সুরার সুরাহ আয়াত আয়াতের আয়াতটি নম্বর নং নাম্বার নাম্বারের দাও দিন দেন দেখাও বসাও আনো এনে খোঁজো অর্থ বাংলা আরবি আরবী কুরআন কুরআনের কোরআন কোরআনের এর টি যে এই সেই থেকে পর্যন্ত سوره ايه الايه surah sura ayah ayat verse number no'.split(' ').map(x => foldText(x)));
+
+export function use(d) {
+  Q = d; IX = { list: [], bn: [], ar: [], df: new Map(), names: [] };
+  d.a.forEach((s, i) => s.forEach((_, j) => {
+    IX.list.push([i, j]); const b = foldText(d.b[i][j]), a = foldText(d.k[i][j]); IX.bn.push(b); IX.ar.push(a);
+    for (const w of new Set([...words(b), ...words(a)].map(stem))) IX.df.set(w, (IX.df.get(w) || 0) + 1);
+  }));
+  IX.sets = IX.list.map((_, n) => new Set([...words(IX.bn[n]), ...words(IX.ar[n])].map(stem)));
+  d.s.forEach((n, i) => { const all = new Set(n.map(bare)); if (AR.test(n[0])) all.add(bare('ال' + n[0])); IX.names.push([...all]); });
+}
+const bare = x => foldText(x.toLowerCase()).replace(/^(আল|আত|আন|আস|আর|আদ|আয|আজ|আছ|al|an|at|as|ar|ad|az|ash)[-\s]+/, '').replace(/^ال/, '').replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+export const nameOf = s => Q.s[s][1];
+export const arName = s => Q.s[s][0];
+export const enName = s => { const x = Q.s[s].find(y => /^[a-z]/.test(y)); return x[0].toUpperCase() + x.slice(1); };
+export const verse = (s, v) => ({ s, v, ar: Q.a[s][v], bn: Q.b[s][v] });
+export const count = s => Q.a[s].length;
+function surahOf(text) { // নাম হুবহু, না হলে এক-দুই অক্ষরের ভুল
+  const t = bare(text); if (t.length < 2) return -1;
+  let i = IX.names.findIndex(n => n.includes(t)); if (i >= 0) return i;
+  if (t.length < 4) return -1; let best = -1, low = t.length < 6 ? 1.5 : 2.5; IX.names.forEach((n, k) => { for (const x of n) { const d = distance(t, x, 2); if (d < low) { low = d; best = k; } } }); return best;
+}
+const KNOWN = [[/আয়াতুল\s*কুরসি|ايه\s*الكرسي|ayatul\s*kursi/, 1, 254, 254], [/সুরা?\s*বাকারার?\s*শেষ\s*(দুই|২|2)/, 1, 284, 285]].map(([r, ...x]) => [new RegExp(foldText(r.source.replace(/\\s/g, '\u0001')).replace(/\u0001/g, '\\s'), 'u'), ...x]);
+
+// ফেরত: [{s, v, to?, why}]; why: 'num' (নম্বর দিয়ে), 'phrase' (হুবহু অংশ), 'near' (কাছাকাছি)
+export function find(q, max = 25) {
+  const f = foldText(q.toLowerCase().replace(/শূরা|শুরা/g, 'shura')).trim(); if (!f) return []; // "শূরা" ভাঁজ করলে "সূরা" হয়ে যায়, তাই আলাদা
+  for (const [r, s, a, b] of KNOWN) if (r.test(f)) return [{ s, v: a, to: b, why: 'num' }];
+  const nums = (f.match(/\d+/g) || []).map(Number), only = /^\D*(\d{1,3})\s*[:/.\u2236،, ]\s*(\d{1,3})(?:\s*(?:-|–|থেকে|to|الي)\s*(\d{1,3}))?\D*$/.exec(f);
+  const one = (s, v, to) => s >= 0 && s < 114 && v >= 1 && v <= count(s) ? [{ s, v: v - 1, to: Math.min(Math.max(to || v, v), count(s), v + 19) - 1, why: 'num' }] : null;
+  const rest = words(f.replace(/\d+/g, ' ')).filter(w => !FILL.has(w));
+  if (!rest.length && only) return one(only[1] - 1, +only[2], +only[3]) || [];
+  if (rest.length && rest.length <= 4) {
+    const s = surahOf(rest.map(w => w).join(' ')), s2 = s < 0 ? surahOf(rest.join(' ').replace(/(র|ের|ে)$/, '')) : s;
+    if (s2 >= 0) { if (nums.length) { const r = one(s2, nums[0], nums[1]); if (r) return r; } else if (rest.length <= 2 && (exactName(rest, s2) || /সুরা|سوره|sura/.test(f))) return Array.from({ length: Math.min(count(s2), max) }, (_, v) => ({ s: s2, v, why: 'name' })).concat(text(f, 5)); }
+  }
+  return text(f, max);
+}
+const exactName = (rest, s) => IX.names[s].includes(bare(rest.join(' ')));
+function text(f, max) {
+  const ar = AR.test(f) && !BN.test(f), src = ar ? IX.ar : IX.bn, raw = words(f), flat = raw.join(' '), n = src.length, N = Math.log(n + 1);
+  const ws = [...new Set(raw.map(stem))].filter(w => w.length > 1), alt = ws.map(w => twins.get(w) || [w]); if (!ws.length) return [];
+  // ভুল বানান: ভাণ্ডারে না থাকা শব্দের কাছাকাছি শব্দ
+  ws.forEach((w, i) => { if (alt[i].some(x => IX.df.has(x)) || w.length < 4) return; const near = []; for (const x of IX.df.keys()) if (distance(w, x, w.length < 7 ? 1 : 2) <= (w.length < 7 ? 1 : 2)) near.push(x); if (near.length) alt[i] = near; });
+  const weight = alt.map(a => { const d = Math.max(...a.map(x => IX.df.get(x) || 0)); return d ? Math.max(.15, 1 - Math.log(d + 1) / N) : .9; }), all = weight.reduce((x, y) => x + y, 0), out = [];
+  for (let i = 0; i < n; i++) {
+    let got = 0, hit = 0; for (let k = 0; k < alt.length; k++) if (alt[k].some(x => IX.sets[i].has(x))) { got += weight[k]; hit++; }
+    if (!hit) continue; const t = src[i].replace(/[^\p{L}\p{M}\p{N}]+/gu, ' '), ph = flat.length > 3 && (' ' + t + ' ').includes(' ' + flat) ? 1 : 0;
+    const share = got / all; if (!ph && (share < .45 || ws.length > 2 && hit < 2)) continue;
+    out.push([ph * 2 + share + .12 / Math.sqrt(1 + t.length / 60), i, ph || share > .97]);
+  }
+  return out.sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, max).map(([, i, ok]) => ({ s: IX.list[i][0], v: IX.list[i][1], why: ok ? 'phrase' : 'near' }));
+}

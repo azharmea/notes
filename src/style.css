@@ -1,6 +1,6 @@
 /* ইলম দফতর: নীল কালি, সাদা কাগজ, আর নুকতা (কলমের এক ফোঁটার রুইতন আকৃতি) */
 :root{--neel:#2b3c9e;--neel2:#22308a;--soft:#e9ecfa;--rail:#1d2a73;--railink:#dfe4ff;--railhot:#33429a;--paper:#fff;--desk:#f5f5f2;--ink:#171a24;--dim:#5d6270;--line:#e1e1da;--mark:#ffe680;--markink:#2a2300;--red:#b3261e;--shade:0 12px 40px rgba(20,25,60,.18);
---c1:#c8372d;--c2:#d98200;--c3:#2f8f4e;--c4:#0d8a94;--c5:#6c3fc0;--c6:#c23a83;--fs:18px;--ui:"Q UI",system-ui,sans-serif;--text:"Q Text",Georgia,serif;--vh:100dvh}
+--c1:#c8372d;--c2:#d98200;--c3:#2f8f4e;--c4:#0d8a94;--c5:#6c3fc0;--c6:#c23a83;--fs:18px;--ui:"Q UI",system-ui,sans-serif;--text:"Q Arab","Q Text",Georgia,serif;--vh:100dvh}
 :root[data-theme=dark]{color-scheme:dark;--neel:#a3b0ff;--neel2:#bcc6ff;--soft:#262c4d;--rail:#12173a;--railink:#d3d9fb;--railhot:#262f68;--paper:#15171f;--desk:#1c1f29;--ink:#e9e9ee;--dim:#a2a6b5;--line:#2d3140;--mark:#6d5a10;--markink:#fff3c4;--red:#ff8f86;--shade:0 12px 40px rgba(0,0,0,.5);--c1:#ff7a6f;--c2:#f2ab42;--c3:#63c583;--c4:#48c3cd;--c5:#b194ff;--c6:#f583bd}
 :root[data-size=small]{--fs:16px}:root[data-size=large]{--fs:21px}
 *{box-sizing:border-box;min-width:0}#side nav,#list,#scroll{min-height:0}

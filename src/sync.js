@@ -29,7 +29,7 @@ export function end() { clearTimeout(timer); acct = null; st = 'out'; H.state();
 const kindKey = (k, id) => k + ':' + id;
 const untouched = n => n.id === 'welcome' && n.rev <= 1;
 const dirty = (x, s) => !s || s.gone || s.lrev !== x.rev;
-const pack = n => ({ title: n.title, doc: n.doc, enc: n.enc, folder: n.folder, tags: n.tags, color: n.color, pin: n.pin, created: n.created, updated: n.updated, deleted: n.deleted });
+const pack = n => ({ title: n.title, doc: n.doc, enc: n.enc, folder: n.folder, tags: n.tags, color: n.color, ...(n.paper && { paper: n.paper }), pin: n.pin, created: n.created, updated: n.updated, deleted: n.deleted });
 const alike = (a, b) => JSON.stringify({ ...pack(a), updated: 0 }) === JSON.stringify({ ...pack(b), updated: 0 });
 
 async function applyRemote(it) {
