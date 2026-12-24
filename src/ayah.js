@@ -3,7 +3,7 @@ import * as Q from './quran.js';
 import { t, num, lang } from './i18n.js';
 import { h, icon, sheet } from './ui.js';
 const AR = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
-const title = (s, v, to) => { const r = to > v ? `${num(v + 1)}-${num(to + 1)}` : num(v + 1); return lang() === 'ar' ? `سورة ${Q.arName(s)}، الآية ${r}` : lang() === 'en' ? `Surah ${Q.enName(s)}, verse ${r}` : `সূরা ${Q.nameOf(s)}, আয়াত ${r}`; };
+export const title = (s, v, to) => { const r = to > v ? `${num(v + 1)}-${num(to + 1)}` : num(v + 1); return lang() === 'ar' ? `سورة ${Q.arName(s)}، الآية ${r}` : lang() === 'en' ? `Surah ${Q.enName(s)}, verse ${r}` : `সূরা ${Q.nameOf(s)}, আয়াত ${r}`; };
 export function nodes(s, v, to, meaning) {
   const ar = [], bn = []; for (let i = v; i <= to; i++) { const x = Q.verse(s, i); ar.push(`${x.ar} ﴿${AR(i + 1)}﴾`); bn.push(to > v ? `(${num(i + 1)}) ${x.bn}` : x.bn); }
   const cite = { type: 'cite', attrs: { book: t('quranBook'), author: '', vol: '', page: '', pub: meaning ? t('quranBy') : '', note: title(s, v, to) } };

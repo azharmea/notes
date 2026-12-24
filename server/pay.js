@@ -1,11 +1,13 @@
 // পেইড প্ল্যান: ব্যবহারকারী বিকাশ/নগদ/ব্যাংকে পাঠিয়ে TrxID দেন, অ্যাডমিন মিলিয়ে অনুমোদন করেন
-import { Bad, settings, text, limit, isAdmin, quota } from './util.js';
+import { Bad, settings, text, limit, isAdmin, quota, PLANS, FOREVER } from './util.js';
 import { who } from './auth.js';
 import { notice } from './mail.js';
 
 export const admin = async (env, req) => { const u = await who(env, req); if (!isAdmin(env, u)) throw new Bad('none', 404); return u; };
 const METHODS = ['bkash', 'nagad', 'bank'];
 export function addMonths(ts, n) { const d = new Date(ts), day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); return d.getTime(); }
+// মেয়াদ বাড়ানো: বাকি মেয়াদের সাথে যোগ হয়, আজীবন হলে আর বদলায় না
+export const extend = (till, id) => { const p = PLANS.find(x => x[0] === id); if (!p) throw new Bad('input'); return till >= FOREVER || !p[1] ? FOREVER : addMonths(Math.max(Date.now(), till), p[1]); };
 
 export const routes = {
   async 'GET plan'(env, req) {
@@ -34,19 +36,19 @@ export const routes = {
     await admin(env, req); const ok = b.ok === true, now = Date.now();
     const p = await env.DB.prepare("UPDATE payments SET status=?, note=?, decided=? WHERE id=? AND status='pending' RETURNING *").bind(ok ? 'approved' : 'rejected', text(b.note || '', 200), now, text(b.id, 40)).first(); if (!p) throw new Bad('none', 404);
     const u = await env.DB.prepare('SELECT * FROM users WHERE id=?').bind(p.user).first();
-    if (ok && u) await env.DB.prepare('UPDATE users SET paid_until=? WHERE id=?').bind(addMonths(Math.max(now, u.paid_until), p.months), u.id).run();
+    if (ok && u) await env.DB.prepare('UPDATE users SET paid_until=? WHERE id=?').bind(extend(u.paid_until, p.plan), u.id).run();
     if (u?.email_ok) ctx.waitUntil(notice(env, u.email, ok ? 'পেইড প্ল্যান চালু হয়েছে' : 'পেমেন্টটি মেলেনি', ok ? `আপনার পেমেন্ট (${p.trx}) পাওয়া গেছে। প্ল্যান এখন চালু।` : `TrxID ${p.trx} মেলানো যায়নি। ${p.note}`).catch(e => console.error('mail', e.code || e.message)));
     return {};
   },
   async 'POST admin/user'(env, req, b) {
     const a = await admin(env, req), id = text(b.id, 40);
-    if (Number.isInteger(b.months) && b.months >= 0 && b.months <= 60) { const u = await env.DB.prepare('SELECT paid_until FROM users WHERE id=?').bind(id).first(); if (!u) throw new Bad('none', 404); await env.DB.prepare('UPDATE users SET paid_until=? WHERE id=?').bind(b.months ? addMonths(Math.max(Date.now(), u.paid_until), b.months) : 0, id).run(); }
+    if (b.plan != null) { const u = await env.DB.prepare('SELECT paid_until FROM users WHERE id=?').bind(id).first(); if (!u) throw new Bad('none', 404); await env.DB.prepare('UPDATE users SET paid_until=? WHERE id=?').bind(b.plan === 'off' ? 0 : extend(u.paid_until, b.plan), id).run(); }
     if (typeof b.blocked === 'boolean') { if (id === a.id) throw new Bad('input'); await env.DB.prepare('UPDATE users SET blocked=? WHERE id=?').bind(b.blocked ? 1 : 0, id).run(); }
     return {};
   },
   async 'POST admin/settings'(env, req, b) {
     await admin(env, req); const mb = v => { if (!Number.isInteger(v) || v < 1 || v > 1e6) throw new Bad('input'); return v; };
-    const s = { freeMB: mb(b.freeMB), paidMB: mb(b.paidMB), bkash: text(b.bkash, 60), nagad: text(b.nagad, 60), bank: text(b.bank, 400), plans: [{ id: 'm1', months: 1, price: text(b.m1, 40) }, { id: 'y1', months: 12, price: text(b.y1, 40) }] };
+    const s = { freeMB: mb(b.freeMB), paidMB: mb(b.paidMB), bkash: text(b.bkash, 60), nagad: text(b.nagad, 60), bank: text(b.bank, 400), plans: PLANS.map(([id]) => ({ id, price: text(b[id] ?? '', 40) })) };
     await env.DB.prepare("INSERT OR REPLACE INTO settings (k,v) VALUES ('main',?)").bind(JSON.stringify(s)).run(); return {};
   },
 };

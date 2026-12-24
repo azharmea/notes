@@ -1,0 +1,110 @@
+// আয়াতে চাপ দিলে নিচে যে পাতাটি ওঠে: শোনা, মশক (শুনে পড়া) আর হিফজ (শব্দ ঢেকে মুখস্থ)। নোটের লেখায় কখনো হাত দেয় না।
+import * as Q from './quran.js';
+import { t, num, lang } from './i18n.js';
+import { h, icon, btn, toast } from './ui.js';
+import { title } from './ayah.js';
+
+const QARI = [['husary', 'মাহমুদ খলিল আল-হুসারি', 'Al-Husary', 'محمود خليل الحصري'], ['minshawi', 'মুহাম্মাদ সিদ্দিক আল-মিনশাবি', 'Al-Minshawi', 'محمد صديق المنشاوي'], ['afasy', 'মিশারি রাশিদ আল-আফাসি', 'Al-Afasy', 'مشاري راشد العفاسي'], ['sudais', 'আব্দুর রহমান আস-সুদাইস', 'As-Sudais', 'عبد الرحمن السديس'], ['basit', 'আব্দুল বাসিত আব্দুস সামাদ', 'Abdul Basit', 'عبد الباسط عبد الصمد']];
+const P = { q: 'husary', n: 1, r: 1 }; try { const x = JSON.parse(localStorage.getItem('ilm-tilawat') || '{}'); if (QARI.some(k => k[0] === x.q)) P.q = x.q; if ([1, 3, 5, 10].includes(x.n)) P.n = x.n; if ([1, .85, .7].includes(x.r)) P.r = x.r; } catch {}
+const keep = () => { try { localStorage.setItem('ilm-tilawat', JSON.stringify(P)); } catch {} };
+
+/* ---------- কোন আয়াত ---------- */
+const flat = s => s.normalize('NFC').replace(/[\s\u0640\u200b-\u200f]/g, ''); let map = null;
+const dig = s => +s.replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660);
+// লেখা হুবহু মিললে তবেই আয়াত ধরা হয়; আন্দাজে অন্য আয়াতের আওয়াজ কখনো নয়
+export function refs(text, note = '') {
+  if (!map) { map = new Map(); for (let s = 0; s < 114; s++) for (let v = 0; v < Q.count(s); v++) { const k = flat(Q.verse(s, v).ar); map.has(k) ? map.get(k).push([s, v]) : map.set(k, [[s, v]]); } }
+  const out = [], parts = text.split(/﴿\s*([٠-٩]+)\s*﴾/); 
+  for (let i = 0; i < parts.length; i += 2) {
+    const k = flat(parts[i]); if (!k) continue; let c = map.get(k) || []; if (parts[i + 1]) c = c.filter(x => x[1] === dig(parts[i + 1]) - 1);
+    if (c.length > 1) { const p = out.at(-1), near = c.filter(x => p ? x[0] === p.s && x[1] === p.v + 1 : [Q.nameOf(x[0]) + ',', Q.arName(x[0]) + '،', Q.enName(x[0]) + ','].some(n => (' ' + note).includes(' ' + n))); if (near.length !== 1) return []; c = near; }
+    if (!c.length) return []; out.push(Q.verse(...c[0]));
+  }
+  return out;
+}
+const chunks = ar => ar.split(/\s+/).reduce((a, w) => { if (a.length && !/[\u0621-\u064a\u0671]/.test(w)) a[a.length - 1] += ' ' + w; else a.push(w); return a; }, []);
+
+/* ---------- আওয়াজ ---------- */
+const au = new Audio(); au.preload = 'auto'; let open_ = false, run = 0, url = '';
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+const unlock = () => { if (open_) return; open_ = true; au.src = SILENT; au.play().catch(() => {}); }; // iPhone: আঙুলের চাপের ভেতরেই একবার চালু না করলে পরে বাজে না
+const three = n => String(n + 1).padStart(3, '0'), fileOf = (q, x) => `/api/tilawat/${q}/${three(x.s)}${three(x.v)}.mp3`;
+async function blobOf(x) {
+  const u = fileOf(P.q, x); let c = null; try { c = await caches.open('ilm-tilawat'); const m = await c.match(u); if (m) return m.blob(); } catch {}
+  const r = await fetch(u); if (!r.ok) throw new Error('audio'); const b = await r.blob(); if (!b.size) throw new Error('audio');
+  try { await c?.put(u, new Response(b, { headers: { 'content-type': 'audio/mpeg' } })); const k = await c.keys(); if (k.length > 600) for (const o of k.slice(0, k.length - 500)) await c.delete(o); } catch {} // ডিভাইস ভরে না যায়
+  return b;
+}
+
+/* ---------- পর্দা ---------- */
+let box = null, list = [], at = 0, mode = 'hear', playing = false, held = false, U = {}, wake = null;
+export const isOpen = () => !!box;
+export function close() { if (!box) return; run++; au.pause(); wake?.(); box.remove(); box = null; playing = held = false; removeEventListener('keydown', esc, true); document.body.classList.remove('tila'); }
+const esc = e => { if (e.key === 'Escape' && !document.querySelector('dialog[open],.menu')) { e.stopPropagation(); close(); } };
+const face = () => { U.play.replaceChildren(icon(playing && !held ? 'pause' : 'play')); const l = t(playing && !held ? 'tiPause' : 'tiPlay'); U.play.setAttribute('aria-label', l); U.play.title = l; };
+const mark = () => { U.txt.querySelectorAll('.ta').forEach((e, i) => e.classList.toggle('on', playing && list.length > 1 && i === at)); const e = U.txt.children[at]; if (playing && e && (e.offsetTop < U.txt.scrollTop || e.offsetTop + Math.min(e.offsetHeight, 60) > U.txt.scrollTop + U.txt.clientHeight)) U.txt.scrollTop = e.offsetTop - 8; };
+const say = s => { U.say.textContent = s; U.say.classList.toggle('turn', s === t('tiTurn')); };
+const until = (ms, me) => new Promise(ok => { const x = setTimeout(ok, ms); wake = () => { clearTimeout(x); ok(); }; }).then(() => { wake = null; if (me !== run) throw 0; });
+const sound = (b, me) => new Promise((ok, no) => {
+  if (url) URL.revokeObjectURL(url); au.src = url = URL.createObjectURL(b); au.playbackRate = au.defaultPlaybackRate = P.r;
+  const off = f => v => { au.onended = au.onerror = wake = null; f(v); }; au.onended = off(ok); au.onerror = off(() => no(new Error('audio'))); wake = off(ok);
+  au.play().catch(e => { if (e.name === 'NotAllowedError') off(no)(e); });
+}).then(() => { if (me !== run) throw 0; });
+async function play(from) {
+  unlock(); const me = ++run; wake?.(); playing = true; held = false; at = from; face(); mark();
+  try {
+    for (; at < list.length; at++) {
+      mark(); say(t('tiLoad')); const b = await blobOf(list[at]); if (me !== run) return; if (list[at + 1]) blobOf(list[at + 1]).catch(() => {});
+      for (let k = 1; k <= P.n; k++) { // বারবার শোনার সংখ্যা মাঝপথে বদলালেও মানে
+        say(P.n > 1 ? `${num(k)}/${num(P.n)}` : ''); await sound(b, me);
+        if (mode === 'mashq') { say(t('tiTurn')); await until((au.duration || 4) / P.r * 1300 + 700, me); } else if (k < P.n) await until(500, me);
+      }
+    }
+    at = 0;
+  } catch (e) { if (me !== run) return; if (e) say(t(navigator.onLine ? 'tiFail' : 'tiNet')); else return; playing = false; face(); mark(); return; }
+  playing = false; say(''); face(); mark();
+}
+function toggle() {
+  if (!playing) return play(at);
+  if (held) { held = false; if (au.src === url && !au.ended) { au.play().catch(() => {}); face(); } else play(at); return; }
+  if (!au.paused) { held = true; au.pause(); face(); return; }
+  run++; wake?.(); playing = false; say(''); face(); mark(); // মশকের বিরতিতে চাপলে থামে
+}
+const again = () => { if (playing && !held) play(at); else { run++; wake?.(); au.pause(); playing = held = false; say(''); face(); mark(); } };
+
+/* ---------- হিফজ ---------- */
+const veil = f => U.txt.querySelectorAll('.ta').forEach(a => a.querySelectorAll('.tw').forEach((w, i) => w.classList.toggle('hid', f(i))));
+function touchWords(txt) {
+  let act = null, last = null; const word = e => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.tw');
+  const put = w => { if (!w || w === last || !txt.contains(w)) return; last = w; act ??= !w.classList.contains('hid'); w.classList.toggle('hid', act); };
+  let sx, sy, first; txt.addEventListener('pointerdown', e => { if (mode !== 'hifz' || e.button) return; act = last = null; sx = e.clientX; sy = e.clientY; first = word(e); });
+  txt.addEventListener('pointermove', e => { if (mode !== 'hifz' || sx == null || !(e.buttons & 1)) return; if (last == null && Math.abs(e.clientX - sx) < 8 && Math.abs(e.clientY - sy) < 8) return; put(first); put(word(e)); });
+  txt.addEventListener('pointerup', e => { if (mode === 'hifz' && sx != null && last == null) put(word(e)); sx = null; }); txt.addEventListener('pointercancel', () => { sx = null; });
+}
+function setMode(m) {
+  mode = m; box.dataset.mode = m; U.seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m))); U.hide.hidden = m !== 'hifz'; if (m === 'hifz') veil(() => true); else veil(() => false);
+  U.tip.textContent = t(m === 'hifz' ? 'tiTipH' : m === 'mashq' ? 'tiTipM' : 'tiTipL'); U.tip.hidden = m === 'hear'; again();
+}
+export function show(xs) {
+  if (!xs.length) return; const same = box && list.length === xs.length && list.every((x, i) => x.s === xs[i].s && x.v === xs[i].v); if (same) return; close(); list = xs; at = 0; mode = 'hear';
+  const li = { bn: 1, en: 2, ar: 3 }[lang()] || 1, pick = (id, label, opts, val, f) => h('select', { id, 'aria-label': label, title: label, onchange: e => { f(e.target.value); keep(); again(); } }, opts.map(([v, l, d]) => h('option', { value: String(v), selected: String(v) === String(val), disabled: !!d }, l)));
+  U.txt = h('div', { class: 'ttxt', dir: 'rtl', lang: 'ar' }, xs.map(x => h('span', { class: 'ta' }, chunks(x.ar).flatMap(w => [h('span', { class: 'tw' }, w), ' ']), h('span', { class: 'tn' }, `﴿${String(x.v + 1).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])}﴾ `)))); touchWords(U.txt);
+  U.seg = h('div', { class: 'seg', role: 'group' }, [['hear', 'tiHear'], ['mashq', 'tiMashq'], ['hifz', 'tiHifz']].map(([m, k]) => h('button', { type: 'button', 'data-m': m, 'aria-pressed': String(m === 'hear'), onclick: () => setMode(m) }, t(k))));
+  U.hide = h('div', { class: 'thide', hidden: true }, [['tiAll', () => true], ['tiFirst', i => i > 0], ['tiNone', () => false]].map(([k, f]) => h('button', { type: 'button', class: 'plain', onclick: () => veil(f) }, t(k))));
+  U.play = h('button', { type: 'button', class: 'tplay', onclick: toggle }); U.say = h('span', { class: 'tsay', role: 'status' }); U.tip = h('p', { class: 'ttip', hidden: true });
+  const step = d => play(Math.max(0, Math.min(list.length - 1, at + d)));
+  box = h('section', { id: 'tilawat', 'aria-label': t('tiT') }, h('header', {}, h('strong', {}, title(xs[0].s, xs[0].v, xs.at(-1).s === xs[0].s ? xs.at(-1).v : xs[0].v)), U.say, btn('x', t('close'), close)), U.seg, U.txt, U.tip, U.hide,
+    h('div', { class: 'tctl' }, xs.length > 1 ? btn('prev', t('tiPrev'), () => step(-1), { class: 'ib tprev' }) : null, U.play, xs.length > 1 ? btn('next', t('tiNext'), () => step(1), { class: 'ib tnext' }) : null,
+      pick('ti-q', t('tiQari'), [...QARI.map(q => [q[0], q[li]]), ['src', t('tiSrc'), 1]], P.q, v => { P.q = v; }), pick('ti-n', t('tiN'), [1, 3, 5, 10].map(n => [n, t('tiTimes').replace('#', num(n))]), P.n, v => { P.n = +v; }), pick('ti-r', t('tiR'), [[1, t('tiR1')], [.85, t('tiR2')], [.7, t('tiR3')]], P.r, v => { P.r = +v; })));
+  document.body.append(box); document.body.classList.add('tila'); face(); addEventListener('keydown', esc, true);
+}
+// নোটের আয়াতে চাপ। ফোনে কীবোর্ড উঠতে দেওয়া হয় না, তবে লেখা চলতে থাকলে স্বাভাবিক কাজই হয়
+export function listen(view) {
+  const bq = e => { const b = e.target.closest?.('blockquote'); return b && view.dom.contains(b) && !e.target.closest('.cite,a') && /[\u0621-\u064a]/.test(b.textContent) ? b : null; };
+  view.dom.addEventListener('mousedown', e => { if (e.button === 0 && matchMedia('(pointer:coarse)').matches && !view.hasFocus() && !box && bq(e)?.textContent.includes('﴿')) { e.preventDefault(); e.stopPropagation(); } }, true);
+  view.dom.addEventListener('click', async e => {
+    const b = bq(e); if (!b || !getSelection().isCollapsed && view.hasFocus()) return; let text = '', note = ''; try { const n = view.state.doc.resolve(view.posAtDOM(b, 0)); for (let d = n.depth; d >= 0; d--) if (n.node(d).type.name === 'blockquote') { n.node(d).descendants(x => { if (x.isText) text += x.text; else if (x.type.name === 'cite') note ||= x.attrs.note || ''; else if (x.isTextblock) text += ' '; }); break; } } catch { return; }
+    if (!text) return; try { await Q.load(); } catch { if (text.includes('﴿')) toast(t('ayahNet')); return; } const xs = refs(text, note); if (xs.length) show(xs);
+  });
+}
+export function hint() { try { if (localStorage.getItem('ilm-tila-hint')) return; localStorage.setItem('ilm-tila-hint', '1'); } catch {} toast(t('tiHint'), null, null, 7000); }

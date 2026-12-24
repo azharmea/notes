@@ -13,6 +13,7 @@ import * as A from './account.js';
 import * as P from './share.js';
 import * as Ay from './ayah.js';
 import * as Scan from './scan.js';
+import * as Tila from './tilawat.js';
 import * as Quran from './quran.js';
 import { cover, hash, HIDE } from './cover.js';
 
@@ -175,6 +176,7 @@ const draw = () => { drawSide(); drawList(); if (!S.cur && !S.ed) blankPage(); c
 /* ---------- নোট খোলা ও বন্ধ ---------- */
 let opening = 0;
 async function leave() {
+  Tila.close();
   await commit(); const id = S.cur, n = S.notes.get(id);
   S.ed?.destroy(); S.ed = null; S.cur = null; S.dirty = false;
   if (n && !n.enc && !n.deleted && !n.title && !n.text.trim() && !n.assets.length && (n.doc.content?.length || 0) <= 1 && !(await db.byNote('versions', id)).length) { await db.purge(id); S.notes.delete(id); Y.schedule(); }
@@ -192,7 +194,7 @@ async function openNote(id, { fresh, stay } = {}) {
       h('textarea', { id: 'title', rows: 1, dir: 'auto', placeholder: t('title'), 'aria-label': t('title'), readOnly: ro, oninput: e => { grow(e.target); touch(); }, onbeforeinput: conjunct, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); S.ed.commands.setTextSelection(1); S.ed.view.focus(); } } }),
       h('div', { id: 'meta', class: 'meta' }), h('div', { id: 'prose' })), h('aside', { id: 'hashiya', 'aria-label': t('sources') }))), ro ? '' : tools());
   $('title').value = v.title || '';
-  S.ed = makeEditor({ el: $('prose'), doc: v.doc, editable: !ro, placeholder: t('slashTip'), onSlash: c => insertMenu({ getBoundingClientRect: () => ({ left: c.left, right: c.left + 230, top: c.top, bottom: c.bottom }), focus: () => S.ed?.view.focus() }), onChange: () => { touch(); hashiya(); }, onSelect: syncTools, onFiles: addImages, onCite: ro ? () => {} : citeForm });
+  S.ed = makeEditor({ el: $('prose'), doc: v.doc, editable: !ro, placeholder: t('slashTip'), onSlash: c => insertMenu({ getBoundingClientRect: () => ({ left: c.left, right: c.left + 230, top: c.top, bottom: c.bottom }), focus: () => S.ed?.view.focus() }), onChange: () => { touch(); hashiya(); }, onSelect: syncTools, onFiles: addImages, onCite: ro ? () => {} : citeForm }); Tila.listen(S.ed.view);
   document.body.classList.add('reading'); grow($('title')); meta(); hashiya(); syncTools(); status('saved'); drawList();
   if (innerWidth < 760 && !history.state?.note) try { history.pushState({ note: 1 }, ''); } catch {}
   if (fresh) $('title').focus();
@@ -337,7 +339,7 @@ function tools() {
       btn('image', t('image'), () => file.click()), file, b('table', 'table', c => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true })), btn('link', t('link'), linkForm), b('minus', 'hr', c => c.setHorizontalRule()), h('i', { class: 'sep' }), b('undo', 'undo', c => c.undo()), b('redo', 'redo', c => c.redo())));
 }
 // আয়াত বসানো ও "/" চাপলে ছোট তালিকা
-function putAyah(start) { const ed = S.ed; if (!ed?.isEditable) return; const { from, to } = ed.state.selection; Ay.open(nodes => { if (S.ed !== ed) return; const $p = ed.state.doc.resolve(Math.min(from, ed.state.doc.content.size)), blank = $p.parent.isTextblock && !$p.parent.content.size && $p.depth === 1; ed.chain().focus().insertContentAt(blank ? { from: $p.before(), to: $p.after() } : $p.depth ? $p.after(1) : to, nodes).run(); hashiya(); }, start); }
+function putAyah(start) { const ed = S.ed; if (!ed?.isEditable) return; const { from, to } = ed.state.selection; Ay.open(nodes => { if (S.ed !== ed) return; const $p = ed.state.doc.resolve(Math.min(from, ed.state.doc.content.size)), blank = $p.parent.isTextblock && !$p.parent.content.size && $p.depth === 1; ed.chain().focus().insertContentAt(blank ? { from: $p.before(), to: $p.after() } : $p.depth ? $p.after(1) : to, nodes).run(); hashiya(); Tila.hint(); }, start); }
 function putScan() { const ed = S.ed; if (!ed?.isEditable) return; Scan.open((nodes, pics) => { if (S.ed !== ed) return; const { doc, selection: s } = ed.state, $p = doc.resolve(Math.min(s.from, doc.content.size)), blank = $p.depth === 1 && $p.parent.isTextblock && !$p.parent.content.size; if (nodes.length) ed.chain().focus().insertContentAt(blank ? { from: $p.before(), to: $p.after() } : $p.depth ? $p.after(1) : s.to, nodes).run(); if (pics.length) addImages(pics); }); }
 function insertMenu(at) {
   const x = (ic, k, f) => ({ icon: ic, label: t(k), do: f });

@@ -25,8 +25,10 @@ export async function limit(env, k, max, secs) {
 export const text = (v, max, min = 0) => { if (typeof v !== 'string') throw new Bad('input'); v = v.normalize('NFC').trim(); if (v.length < min || v.length > max) throw new Bad('input'); return v; };
 export const DEFAULTS = {
   freeMB: 100, paidMB: 10240, bkash: '', nagad: '', bank: '',
-  plans: [{ id: 'm1', months: 1, price: '' }, { id: 'y1', months: 12, price: '' }],
 };
-export async function settings(env) { const r = await env.DB.prepare("SELECT v FROM settings WHERE k='main'").first(); return { ...DEFAULTS, ...(r ? JSON.parse(r.v) : {}) }; }
+// মেয়াদের তালিকা একটাই; দাম সেটিংসে। months 0 = আজীবন
+export const PLANS = [['m1', 1], ['m6', 6], ['y1', 12], ['y2', 24], ['life', 0]];
+export const FOREVER = 253370764800000; // ৯৯৯৯ সাল
+export async function settings(env) { const r = await env.DB.prepare("SELECT v FROM settings WHERE k='main'").first(); const s = { ...DEFAULTS, ...(r ? JSON.parse(r.v) : {}) }; s.plans = PLANS.map(([id, months]) => ({ id, months, price: s.plans?.find(p => p.id === id)?.price || '' })); return s; }
 export const isAdmin = (env, u) => !!u.email_ok && !!env.ADMIN_EMAIL && u.email === env.ADMIN_EMAIL.toLowerCase();
 export const quota = (u, s) => (u.paid_until > Date.now() ? s.paidMB : s.freeMB) * 1048576;
