@@ -33,7 +33,7 @@ export const include = id => { wanted.add(id); gen++; };
 const untouched = n => n.id === 'welcome' && n.rev <= 1 && !wanted.has(n.id);
 const dirty = (x, s) => !s || s.gone || s.lrev !== x.rev;
 const pack = n => ({ title: n.title, doc: n.doc, enc: n.enc, folder: n.folder, tags: n.tags, color: n.color, ...(n.paper && { paper: n.paper }), ...(n.tpl && { tpl: n.tpl }), ...(n.mold && { mold: true }), pin: n.pin, created: n.created, updated: n.updated, deleted: n.deleted });
-const strip = q => { const { b, c, cu, k } = q; return { b: Object.fromEntries(Object.entries(b).sort(([x], [y]) => x - y)), c, cu, k }; };
+const strip = q => { const { b, c, cu, k, m } = q, line = o => Object.fromEntries(Object.entries(o).sort(([x], [y]) => x - y)); return { b: line(b), c, cu, k, ...(m && { m: line(m) }) }; };
 const alike = (a, b) => JSON.stringify({ ...pack(a), updated: 0 }) === JSON.stringify({ ...pack(b), updated: 0 });
 
 async function applyRemote(it) {

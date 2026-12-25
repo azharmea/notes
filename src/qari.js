@@ -51,3 +51,8 @@ export const GROUPS = [
 ];
 export const QARI = GROUPS.flatMap(g => g[1]);
 export const FOLDER = Object.fromEntries(QARI.map(q => [q[0], q[1]]));
+// সূরার শুরুর বিসমিল্লাহ (১:১-এর ফাইল)। HAS: যে সূরার প্রথম আয়াতের ফাইলেই বিসমিল্লাহ পড়া আছে, সেখানে আলাদা করে বাজে না।
+// FROM: ১:১-এর ফাইলের শুরুতে আউযুবিল্লাহ বা লম্বা নীরবতা থাকলে কত সেকেন্ড থেকে বিসমিল্লাহ। দুটোই সব ফাইল লেখায় তুলে মেলানো (২০২৬-১২)।
+const most = (...no) => Array.from({ length: 113 }, (_, i) => i + 2).filter(s => !no.includes(s));
+export const HAS = { banna: most(), parhizgar: most(55) };
+export const FROM = { basfar: 7.35, jaber: 7.15, mansoori: 11.1, parhizgar: 5.3, banna: 5.3, husarym: 3.85, minshawim: 4.1 };

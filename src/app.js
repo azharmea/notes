@@ -636,6 +636,8 @@ async function boot() {
   addEventListener('pointerdown', poke, true); addEventListener('keydown', poke, true);
   addEventListener('keydown', e => { const c = e.ctrlKey || e.metaKey; if (document.querySelector('dialog')) return; if (c && e.key === 's') { e.preventDefault(); commit(); } if (c && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); $('q').focus(); $('q').select(); } if (e.altKey && e.code === 'KeyN') { e.preventDefault(); newNote(); } if (e.key === 'Escape') document.body.classList.remove('focus', 'drawer'); });
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change', apply);
+  addEventListener('ilm-hifz', () => { if (S.view.type === 'quran') drawList(); });
+  addEventListener('ilm-note-ayah', async e => { const { s, v } = e.detail; if (Reader.isOpen()) Reader.close(); await newNote(); if (!S.ed) return; $('title').value = Ay.title(s, v, v); S.ed.commands.setContent({ type: 'doc', content: Ay.nodes(s, v, v, true) }, { emitUpdate: true }); await commit(); toast(t('avNoted')); });
   addEventListener('ilm-read', () => { if (S.view.type === 'quran' || small()) drawList(); }); // মুসহাফ বন্ধ হলে "যেখানে থেমেছিলেন" নতুন হয়
   visualViewport?.addEventListener('resize', () => { document.documentElement.style.setProperty('--vh', visualViewport.height + 'px'); document.body.classList.toggle('kb', visualViewport.height * visualViewport.scale < tall() * .78); });
   if (bus) bus.onmessage = async ({ data }) => { // অন্য ট্যাবে বদল হলে

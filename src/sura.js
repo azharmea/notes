@@ -26,7 +26,7 @@ export function panel(q, redraw, top) {
     }
     return out.length ? out : [h('p', { class: 'none' }, t('noSura'))];
   }
-  const tabs = h('div', { class: 'seg qtab', role: 'group' }, [['sura', 'muSura'], ['juz', 'muJuz']].map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(tab === k), onclick: () => { tab = k; top(); } }, t(l))));
-  const list = tab === 'sura' ? Array.from({ length: 114 }, (_, s) => sura(s)) : Array.from({ length: 30 }, (_, i) => { const [s, v] = M.juzAt(i + 1), p = M.juzPage(i + 1); return row(i + 1, `${t('muJuz')} ${num(i + 1)}`, `${name(s)} ${num(v + 1)}, ${pg(p)}`, null, { s, v }, now > 1 && M.juzOf(now) === i + 1); });
-  return [Safha.card(), Tila.resume(), Hf.cards(), tabs, h('div', { class: 'suras' }, list)].filter(Boolean);
+  const tabs = h('div', { class: 'seg qtab', role: 'group' }, [['sura', 'muSura'], ['juz', 'muJuz'], ['mark', 'avMarks']].map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(tab === k), onclick: () => { tab = k; top(); } }, t(l))));
+  const list = tab === 'mark' ? Hf.marks().map(x => { const y = Q.verse(x.s, x.v); return h('button', { type: 'button', class: 'sura vr', onclick: () => Tila.mushaf([y], null, true) }, h('span', {}, h('small', {}, `${name(x.s)} ${num(x.v + 1)}, ${pg(M.pageOf(x.s, x.v))}`), h('q', { lang: 'ar', dir: 'rtl', class: y.ar.length > 130 ? 'long' : null }, y.ar.replace(/^۞\s*/, '')), lang() === 'ar' ? null : h('span', { class: 'vb' }, y.bn))); }) : tab === 'sura' ? Array.from({ length: 114 }, (_, s) => sura(s)) : Array.from({ length: 30 }, (_, i) => { const [s, v] = M.juzAt(i + 1), p = M.juzPage(i + 1); return row(i + 1, `${t('muJuz')} ${num(i + 1)}`, `${name(s)} ${num(v + 1)}, ${pg(p)}`, null, { s, v }, now > 1 && M.juzOf(now) === i + 1); });
+  return [Safha.card(), Tila.resume(), h('button', { type: 'button', class: 'hfc avc', onclick: () => Tila.byAyah() }, icon('rows'), h('span', {}, h('strong', {}, t('avT')), h('small', {}, t('avSub')))), Hf.cards(), tabs, h('div', { class: 'suras' }, list.length ? list : h('p', { class: 'none' }, t('avNoMark')))].filter(Boolean);
 }

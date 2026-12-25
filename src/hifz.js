@@ -16,6 +16,7 @@ async function save() { S.rev = (S.rev || 0) + 1; await db.put('kv', S, 'quran')
 export function merge(a, b) {
   const o = empty(); for (const q of [a, b]) if (q) {
     for (const [k, v] of Object.entries(q.b || {})) if (/^\d{1,4}$/.test(k) && +k < ALL && v && Number.isInteger(v.z) && v.z >= +k && v.z < ALL && (v.u || 0) > (o.b[k]?.u || 0)) o.b[k] = { z: v.z, t: v.t | 0, r: v.r | 0, u: +v.u, ...(v.w && { w: 1 }), ...(v.x && { x: 1 }) };
+    for (const [k, v] of Object.entries(q.m || {})) if (/^\d{1,4}$/.test(k) && +k < ALL && v && (+v.u || 0) > (o.m?.[k]?.u || 0)) (o.m ??= {})[k] = { u: +v.u, ...(v.x && { x: 1 }) }; // আয়াতের বুকমার্ক
     if ((q.cu || 0) > o.cu) { o.c = [7, 15, 30, 60].includes(q.c) ? q.c : 30; o.cu = +q.cu; }
     if ((q.k?.u || 0) > o.k.u) { const k = q.k; o.k = { on: k.on ? 1 : 0, f: k.f | 0, d: Math.max(1, k.d | 0), i: Math.min(ALL, Math.max(0, k.i | 0)), n: k.n | 0, u: +k.u }; }
   }
@@ -42,6 +43,10 @@ export async function mark(p, mode) { // মুসহাফের পাতা �
   if (mode === 'khatm') { S.k = { ...S.k, i: z + 1, u: Date.now() }; if (z + 1 >= ALL) { S.k.on = 0; S.k.n = (S.k.n || 0) + 1; toast(t('khDone'), null, null, 9000); } else toast(t('khSaved').replace('#', num(p))); return save(); }
   const old = known(S).find(x => x.a <= a && z <= x.z) || known(S).find(x => x.a === a); if (old) { S.b[old.a] = { ...S.b[old.a], r: now, u: Date.now() }; delete S.b[old.a].w; toast(t('hfAgain')); } else { put(S, a, z, now); toast(t('hfNew').replace('#', num(p))); } return save();
 }
+// আয়াতের বুকমার্ক: m = {আয়াতের ক্রম: {u কখন, x তুলে নেওয়া}}; হিফজের হিসাবের সঙ্গেই সব ডিভাইসে মেলে
+export const marked = (s, v) => { const x = S?.m?.[M.idx(s, v)]; return !!x && !x.x; };
+export const marks = () => Object.entries(S?.m || {}).filter(([, v]) => !v.x).sort((a, b) => b[1].u - a[1].u).map(([i]) => M.pos(+i));
+export async function flip(s, v) { await load(); const i = M.idx(s, v), on = !marked(s, v); S.m = { ...S.m, [i]: { u: Date.now(), ...(!on && { x: 1 }) } }; await save(); return on; }
 export const active = () => S?.k?.on ? 'khatm' : null; load().catch(() => {});
 export const cards = () => h('button', { type: 'button', class: 'hfc', onclick: () => open() }, icon('goal'), h('span', {}, h('strong', {}, t('hfT')), h('small', {}, t('hfSub'))));
 
