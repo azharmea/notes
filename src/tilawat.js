@@ -6,9 +6,10 @@ import { title } from './ayah.js';
 import * as Hf from './hifz.js';
 import * as Tf from './tafsir.js';
 import * as M from './mushaf.js';
+import * as W from './wbw.js';
 import { GROUPS, QARI } from './qari.js';
 
-const P = { q: 'husary', n: 1, r: 1, p: 1 }; try { const x = JSON.parse(localStorage.getItem('ilm-tilawat') || '{}'); if (QARI.some(k => k[0] === x.q)) P.q = x.q; if ([1, 3, 5, 10].includes(x.n)) P.n = x.n; if ([1, .85, .7].includes(x.r)) P.r = x.r; if (x.p >= 1 && x.p <= 604) P.p = x.p | 0; P.b = !!x.b; } catch {}
+const P = { q: 'husary', n: 1, r: 1, p: 1 }; try { const x = JSON.parse(localStorage.getItem('ilm-tilawat') || '{}'); if (QARI.some(k => k[0] === x.q)) P.q = x.q; if ([1, 3, 5, 10].includes(x.n)) P.n = x.n; if ([1, .85, .7].includes(x.r)) P.r = x.r; if (x.p >= 1 && x.p <= 604) P.p = x.p | 0; P.b = !!x.b; P.w = !!x.w; } catch {}
 try { localStorage.removeItem('ilm-ed'); } catch {}
 const keep = () => { try { localStorage.setItem('ilm-tilawat', JSON.stringify(P)); } catch {} };
 
@@ -94,6 +95,7 @@ function touchWords(txt) {
 function setMode(m) {
   if (mus && m !== mode && playing) { run++; wake?.(); au.pause(); playing = held = false; say(''); face(); }
   mode = m; box.lastChild.dataset.mode = m; U.seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m))); U.hide.hidden = m !== 'hifz'; if (m === 'hifz') veil(() => true); else veil(() => false);
+  if (mus && P.w && page && (m === 'hifz') === !!U.txt.querySelector('.mwb')) go(page, true);
   mkFace(); U.tip.textContent = t(m === 'hifz' ? 'tiTipH' : m === 'mashq' ? 'tiTipM' : 'tiTipL'); U.tip.hidden = mus || m === 'hear'; if (!playing) U.txt.scrollTop = 0; again();
 }
 function parts() {
@@ -117,25 +119,42 @@ function showList(xs) { // মুসহাফের পাতা না এল�
   document.getElementById('toasts')?.replaceChildren(); document.body.append(box); document.body.classList.add('tila'); face(); addEventListener('keydown', esc, true);
 }
 /* ---------- মুসহাফের পাতা ---------- */
-const shine = () => { const S = free ? null : inSel(), on = playing && list[at] ? keyOf(list[at]) : ''; if (on) { const p = M.pageOf(list[at].s, list[at].v); if (p !== page) { go(p, true); return; } } U.txt.querySelectorAll('[data-k]').forEach(e => { e.classList.toggle('on', e.dataset.k === on); e.classList.toggle('sel', !!S?.has(e.dataset.k)); }); nowBn(); };
+const shine = () => { const S = free ? null : inSel(), on = playing && list[at] ? keyOf(list[at]) : ''; if (on) { const p = M.pageOf(list[at].s, list[at].v); if (p !== page) { go(p, true); return; } } U.txt.querySelectorAll('[data-k]').forEach(e => { e.classList.toggle('on', e.dataset.k === on); e.classList.toggle('sel', !!S?.has(e.dataset.k)); }); const now = on && U.txt.querySelector('.mwb .on'), B = now && now.closest('.mwb'); if (B) { const y = now.closest('.wba').offsetTop; if (y < B.scrollTop || y > B.scrollTop + B.clientHeight * .7) B.scrollTo({ top: Math.max(0, y - 10), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); } nowBn(); };
 /* ---------- বাংলা অর্থ: নিচের ঘরে পুরো পাতার অর্থ, চলতি আয়াত রঙিন; আয়াতে চাপ ধরে রাখলে শুধু সেটির ---------- */
 const nowBn = () => { if (!P.b || !U.bl) return; const k = list[at] ? keyOf(list[at]) : ''; let hit = null; U.bl.querySelectorAll('[data-k]').forEach(e => { const on = e.dataset.k === k; e.classList.toggle('on', on); if (on) hit = e; }); if (hit) U.bl.scrollTo({ top: Math.max(0, hit.offsetTop - 7), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
 const fillBn = () => { if (!U.bn) return; U.bn.hidden = !P.b; U.bb.setAttribute('aria-pressed', String(!!P.b)); if (!P.b || !page) return; U.bl.replaceChildren(...M.ayahs(page).flatMap((x, i) => [(!i || !x.v) && h('h4', {}, 'সূরা ' + Q.nameOf(x.s)), h('button', { type: 'button', lang: 'bn', 'data-k': keyOf(x), onclick: () => tapKey(keyOf(x)) }, h('b', {}, num(x.v + 1)), h('span', {}, h('q', { lang: 'ar', dir: 'rtl' }, x.ar.replace(/^۞\s*/, '')), x.bn))]).filter(Boolean), h('p', {}, t('bnSrc'))); U.bl.scrollTop = 0; nowBn(); };
-function meaning(k) {
+function meaning(k, el) {
   const [s, v] = k.split(':').map(Number), x = Q.verse(s, v), both = `${x.ar} ﴿${String(v + 1).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])}﴾\n\n${x.bn}\n(${title(s, v, v)})`;
-  const d = sheet(title(s, v, v), h('div', { class: 'mean' }, h('p', { class: 'aya', dir: 'rtl', lang: 'ar' }, x.ar), h('p', { class: 'ayb', lang: 'bn' }, x.bn), h('p', { class: 'aysrc' }, t('bnSrc')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); Tf.open(s, v); } }, t('tfT')), h('button', { type: 'button', class: 'plain', onclick: async () => { try { await navigator.clipboard.writeText(both); toast(t('copied')); } catch (e) { toast(String(e.message)); } } }, t('bnCopy')), h('button', { type: 'button', class: 'main', onclick: () => { d.close(); tapKey(k); } }, t('tiPlay')))));
+  const G = gloss(k, el);
+  const d = sheet(title(s, v, v), h('div', { class: 'mean' }, h('p', { class: 'aya', dir: 'rtl', lang: 'ar' }, x.ar), G[0], h('p', { class: 'ayb', lang: 'bn' }, x.bn), G[1], h('p', { class: 'aysrc' }, t('bnSrc')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); Tf.open(s, v); } }, t('tfT')), h('button', { type: 'button', class: 'plain', onclick: async () => { try { await navigator.clipboard.writeText(both); toast(t('copied')); } catch (e) { toast(String(e.message)); } } }, t('bnCopy')), h('button', { type: 'button', class: 'main', onclick: () => { d.close(); tapKey(k); } }, t('tiPlay')))));
 }
 function holds(el) { // আয়াতে আধা সেকেন্ড চাপ ধরে রাখা
   let T, x, y; const off = () => clearTimeout(T);
-  el.addEventListener('pointerdown', e => { off(); const k = e.target.closest('[data-k]')?.dataset.k; if (!k || e.button || mode === 'hifz') return; x = e.clientX; y = e.clientY; T = setTimeout(() => { swiped = true; navigator.vibrate?.(12); meaning(k); setTimeout(() => { swiped = false; }, 700); }, 480); });
+  el.addEventListener('pointerdown', e => { off(); const w = e.target.closest('[data-k]'), k = w?.dataset.k; if (!k || e.button || mode === 'hifz') return; x = e.clientX; y = e.clientY; T = setTimeout(() => { swiped = true; navigator.vibrate?.(12); meaning(k, w); setTimeout(() => { swiped = false; }, 700); }, 480); });
   el.addEventListener('pointermove', e => { if (Math.abs(e.clientX - x) > 9 || Math.abs(e.clientY - y) > 9) off(); }); for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, off); el.addEventListener('contextmenu', e => e.preventDefault());
+}
+/* ---------- শব্দে শব্দে: পাতার প্রতিটি শব্দের নিচে বাংলা ---------- */
+const wordy = () => P.w && mode !== 'hifz', AN = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+async function sheetOf(p) {
+  try { await W.load(); } catch { toast(t('wbNet')); P.w = false; keep(); wbFace(); return M.draw(p); }
+  const X = M.ayahs(p), out = h('div', { class: 'mwb', 'data-p': p, dir: 'rtl' }); X.forEach((x, i) => {
+    if (!i || !x.v) out.append(h('h4', { lang: 'bn' }, 'সূরা ' + Q.nameOf(x.s))); const L = W.words(x.s, x.v), k = keyOf(x);
+    out.append(h('p', { class: 'wba' }, L ? L.map(w => h('span', { class: 'wbc', 'data-k': k }, h('b', { lang: 'ar' }, w.t), h('i', { lang: 'bn', dir: 'ltr' }, w.b))) : h('span', { class: 'wbc', 'data-k': k }, h('b', { lang: 'ar' }, x.ar)), h('span', { class: 'wbn', 'data-k': k }, AN(x.v + 1))));
+  }); out.append(h('p', { class: 'wbs', dir: 'auto' }, t('wbSrc'))); return out;
+}
+const wbFace = () => U.wb?.setAttribute('aria-pressed', String(!!P.w));
+// পাতায় চাপ দেওয়া শব্দটি আয়াতের কততম: পাতার হরফে ۞ ও ۩ আলাদা ঘর, তা বাদ দিয়ে গোনা
+function nth(k, el) { const E = [...U.txt.querySelectorAll('.mp [data-k]')].filter(e => e.dataset.k === k), n = E.indexOf(el); if (n < 0) return -1; const [s, v] = k.split(':').map(Number); let g = 0, i = 0; for (const c of M.cells(s, v)) { if (n < g + c.u) return c.n || c.t === '۞' ? -1 : i; g += c.u; if (c.t && c.t !== '۞') i++; } return -1; }
+function gloss(k, el) { // আয়াতের অর্থের ঘরে শব্দগুলো; যেটিতে চাপ ছিল সেটি রঙিন
+  const [s, v] = k.split(':').map(Number), out = h('div', { class: 'wbl', dir: 'rtl' }), one = h('div', { class: 'wb1', dir: 'rtl' }), i = el?.closest('.wbc') ? [...el.closest('.wba').querySelectorAll('.wbc')].indexOf(el.closest('.wbc')) : -2, at = i === -2 && el ? nth(k, el) : -1;
+  W.load().then(() => { const L = W.words(s, v); if (!L) return; out.append(...L.map((w, j) => h('span', { class: 'wbc' + (j === i || at >= w.i && at < w.i + w.n ? ' hit' : '') }, h('b', { lang: 'ar' }, w.t), h('i', { lang: 'bn', dir: 'ltr' }, w.b)))); const H = out.querySelector('.hit'); if (H) one.append(H.cloneNode(true)); }).catch(() => {}); return [one, out];
 }
 let turn = 0;
 async function go(p, auto) { // পাতা ওল্টানো
   if (!auto && held) { run++; wake?.(); playing = held = false; say(''); face(); } // থামিয়ে পাতা বদলালে নতুন করে শুরু
   p = Math.max(1, Math.min(M.PAGES, p)); const me = ++turn, dir = p > page ? 1 : -1, first = !page; page = p; P.p = p; if (free) keep(); U.pg.value = p; U.su.value = String(M.ayahs(p)[0].s); U.ju.value = String(M.juzOf(p)); U.nx.disabled = p === M.PAGES; U.pv.disabled = p === 1;
   const slow = setTimeout(() => { if (me === turn && box) { U.txt.replaceChildren(h('p', { class: 'mwait' }, t('tiLoad'))); } }, 250); let el;
-  try { el = await M.draw(p); } catch { clearTimeout(slow); if (me !== turn || !box) return; const xs = sel.length ? sel : M.ayahs(p); U.txt.replaceChildren(h('div', { class: 'mwait' }, h('p', {}, t('muNet')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => showList(xs) }, t('muText')), h('button', { type: 'button', class: 'main', onclick: () => go(p) }, t('muRetry'))))); return; }
+  try { el = wordy() ? await sheetOf(p) : await M.draw(p); } catch { clearTimeout(slow); if (me !== turn || !box) return; const xs = sel.length ? sel : M.ayahs(p); U.txt.replaceChildren(h('div', { class: 'mwait' }, h('p', {}, t('muNet')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => showList(xs) }, t('muText')), h('button', { type: 'button', class: 'main', onclick: () => go(p) }, t('muRetry'))))); return; }
   clearTimeout(slow); if (me !== turn || !box) return; if (!first) el.classList.add(dir > 0 ? 'fwd' : 'bwd'); U.txt.replaceChildren(el); M.fit(el);
   if (!auto && !playing) { const here = sel.map((x, i) => [M.pageOf(x.s, x.v), i]).find(x => x[0] === p); free = !here; list = here ? sel : M.ayahs(p); at = here ? here[1] : 0; }
   if (mode === 'hifz') veil(cover); fillBn(); shine(); for (const q of [p + 1, p - 1]) if (q >= 1 && q <= M.PAGES && !navigator.connection?.saveData) M.font(q).catch(() => {});
@@ -162,13 +181,14 @@ export async function mushaf(xs, from, push) { // xs: রঙিন করার 
   U.txt = h('div', { class: 'ttxt pgbox', onclick: tapWord }); touchWords(U.txt); swipes(U.txt); holds(U.txt);
   U.bl = h('div', { class: 'mbl' }); const grow = btn('chevu', t('bnMore'), () => { const b = U.bn.classList.toggle('big'); grow.setAttribute('aria-expanded', String(b)); setTimeout(() => { refit(); nowBn(); }, 320); }, { class: 'ib mbig', 'aria-expanded': 'false' }); U.bn = h('div', { class: 'mbn', hidden: true }, U.bl, grow);
   U.bb = h('button', { type: 'button', class: 'bnb', 'aria-pressed': 'false', 'aria-label': t('bnMode'), onclick: () => { P.b = !P.b; const p = P.p; if (!free) P.p = P0; keep(); P.p = p; fillBn(); requestAnimationFrame(refit); } }, t('bnBtn')); const P0 = P.p;
+  U.wb = h('button', { type: 'button', class: 'bnb wbb', 'aria-label': t('wbMode'), onclick: () => { P.w = !P.w; const p = P.p; if (!free) P.p = P0; keep(); P.p = p; wbFace(); go(page, true); } }, t('wbBtn')); wbFace();
   U.su = h('select', { id: 'mu-s', onchange: e => jump(M.pageOf(+e.target.value, 0)) }, Array.from({ length: 114 }, (_, i) => h('option', { value: String(i) }, `${num(i + 1)}. ${lang() === 'ar' ? Q.arName(i) : lang() === 'en' ? Q.enName(i) : Q.nameOf(i)}`)));
   U.ju = h('select', { id: 'mu-j', onchange: e => jump(M.juzPage(+e.target.value)) }, Array.from({ length: 30 }, (_, i) => h('option', { value: String(i + 1) }, num(i + 1)))); U.pg = h('input', { id: 'mu-p', type: 'number', inputmode: 'numeric', min: '1', max: String(M.PAGES), onchange: e => { const p = parseInt(e.target.value, 10); if (p >= 1 && p <= M.PAGES) jump(p); else e.target.value = page; } });
   U.set.prepend(lab('muSura', U.su), lab('muPage', U.pg), lab('muJuz', U.ju)); U.set.append(h('p', { class: 'mcredit' }, t('muSrc')));
   const shut = () => history.state?.m ? history.back() : close(), gear = btn('settings', t('settings'), () => { U.set.hidden = !U.set.hidden; gear.setAttribute('aria-expanded', String(!U.set.hidden)); }, { 'aria-expanded': 'false', class: 'ib tgear' });
   U.mk = h('button', { type: 'button', class: 'mkb', hidden: true, onclick: () => { const m = mode === 'hifz' ? 'hifz' : 'khatm'; Hf.mark(page, m); if (m === 'khatm' && page < M.PAGES && !playing) go(page + 1); } }); mkFace();
   U.nx = btn('chevl', t('muNext'), () => jumpKeep(1)); U.pv = btn('chevr', t('muPrev'), () => jumpKeep(-1)); const jumpKeep = d => go(page + d);
-  box = h('div', { id: 'tilabox', class: 'mus' }, h('div', { class: 'tscrim', onclick: shut }), h('section', { id: 'tilawat', 'data-mode': 'hear', 'aria-label': t('mushaf') }, h('header', {}, btn('x', t('close'), shut), U.seg, gear), U.set, U.txt, U.bn, h('footer', { dir: 'ltr' }, U.hide, U.nx, h('div', { class: 'tctl' }, U.say, U.bb, U.play, U.mk), U.pv)));
+  box = h('div', { id: 'tilabox', class: 'mus' }, h('div', { class: 'tscrim', onclick: shut }), h('section', { id: 'tilawat', 'data-mode': 'hear', 'aria-label': t('mushaf') }, h('header', {}, btn('x', t('close'), shut), U.seg, gear), U.set, U.txt, U.bn, h('footer', { dir: 'ltr' }, U.hide, U.nx, h('div', { class: 'tctl' }, U.say, U.bb, U.play, U.wb, U.mk), U.pv)));
   document.getElementById('toasts')?.replaceChildren(); document.body.append(box); document.body.classList.add('tila'); face(); addEventListener('keydown', esc, true); addEventListener('keydown', keys, true); addEventListener('resize', refit);
   if (!xs || push) try { history.pushState({ m: 1 }, ''); } catch {}
   try { if (!localStorage.getItem('ilm-bn-hint')) { localStorage.setItem('ilm-bn-hint', '1'); toast(t('bnHint'), null, null, 7000); } } catch {}

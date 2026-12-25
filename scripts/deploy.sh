@@ -30,9 +30,15 @@ $W deploy -c $CFG --var SHARE_HOST:$SHARE
 if [ -n "${GOOGLE_CLIENT_ID:-}" ] && [ -n "${GOOGLE_CLIENT_SECRET:-}" ]; then
   node -e 'process.stdout.write(JSON.stringify({GOOGLE_CLIENT_ID:process.env.GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET:process.env.GOOGLE_CLIENT_SECRET}))' | $W secret bulk -c $CFG
 fi
+# শব্দার্থের চাবি (Quran Foundation): ঠিক Production জোড়া কি না আগে দেখা হয়, ভুল হলে পুরনোটিই থাকে
+if [ -n "${QF_CLIENT_ID:-}" ] && [ -n "${QF_CLIENT_SECRET:-}" ]; then
+  QC=$(curl -s -o /dev/null -w '%{http_code}' -u "$QF_CLIENT_ID:$QF_CLIENT_SECRET" -d 'grant_type=client_credentials&scope=content.sync.read' https://oauth2.quran.foundation/oauth2/token)
+  if [ "$QC" = 200 ]; then node -e 'process.stdout.write(JSON.stringify({QF_CLIENT_ID:process.env.QF_CLIENT_ID,QF_CLIENT_SECRET:process.env.QF_CLIENT_SECRET}))' | $W secret bulk -c $CFG; echo "শব্দার্থের চাবি ঠিক আছে"; else echo "::warning::Quran Foundation-এর Production চাবি মেলেনি ($QC)"; fi
+fi
 # লাইভ সাইট সত্যিই উত্তর দিচ্ছে কি না
 U=https://notes.ilmchat-com.workers.dev
 for i in $(seq 20); do R=$(curl -s "$U/api/me" || true); case "$R" in '{"me":null'*) break;; esac; sleep 5; done
 echo "api: $R"; case "$R" in '{"me":null'*) ;; *) echo "সার্ভার ঠিকমতো উত্তর দেয়নি"; exit 1;; esac
 curl -sf "$U/" | grep -q 'ইলম দফতর' && echo "লাইভ: $U"
+curl -s --max-time 90 "$U/api/wbw" -o /tmp/wbw.json -w "শব্দার্থ: %{http_code} %{size_download}\n" || true
 [ -z "$SHARE" ] || { for i in $(seq 12); do curl -sf "https://$SHARE/" | grep -q 'ইলম দফতর' && { echo "শেয়ার লাইভ: https://$SHARE"; exit 0; }; sleep 5; done; echo "::warning::শেয়ারের ঠিকানা এখনো উত্তর দিচ্ছে না"; }

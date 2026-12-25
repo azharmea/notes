@@ -1,0 +1,5 @@
+// নকল শব্দার্থ: আসলটির মতোই গঠন ও গোনা, অর্থের জায়গায় "সূরা:আয়াত:শব্দ" যাতে এক ঘর সরলেও ধরা পড়ে
+import fs from 'node:fs';
+const J = { '2:181': 1, '8:6': 1, '13:37': 1, '37:130': 1 }, P = { '15:7': 1, '27:20': 1, '36:22': 1, '37:164': 1, '41:47': 1 };
+export const S = JSON.parse(fs.readFileSync(new URL('../static/quran-2.json', import.meta.url))).a.map((s, i) => s.map((x, v) => { const k = `${i + 1}:${v + 1}`, n = x.replace(/۞\s*/, '').trim().split(/\s+/).length - (J[k] || 0) + (P[k] || 0); return Array.from({ length: n }, (_, j) => `অর্থ ${k}:${j + 1}`); }));
+export const records = () => { let id = 0; const R = S.flatMap((s, i) => s.flatMap((a, v) => [...a.map((text, j) => ({ id: ++id, resource_content_id: 99, word_id: id, language_id: 20, language_name: 'bengali', text, priority: 1, updated_at: '2019-04-05T02:08:54.734Z', resource_id: 99, verse_key: `${i + 1}:${v + 1}`, position: j + 1, char_type_name: 'word' })), { id: ++id, text: `(${v + 1})`, verse_key: `${i + 1}:${v + 1}`, position: a.length + 1, char_type_name: 'end' }])); return [...R, { id: 1, text: 'রাসূলগণ', verse_key: null, position: null, char_type_name: null }]; };

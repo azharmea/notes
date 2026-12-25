@@ -7,6 +7,7 @@ import { routes as share, view } from './share.js';
 import { nightly } from './backup.js';
 import { tilawat } from './tilawat.js';
 import { mushaf } from './mushaf.js';
+import { wbw, weekly } from './qf.js';
 const routes = { ...auth, ...sync, ...pay, ...share };
 
 export default {
@@ -25,6 +26,7 @@ export default {
       }
       let r;
       if (path.startsWith('mushaf/') && req.method === 'GET') return await mushaf(env, req, ctx, path.slice(7));
+      if (path === 'wbw' && req.method === 'GET') return await wbw(env, req);
       if (path.startsWith('tilawat/') && req.method === 'GET') return await tilawat(env, req, ctx, path.slice(8));
       if (path.startsWith('asset/') && /^(GET|POST)$/.test(req.method)) r = await asset(env, req, path.slice(6));
       else {
@@ -42,6 +44,6 @@ export default {
   async scheduled(_, env) { // রোজকার পরিষ্কার ও ব্যাকআপ
     const now = Date.now();
     await env.DB.batch([env.DB.prepare('DELETE FROM limits WHERE until<?').bind(now), env.DB.prepare('DELETE FROM codes WHERE expires<?').bind(now), env.DB.prepare('DELETE FROM sessions WHERE seen<?').bind(now - 400 * 864e5)]);
-    await nightly(env);
+    await nightly(env); await weekly(env);
   },
 };
