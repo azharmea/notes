@@ -41,4 +41,5 @@ for i in $(seq 20); do R=$(curl -s "$U/api/me" || true); case "$R" in '{"me":nul
 echo "api: $R"; case "$R" in '{"me":null'*) ;; *) echo "সার্ভার ঠিকমতো উত্তর দেয়নি"; exit 1;; esac
 curl -sf "$U/" | grep -q 'ইলম দফতর' && echo "লাইভ: $U"
 curl -s --max-time 90 "$U/api/wbw" -o /tmp/wbw.json -w "শব্দার্থ: %{http_code} %{size_download}\n" || true
+for k in ik ab fm; do curl -s --max-time 150 "$U/api/tafsir/$k/2" -o /tmp/tf.json -w "তাফসির $k: %{http_code} %{size_download}\n" || true; done
 [ -z "$SHARE" ] || { for i in $(seq 12); do curl -sf "https://$SHARE/" | grep -q 'ইলম দফতর' && { echo "শেয়ার লাইভ: https://$SHARE"; exit 0; }; sleep 5; done; echo "::warning::শেয়ারের ঠিকানা এখনো উত্তর দিচ্ছে না"; }

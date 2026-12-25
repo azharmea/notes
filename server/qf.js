@@ -14,11 +14,14 @@ export async function collect(stream) {
   for (const s of S) { if (!s.length) throw new Error('qf sura'); for (let v = 0; v < s.length; v++) { if (!s[v]) throw new Error('qf verse'); for (let i = 0; i < s[v].length; i++) if (s[v][i] == null) throw new Error('qf word'); } }
   if (n < MIN || S.reduce((a, s) => a + s.length, 0) !== 6236) throw new Error('qf count ' + n); return { n, S };
 }
+export async function enter(env) { // চাবি দিয়ে এক ঘণ্টার পাস
+  const t = await fetch((env.QF_AUTH || 'https://oauth2.quran.foundation') + '/oauth2/token', { method: 'POST', signal: AbortSignal.timeout(20000), headers: { authorization: 'Basic ' + btoa(env.QF_CLIENT_ID + ':' + env.QF_CLIENT_SECRET), 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials&scope=content.sync.read' });
+  if (!t.ok) throw new Error('qf token ' + t.status); return (await t.json()).access_token;
+}
+export const api = (env, token, res, etag) => fetch((env.QF_API || 'https://apis.quran.foundation/content/api/v4') + '/resources/snapshots/' + res, { signal: AbortSignal.timeout(90000), headers: { 'x-auth-token': token, 'x-client-id': env.QF_CLIENT_ID, ...(etag ? { 'if-none-match': etag } : {}) } });
 export async function refresh(env) {
   if (!env.QF_CLIENT_ID || !env.QF_CLIENT_SECRET) return false; const old = await state(env), have = old.etag && await env.FILES.head(KEY);
-  const t = await fetch((env.QF_AUTH || 'https://oauth2.quran.foundation') + '/oauth2/token', { method: 'POST', signal: AbortSignal.timeout(20000), headers: { authorization: 'Basic ' + btoa(env.QF_CLIENT_ID + ':' + env.QF_CLIENT_SECRET), 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials&scope=content.sync.read' });
-  if (!t.ok) throw new Error('qf token ' + t.status); const { access_token } = await t.json();
-  const r = await fetch((env.QF_API || 'https://apis.quran.foundation/content/api/v4') + '/resources/snapshots/' + RES, { signal: AbortSignal.timeout(60000), headers: { 'x-auth-token': access_token, 'x-client-id': env.QF_CLIENT_ID, ...(have ? { 'if-none-match': old.etag } : {}) } });
+  const r = await api(env, await enter(env), RES, have ? old.etag : '');
   if (r.status === 304 && have) { await save(env, { ...old, at: Date.now() }); return true; }
   if (r.status === 404 || r.status === 410) { await env.FILES.delete(KEY); await save(env, { gone: 1, at: Date.now() }); return false; } // তারা তুলে নিলে আমরাও রাখি না
   if (!r.ok) throw new Error('qf snapshot ' + r.status);

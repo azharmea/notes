@@ -1,0 +1,6 @@
+// নকল তাফসির: আসলটির গঠন; প্রতিটি লেখায় নিজের আয়াতের নম্বর, যাতে এক ঘর সরলেও ধরা পড়ে
+import { S } from './wbw-mock.mjs';
+const N = S.map(s => s.length), at = []; N.forEach((n, s) => { for (let v = 1; v <= n; v++) at.push([s + 1, v]); });
+// ik: ৩ আয়াতের দল, শুধু প্রথম আয়াতে লেখা; ab: প্রতি আয়াতে; fm: ৪ আয়াতের দল, লেখা দ্বিতীয় আয়াতে, দল সূরা পেরোতে পারে
+export const records = k => { const out = [], g = { ik: 3, ab: 1, fm: 4 }[k]; for (let i = 0; i < 6236; i += g) { const a = i + 1, b = Math.min(6236, i + g), put = Math.min(b, a + (k === 'fm' ? 1 : 0)); for (let j = a; j <= b; j++) { if (k === 'ik' && j !== a) continue; const [s, v] = at[j - 1]; out.push({ id: j, resource_content_id: 1, verse_id: j, verse_key: `${s}:${v}`, chapter_id: s, verse_number: v, start_verse_id: a, end_verse_id: b, text: j === put ? `<p><b>${k} ${a}-${b}</b> লেখা {বন্ধনী} "উদ্ধৃতি" \\ শেষ</p><p class='arabic uthmani'>بسم الله</p>` : '' }); } } return out; };
+export const rows = (k, sura) => { const lo = N.slice(0, sura - 1).reduce((a, x) => a + x, 0), hi = lo + N[sura - 1]; return records(k).filter(r => r.text && r.start_verse_id <= hi && r.end_verse_id > lo).map(r => [Math.max(r.start_verse_id, lo + 1) - lo, Math.min(r.end_verse_id, hi) - lo, r.text]); };

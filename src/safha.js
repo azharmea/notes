@@ -36,8 +36,7 @@ let box = null, rail, bar, page = 1, U = {}, hideT = 0, lock = null, busy = fals
 export const isOpen = () => !!box;
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const awake = async () => { try { if (box && !document.hidden) lock = await navigator.wakeLock?.request('screen'); } catch {} };
-const full = on => { if (N.app) { try { if (typeof N.app.full === 'function') N.call('full', on); } catch {} return; } // ব্রাউজার: iPhone-এ এই সুবিধা নেই, তখন যতটুকু জায়গা আছে পুরোটাই পাতা
-  try { on ? document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}) : document.fullscreenElement && document.exitFullscreen().catch(() => {}); } catch {} };
+const full = N.full;
 export function close() {
   if (!box) return; clearTimeout(hideT); box.remove(); box = null; document.body.classList.remove('safha'); removeEventListener('keydown', keys, true); removeEventListener('resize', refit); document.removeEventListener('visibilitychange', awake); try { lock?.release(); } catch {} lock = null; full(false); dispatchEvent(new Event('ilm-read'));
 }

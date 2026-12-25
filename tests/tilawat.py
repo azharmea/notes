@@ -1,6 +1,7 @@
 # মুসহাফের পাতা, তিলাওয়াত, মশক, হিফজ; কম্পিউটার ও ফোনে। আওয়াজ নকল; পাতার ফন্ট আসল (MUSHAF_DIR, দেখুন data/make-mushaf.py)
 import subprocess,time,sys,json,os
 from playwright.sync_api import sync_playwright
+from pan import wrap
 bad=[]; errs=[]; ALL='--all' in sys.argv
 def ok(c,m):
     print('ok  ' if c else 'FAIL',m)
@@ -11,7 +12,7 @@ try:
   with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--autoplay-policy=user-gesture-required'])
     for phone in (0,1):
-        c=b.new_context(**({'viewport':{'width':360,'height':660},'device_scale_factor':2.5,'has_touch':True,'is_mobile':True} if phone else {'viewport':{'width':1280,'height':860}})); q=c.new_page(); req=[]
+        c=b.new_context(**({'viewport':{'width':360,'height':660},'device_scale_factor':2.5,'has_touch':True,'is_mobile':True} if phone else {'viewport':{'width':1280,'height':860}})); q=wrap(c.new_page()); req=[]
         q.on('pageerror',lambda e:errs.append(str(e))); q.on('console',lambda m:errs.append(m.text) if m.type=='error' and '404' not in m.text and 'ERR_INTERNET' not in m.text and '502' not in m.text else None); q.on('request',lambda r:req.append(r.url.split('/tilawat/')[-1]) if '/tilawat/' in r.url else None)
         n='ফোন: ' if phone else 'কম্পিউটার: '; tap=(lambda s:q.tap(s)) if phone else (lambda s:q.click(s)); lab=lambda:q.get_attribute('.tplay','aria-label'); pg=lambda:int(q.get_attribute('.mp','data-p')); ay=lambda s,v:f'[data-k="{s-1}:{v-1}"]'
         gear=lambda:q.click('.tgear')
@@ -31,7 +32,7 @@ try:
         q.click('text=প্রথম শব্দ রাখো'); ok(H()==W-1,n+'প্রথম শব্দ থাকে'); q.screenshot(path=f'/tmp/s/t{phone}b.png'); q.click('text=সব দেখাও'); ok(H()==0,n+'সব দেখা যায়')
         if not phone:
             B=[q.locator(ay(2,255)+f'.tw >> nth={i}').bounding_box() for i in (6,8)]; y=B[0]['y']+B[0]['height']/2; q.mouse.move(B[0]['x']+B[0]['width']/2,y); q.mouse.down(); q.mouse.move(B[1]['x']+4,y,steps=20); q.mouse.up(); ok(H()==3 and pg()==42,n+f'টেনে নিলে একসাথে ঢাকে ({H()})')
-        q.click('[aria-label="পরের পাতা"]'); q.wait_for_timeout(400); q.click('text=সব ঢাকো'); ok(H()==q.locator('.tw').count()>90,n+'অন্য পাতায় পুরো পাতা ঢাকে'); q.click('#tilawat header .ib >> nth=0'); q.wait_for_timeout(200); ok(q.locator('#tilawat').count()==0 and q.inner_text('.prose')==doc,n+'নোটের লেখা অক্ষত')
+        q.click('[aria-label="পরের পাতা"]'); q.wait_for_timeout(400); q.click('text=সব ঢাকো'); ok(H()==q.locator('.tw').count()>90,n+'অন্য পাতায় পুরো পাতা ঢাকে'); q.click('.mexit'); q.wait_for_timeout(200); ok(q.locator('#tilawat').count()==0 and q.inner_text('.prose')==doc,n+'নোটের লেখা অক্ষত')
         q.locator('.prose blockquote').nth(1).scroll_into_view_if_needed(); tap('.prose blockquote >> nth=1'); q.wait_for_selector('.mp'); q.wait_for_timeout(300); req.clear(); q.screenshot(path=f'/tmp/s/t{phone}c.png'); q.click('[data-m=mashq]'); q.click('.tplay'); q.wait_for_timeout(900); ok(pg()==604 and q.inner_text('.tsay')=='এবার আপনি পড়ুন',n+'মশকে পড়ার সময় দেয়'); ok(q.evaluate('document.documentElement.scrollWidth')<=(360 if phone else 1280),n+'উপচায় না'); q.click('[data-m=hear]'); req.clear(); q.click('.tplay'); q.wait_for_timeout(2700); ok(req[-1:]==['husary/112003.mp3'] and lab()=='চালাও',n+'কয়েক আয়াত পরপর '+str(req))
         c.set_offline(True); r0=len(req); q.click('.tplay'); q.wait_for_timeout(500); ok('নেই' not in q.inner_text('.tsay') and len(req)==r0,n+'শোনা আয়াত নেট ছাড়াও বাজে'); q.wait_for_timeout(2300); gear(); q.fill('#mu-p','300'); q.press('#mu-p','Tab'); q.wait_for_selector('.mwait .main'); ok('নেট লাগবে' in q.inner_text('.mwait'),n+'পাতা না থাকলে বুঝিয়ে বলে'); q.click('text=লেখা দেখো'); q.wait_for_selector('.ta'); ok(q.locator('.ta').count()==3,n+'বদলে সাধারণ লেখা'); c.set_offline(False)
         if phone:

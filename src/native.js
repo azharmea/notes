@@ -2,6 +2,9 @@
 export const app = typeof window !== 'undefined' && window.IlmApp && / IlmDaftarApp\//.test(navigator.userAgent) ? window.IlmApp : null;
 export const info = () => { try { return JSON.parse(app.info()); } catch { return {}; } };
 export const call = (f, ...a) => app[f](...a);
+// পুরো পর্দা: উপরের ঘড়ির সারি আর নিচের বোতামও লুকায়। iPhone-এর ব্রাউজারে এই সুবিধা নেই, তখন যতটুকু জায়গা আছে পুরোটাই পাতা
+export const full = on => { if (app) { try { if (typeof app.full === 'function') call('full', on); } catch {} return; }
+  try { on ? document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}) : document.fullscreenElement && document.exitFullscreen().catch(() => {}); } catch {} };
 // Android থেকে উত্তর আসে 'ilm-app' ঘটনায়: { k, v }
 export const wait = (f, k, ...a) => new Promise(ok => { const on = e => { if (e.detail?.k !== k) return; removeEventListener('ilm-app', on); ok(e.detail.v); }; addEventListener('ilm-app', on); app[f](...a); });
 

@@ -1,10 +1,10 @@
 {
   "name": "ilm-daftar",
-  "version": "2.5.1",
+  "version": "2.6.0",
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node tests/unit.mjs && node tests/salat.mjs && node tests/safha.mjs && node tests/wbw.mjs",
+    "test": "node tests/unit.mjs && node tests/salat.mjs && node tests/safha.mjs && node tests/wbw.mjs && node tests/tafsir.mjs",
     "build": "node build.mjs"
   },
   "keywords": [],
