@@ -3,7 +3,7 @@
 name: apk
 on:
   push:
-    branches: [main, apk-test]
+    branches: [main]
     paths: ['android/**', '.github/workflows/apk.yml']
   workflow_dispatch:
 permissions: { contents: write, actions: write }
@@ -18,6 +18,12 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: web files # সাইটের মতো একই বিল্ড, যাতে ফাইলের নামও এক থাকে
+        run: |
+          touch static/ilm-daftar.apk && npm run build && rm static/ilm-daftar.apk && node android/bundle.mjs
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
@@ -25,20 +31,7 @@ jobs:
       - name: trial build
         working-directory: android
         run: gradle assembleDebug --no-daemon -q && ls -l app/build/outputs/apk/debug
-      # সত্যিকারের Android-এ (এমুলেটর) বসিয়ে খুলে দেখা, শুধু apk-test শাখায়
-      - name: kvm
-        if: github.ref_name == 'apk-test'
-        run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: open on android
-        if: github.ref_name == 'apk-test'
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          script: bash android/try.sh
       - name: signing key
-        if: github.ref_name == 'main'
         run: |
           [ -n "$KEYSTORE_PASSWORD" ] || { echo "::warning::KEYSTORE_PASSWORD Secret এখনো দেওয়া হয়নি, তাই সই-করা APK হলো না"; exit 0; }
           [ ${#KEYSTORE_PASSWORD} -ge 12 ] || { echo "::error::পাসওয়ার্ড অন্তত ১২ অক্ষরের দিন"; exit 1; }
@@ -63,5 +56,5 @@ jobs:
       - name: release
         if: env.FP != ''
         run: |
-          gh release create "apk-1.0.$BUILD_NUMBER" /tmp/out/ilm-daftar.apk /tmp/out/ilm-daftar.aab --target main --latest --title "ইলম দফতর Android 1.0.$BUILD_NUMBER" --notes "ilm-daftar.apk ফোনে বসানোর জন্য, ilm-daftar.aab Play Store-এর জন্য। SHA-256: $FP"
+          gh release create "apk-2.0.$BUILD_NUMBER" /tmp/out/ilm-daftar.apk /tmp/out/ilm-daftar.aab --target main --latest --title "ইলম দফতর Android 2.0.$BUILD_NUMBER" --notes "ilm-daftar.apk ফোনে বসানোর জন্য, ilm-daftar.aab Play Store-এর জন্য। SHA-256: $FP"
           gh workflow run deploy.yml --ref main

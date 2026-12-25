@@ -2,3 +2,5 @@ build/
 app/build/
 .gradle/
 local.properties
+app/src/main/assets/
+app/src/main/java/com/azharmea/ilmdaftar/BuildInfo.java

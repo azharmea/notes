@@ -226,7 +226,7 @@ async function openNote(id, { fresh, stay } = {}) {
   $('page').className = (stay ? '' : 'turn ') + 'k' + (n.color || 0);
   $('page').replaceChildren(bar(n), h('div', { class: 'scroll', id: 'scroll' },
     h('div', { class: 'sheet leaf k' + (n.color || 0) + ' p' + (n.paper || 0), id: 'leaf' }, h('div', { class: 'main-col' },
-      h('textarea', { id: 'title', rows: 1, dir: 'auto', placeholder: t('title'), 'aria-label': t('title'), readOnly: ro, oninput: e => { grow(e.target); touch(); }, onbeforeinput: conjunct, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); S.ed.commands.setTextSelection(1); S.ed.view.focus(); } } }),
+      h('textarea', { id: 'title', rows: 1, dir: 'auto', placeholder: t('title'), 'aria-label': t('title'), readOnly: ro, oninput: e => { const x = e.target, nl = x.value.includes('\n'); if (nl) x.value = x.value.replace(/\s*\n+\s*/g, ' ').trimEnd(); grow(x); touch(); if (nl && !/Paste|Drop/.test(e.inputType)) down(); }, onbeforeinput: conjunct, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); down(); } } }),
       h('div', { id: 'meta', class: 'meta' }), h('div', { id: 'prose' })), h('aside', { id: 'hashiya', 'aria-label': t('sources') }))), ro ? '' : tools());
   $('title').value = v.title || '';
   S.ed = makeEditor({ el: $('prose'), doc: v.doc, editable: !ro, placeholder: t('writeHere'), say: (k, a) => t({ used: 'calcUsed', skipped: 'calcSkip', fix: 'calcFix' }[k]).replace('#', typeof a === 'number' ? num(a) : a), onSlash: c => insertMenu({ getBoundingClientRect: () => ({ left: c.left, right: c.left + 230, top: c.top, bottom: c.bottom }), focus: () => S.ed?.view.focus() }), onChange: () => { touch(); hashiya(); }, onSelect: syncTools, onFiles: addImages, onCite: ro ? () => {} : citeForm }); Tila.listen(S.ed.view);
@@ -286,6 +286,7 @@ async function newNote() {
   S.notes.set(n.id, n); navigator.storage?.persist?.(); draw(); await openNote(n.id, { fresh: true }); tell({ note: n.id });
 }
 // শিরোনামের ঘরেও একই যুক্তাক্ষর-সমাধান (editor.js-এর Conjunct দেখুন)
+const down = () => { S.ed.commands.setTextSelection(1); S.ed.view.focus(); }; // শিরোনামে Enter: লেখায় নামো (ফোনের কিবোর্ড কখনো keydown দেয় না)
 function conjunct(e) {
   const el = e.target, i = el.selectionStart, x = e.data; if (e.isComposing || e.inputType !== 'insertText' || !x) return;
   const open = el.value.slice(i - 2, i) === HAS + GAP, gap = x.endsWith(HAS) && BN.test(el.value[el.selectionEnd] || ''); if (!open && !gap) return;
