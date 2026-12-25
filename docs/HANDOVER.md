@@ -6,6 +6,7 @@
 | কী | কোথায় |
 |---|---|
 | অ্যাপ | https://notes.ilmchat.com |
+| পরিচিতি ও নামানোর সাইট | https://daftar.ilmchat.com (কোড: github.com/azharmea/ilmdafrar, Cloudflare Pages প্রজেক্ট `daftarilmchat`) |
 | অ্যাডমিন | https://notes.ilmchat.com/admin (শুধু azharmea@gmail.com) |
 | APK নামানো | https://notes.ilmchat.com/ilm-daftar.apk |
 | প্রাইভেসি | https://notes.ilmchat.com/privacy |
