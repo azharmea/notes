@@ -1,7 +1,7 @@
 # আয়াত খোঁজা ও বসানো: নম্বর, নাম, বাংলা অর্থের অংশ; বসা আরবি ডাটার সাথে হুবহু
 import subprocess,time,sys,json
 from playwright.sync_api import sync_playwright
-D=json.load(open('static/quran-1.json')); bad=[]
+D=json.load(open('static/quran-2.json')); bad=[]
 srv=subprocess.Popen(['node','tests/serve.mjs']); time.sleep(1)
 try:
   with sync_playwright() as p:

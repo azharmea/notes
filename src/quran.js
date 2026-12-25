@@ -1,9 +1,9 @@
 // কুরআনের আয়াত খোঁজা: নম্বর, সূরার নাম, বাংলা অর্থের অংশ বা আরবির অংশ দিয়ে। নেট ছাড়াও চলে।
-// এখানে কোনো AI নেই: যা দেখানো হয় তা হুবহু static/quran-1.json থেকে।
+// এখানে কোনো AI নেই: যা দেখানো হয় তা হুবহু static/quran-2.json থেকে।
 import { foldText, words, distance } from './search.js';
 
 let Q = null, IX = null, job = null;
-export const load = () => job ??= fetch('quran-1.json').then(r => { if (!r.ok) throw new Error('quran'); return r.json(); }).then(d => { use(d); return d; }).catch(e => { job = null; throw e; });
+export const load = () => job ??= fetch('quran-2.json').then(r => { if (!r.ok) throw new Error('quran'); return r.json(); }).then(d => { use(d); return d; }).catch(e => { job = null; throw e; });
 const AR = /[\u0600-\u06ff]/, BN = /[\u0980-\u09ff]/;
 // বাংলা শব্দের শেষের বিভক্তি বাদ: "সালাতের", "সালাতকে" → "সালাত" (fold-এর পরের রূপে)
 const TAIL = /(সমুহের|সমুহে|সমুহ|গুলোকে|গুলোর|গুলো|গুলি|দেরকে|দের|কেই|কে|তেই|তে|েরই|ের|েই|ে|রা|টির|টি|টা|র|ও|ই)$/;

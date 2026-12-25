@@ -31,7 +31,7 @@ try:
         g.fill('#q','ঢঢঢঢঢঢ'); g.wait_for_timeout(300); ok(g.locator('.none').count()==1,n+'না পেলে বলে'); g.fill('#q',''); g.wait_for_timeout(300)
         ok(g.evaluate('document.documentElement.scrollWidth')<=w,n+'আড়াআড়ি উপচায় না'); g.click('#new'); g.wait_for_selector('#title:focus'); ok(True,n+'এখান থেকেও নতুন নোট'); c.close()
     # তথ্য না নামলে
-    c=b.new_context(viewport={'width':412,'height':750},service_workers='block'); g=c.new_page(); g.route('**/quran-1.json',lambda r:r.abort()); g.goto('http://localhost:8123/'); g.wait_for_selector('.row'); g.click('#dock >> text=কুরআন'); g.wait_for_timeout(600); ok(g.locator('.none .main').count()==1,'নেট না থাকলে জানায়'); g.unroute('**/quran-1.json'); g.click('.none .main'); g.wait_for_selector('.suras'); ok(True,'আবার চাপলে আসে')
+    c=b.new_context(viewport={'width':412,'height':750},service_workers='block'); g=c.new_page(); g.route('**/quran-2.json',lambda r:r.abort()); g.goto('http://localhost:8123/'); g.wait_for_selector('.row'); g.click('#dock >> text=কুরআন'); g.wait_for_timeout(600); ok(g.locator('.none .main').count()==1,'নেট না থাকলে জানায়'); g.unroute('**/quran-2.json'); g.click('.none .main'); g.wait_for_selector('.suras'); ok(True,'আবার চাপলে আসে')
     ok(not errs,'কনসোলে ত্রুটি নেই '+str(errs[:3])); b.close()
 finally: srv.kill()
 print('BAD',bad) if bad else print('সব ঠিক'); raise SystemExit(bool(bad))

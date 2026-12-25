@@ -4,7 +4,7 @@ import { Bad, settings, quota, text, limit } from './util.js';
 import { who } from './auth.js';
 import { drop } from './share.js';
 
-const KINDS = new Set(['note', 'folder', 'vault']), BIG = 800e3, MAX = 24e6;
+const KINDS = new Set(['note', 'folder', 'vault', 'quran']), BIG = 800e3, MAX = 24e6;
 const okId = v => { if (typeof v !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(v)) throw new Bad('input'); return v; };
 const bytes = s => new TextEncoder().encode(s).length;
 export const load = async (env, r) => { if (!r.file) return r.data; const o = await env.FILES.get(r.file); return o ? o.text() : null; };

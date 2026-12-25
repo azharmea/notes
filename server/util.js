@@ -25,6 +25,7 @@ export async function limit(env, k, max, secs) {
 export const text = (v, max, min = 0) => { if (typeof v !== 'string') throw new Bad('input'); v = v.normalize('NFC').trim(); if (v.length < min || v.length > max) throw new Bad('input'); return v; };
 export const DEFAULTS = {
   freeMB: 100, paidMB: 10240, bkash: '', nagad: '', bank: '', hijri: { BD: -1, SA: 0, IN: -1, PK: -1 },
+  eds: [], // সবার জন্য চালু মুসহাফ (ip15, ip16)। খালি থাকলে শুধু অ্যাডমিন দেখেন
 };
 // মেয়াদের তালিকা একটাই; দাম সেটিংসে। months 0 = আজীবন
 export const PLANS = [['m1', 1], ['m6', 6], ['y1', 12], ['y2', 24], ['life', 0]];

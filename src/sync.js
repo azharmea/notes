@@ -1,5 +1,6 @@
 // সিঙ্ক ইঞ্জিন। নিয়ম: আগে সার্ভার থেকে আনা, তারপর নিজের বদল পাঠানো।
 // কোনটি পাঠানো বাকি তা আলাদা করে মনে রাখতে হয় না: নোটের rev আর শেষ সিঙ্কের lrev আলাদা হলেই বাকি।
+import { merge, forget } from './hifz.js';
 import * as db from './db.js';
 import * as C from './crypto.js';
 import { cleanNote } from './export.js';
@@ -32,6 +33,7 @@ export const include = id => { wanted.add(id); gen++; };
 const untouched = n => n.id === 'welcome' && n.rev <= 1 && !wanted.has(n.id);
 const dirty = (x, s) => !s || s.gone || s.lrev !== x.rev;
 const pack = n => ({ title: n.title, doc: n.doc, enc: n.enc, folder: n.folder, tags: n.tags, color: n.color, ...(n.paper && { paper: n.paper }), ...(n.tpl && { tpl: n.tpl }), ...(n.mold && { mold: true }), pin: n.pin, created: n.created, updated: n.updated, deleted: n.deleted });
+const strip = q => { const { b, c, cu, k } = q; return { b: Object.fromEntries(Object.entries(b).sort(([x], [y]) => x - y)), c, cu, k }; };
 const alike = (a, b) => JSON.stringify({ ...pack(a), updated: 0 }) === JSON.stringify({ ...pack(b), updated: 0 });
 
 async function applyRemote(it) {
@@ -51,6 +53,10 @@ async function applyRemote(it) {
     const used = (await db.all('notes')).some(n => n.enc) || (await db.all('versions')).some(x => x.enc);
     if (!used) return take();
     await db.put('kv', { vault: v, srev: it.rev }, 'join'); return H.changed({ vault: 1 }); // দুই ডিভাইসে দুই পাসওয়ার্ড: ব্যবহারকারী মেলাবেন
+  }
+  if (it.kind === 'quran') { // হিফজ ও খতম: দুই পাশ মিলিয়ে নেওয়া হয়, কিছু চাপা পড়ে না
+    const mine = await db.get('kv', 'quran'), m = merge(mine, it.data?.quran), same = JSON.stringify(strip(m)) === JSON.stringify(strip(merge(null, it.data?.quran))), rev = (mine?.rev || 0) + 1;
+    await db.put('kv', { ...m, rev }, 'quran'); await db.put('sync', { key, srev: it.rev, lrev: same ? rev : -1 }); forget(); dispatchEvent(new Event('ilm-hifz')); return;
   }
   await H.flush();
   const cur = await db.get('notes', it.id), expect = cur?.rev || 0, d = cur && !untouched(cur) && dirty(cur, s);
@@ -88,6 +94,7 @@ async function waiting() {
   const S = new Map((await db.all('sync')).map(x => [x.key, x])), out = [], join = await db.get('kv', 'join');
   for (const f of await db.all('folders')) { const k = kindKey('folder', f.id), s = S.get(k); if (dirty({ rev: f.rev || 0 }, s)) out.push({ kind: 'folder', id: f.id, base: s?.srev || 0, lrev: f.rev || 0, data: { name: f.name, order: f.order } }); }
   const v = await db.get('kv', 'vault'), vs = S.get('vault:vault'); if (v && !join && dirty({ rev: v.rev || 0 }, vs)) out.push({ kind: 'vault', id: 'vault', base: vs?.srev || 0, lrev: v.rev || 0, data: { vault: v } });
+  const q = await db.get('kv', 'quran'), qs = S.get('quran:me'); if (q && dirty({ rev: q.rev || 0 }, qs)) out.push({ kind: 'quran', id: 'me', base: qs?.srev || 0, lrev: q.rev || 0, data: { quran: strip(q) } });
   const have = new Set();
   for (const n of await db.all('notes')) { have.add(n.id); const s = S.get(kindKey('note', n.id)); if (!untouched(n) && !(n.enc && join) && dirty(n, s)) out.push({ kind: 'note', id: n.id, base: s?.srev || 0, lrev: n.rev, data: pack(n), shots: n.assets }); }
   for (const s of S.values()) if (s.gone && !s.done) { const [kind, id] = s.key.split(/:(.*)/s); if (kind !== 'note' || !have.has(id)) out.push({ kind, id, base: s.srev, gone: 1 }); }

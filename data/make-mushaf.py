@@ -3,7 +3,7 @@
 # দুটি স্বাধীন উৎসের প্রতিটি শব্দের চওড়া মেলানো হয়। QUL-এর পাতা ৩৫১-এ ২৪:১৯-এর একটি শব্দ নেই আর পাতা ১৬১-এর ফাইল নষ্ট, তাই এই দুটি quran-qcf4 থেকে
 import json,statistics,collections
 from fontTools.ttLib import TTFont
-D=json.load(open('/home/claude/notes/static/quran-1.json')); pages=[];FQ={}; ALT={161:'QCF4_Hafs_13',351:'QCF4_Hafs_27'}; A=[[0]*len(s) for s in D['a']]; R=[]; q27=TTFont('/tmp/m/q4/package/fonts-woff2/QCF4_Hafs_27_W.woff2'); rub=[]
+D=json.load(open('/home/claude/notes/static/quran-2.json')); pages=[];FQ={}; ALT={161:'QCF4_Hafs_13',351:'QCF4_Hafs_27'}; A=[[0]*len(s) for s in D['a']]; R=[]; q27=TTFont('/tmp/m/q4/package/fonts-woff2/QCF4_Hafs_27_W.woff2'); rub=[]
 for p in range(1,605):
     j=json.load(open(f'/tmp/m/q4/package/pages/{p:03d}.json')); lines=[];first=None;ws=[]
     for l in j['lines']:

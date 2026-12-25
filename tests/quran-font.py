@@ -2,7 +2,7 @@
 import subprocess,time,json,sys
 from playwright.sync_api import sync_playwright
 srv=subprocess.Popen(['node','tests/serve.mjs']); time.sleep(1); bad=[]
-q=json.load(open('static/quran-1.json')); ar=str.maketrans('0123456789','٠١٢٣٤٥٦٧٨٩')
+q=json.load(open('static/quran-2.json')); ar=str.maketrans('0123456789','٠١٢٣٤٥٦٧٨٩')
 vs=[(i+1,j+1,v+' ﴿'+str(j+1).translate(ar)+'﴾') for i,s in enumerate(q['a']) for j,v in enumerate(s)]
 if len(sys.argv)>1: vs=[(0,i,x) for i,x in enumerate(sys.argv[1:])]
 with sync_playwright() as p:
