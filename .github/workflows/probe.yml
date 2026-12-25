@@ -1,10 +1,11 @@
-name: qf-probe
+name: probe
 on: { push: { branches: [qf-probe] } }
 permissions: { contents: read }
 jobs:
   p:
     runs-on: ubuntu-latest
-    env: { QF_CLIENT_ID: "${{ secrets.QF_CLIENT_ID }}", QF_CLIENT_SECRET: "${{ secrets.QF_CLIENT_SECRET }}" }
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - run: node probe.mjs
+      - run: sudo apt-get install -y -q ffmpeg >/dev/null; pip install -q torch --index-url https://download.pytorch.org/whl/cpu; pip install -q transformers soundfile requests numpy
+      - run: python3 probe.py
