@@ -1,4 +1,6 @@
 // ইলম দফতর: মূল অ্যাপ। বাম দিকে ভাণ্ডার, মাঝে তালিকা, ডানে লেখার পাতা ও হাশিয়া (উৎস)।
+import * as Salat from './salat.js';
+import * as N from './native.js';
 import * as db from './db.js';
 import * as C from './crypto.js';
 import { shrink } from './image.js';
@@ -104,6 +106,7 @@ function drawSide() {
   $('who').replaceChildren(framed() ? '' : A.badge()); const at = { all: 0, kitab: 1, book: 1, quran: 2, secret: 3 }[v.type] ?? 0; $('dock').dataset.at = at; $('dock').querySelectorAll('button').forEach(b => b.dataset.k === String(at) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('side').replaceChildren(
     h('div', { class: 'brand' }, h('span', { class: 'mark' }, icon('logo')), h('strong', {}, t('app'), h('small', {}, t('tagline'))), btn('x', t('close'), () => document.body.classList.remove('drawer'), { class: 'ib only-drawer' })),
+    Salat.strip('nside'),
     h('nav', {},
       item('all', 'notebook', t('all'), ns.length), item('pinned', 'pin', t('pinned'), ns.filter(n => n.pin).length), item('kitab', 'book', t('kitab'), books().length),
       item('quran', 'mushaf', t('quran')),
@@ -496,6 +499,8 @@ function bring() {
   const d = sheet(t('bring'), [h('ol', { class: 'steps' }, [1, 2, 3].map(i => h('li', {}, i === 1 ? [h('a', { href: 'https://takeout.google.com', target: '_blank', rel: 'noopener', dir: 'ltr' }, 'takeout.google.com'), ' ', t('bring1')] : t('bring' + i)))), h('p', {}, t('bringTxt')), say, f, h('div', { class: 'acts' }, go)]);
 }
 
+// Play Store ছাড়া বসানো অ্যাপ নিজে জানে না নতুন APK এসেছে কি না, তাই দিনে একবার দেখা হয়
+async function freshApk() { try { if (Date.now() - (+localStorage.getItem('ilm-apk') || 0) < DAY) return; const r = await fetch('/apk.json', { cache: 'no-store' }); if (!r.ok) return; localStorage.setItem('ilm-apk', Date.now()); if ((await r.json()).code > N.info().code) toast(t('newApk'), t('apkGet'), () => N.call('openUrl', location.origin + '/ilm-daftar.apk'), 30000); } catch {} }
 /* ---------- সেটিংস ও পিন ---------- */
 function apply() {
   const p = S.prefs, r = document.documentElement; setLang(p.lang); r.dataset.size = p.size;
@@ -505,8 +510,8 @@ function apply() {
 async function pref(k, v) { S.prefs = { ...S.prefs, [k]: v }; await db.put('kv', S.prefs, 'prefs'); apply(); await commit(); shell(); draw(); if (S.cur) await openNote(S.cur, { stay: true }); tell({ prefs: 1 }); }
 // ইনস্টল: Chrome-এর প্রস্তাবটি অ্যাপ চালু হওয়ার আগেই আসতে পারে, তাই ফাইলের শুরুতেই ধরা হয় (নিচে)
 const phoneOS = /Android/i.test(navigator.userAgent) ? 'A' : /iPhone|iPad/i.test(navigator.userAgent) ? 'I' : '';
-const drawInst = () => { const e = $('inst'); if (e) e.replaceChildren(!framed() && !matchMedia('(display-mode:standalone)').matches && !navigator.standalone && !installed && (installer || phoneOS) ? h('button', { type: 'button', class: 'instb', onclick: install }, icon('download'), h('span', {}, t('inst'))) : ''); };
-const apk = () => HAS_APK ? h('section', { class: 'apk' }, h('h3', {}, t('apkT')), h('p', {}, t('apkWhy')), h('div', { class: 'acts' }, h('a', { class: 'main', href: '/ilm-daftar.apk', download: 'ilm-daftar.apk' }, t('apkGet')))) : null; // HAS_APK বিল্ডের সময় বসে: ফাইলটি সত্যিই থাকলে তবেই বোতাম
+const drawInst = () => { const e = $('inst'); if (e) e.replaceChildren(!N.app && !framed() && !matchMedia('(display-mode:standalone)').matches && !navigator.standalone && !installed && (installer || phoneOS) ? h('button', { type: 'button', class: 'instb', onclick: install }, icon('download'), h('span', {}, t('inst'))) : ''); };
+const apk = () => HAS_APK && !N.app ? h('section', { class: 'apk' }, h('h3', {}, t('apkT')), h('p', {}, t('apkWhy')), h('div', { class: 'acts' }, h('a', { class: 'main', href: '/ilm-daftar.apk', download: 'ilm-daftar.apk' }, t('apkGet')))) : null; // HAS_APK বিল্ডের সময় বসে: ফাইলটি সত্যিই থাকলে তবেই বোতাম
 async function install() {
   if (installer) { const x = installer; installer = null; x.prompt(); const r = await x.userChoice.catch(() => null); if (r?.outcome === 'accepted') installed = true; drawInst(); return; }
   sheet(t('install'), [phoneOS === 'A' ? apk() : null, h('ol', { class: 'steps' }, (phoneOS === 'I' ? ['instI1', 'instI2', 'instI3'] : ['instA1', 'instA2', 'instA3']).map(k => h('li', {}, t(k)))), h('p', {}, t('instWhy'))].filter(Boolean));
@@ -518,6 +523,7 @@ async function settings() {
     h('section', {}, h('h3', {}, t('language')), seg('lang', Object.entries(LANGS))), h('section', {}, h('h3', {}, t('theme')), seg('theme', ['auto', 'light', 'dark'].map(x => [x, t(x)]))), h('section', {}, h('h3', {}, t('size')), seg('size', ['small', 'medium', 'large'].map(x => [x, t(x)]))),
     h('section', {}, h('h3', {}, t('backup')), h('p', {}, t(Y.account() ? 'backWhy2' : 'backWhy')), h('p', {}, t('last') + ' ' + (S.lastBackup ? when(S.lastBackup, true) : t('never'))), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: restore }, t('backPut')), h('button', { type: 'button', class: 'main', onclick: () => { d.close(); backup(); } }, t('backGet')))),
     h('section', {}, h('h3', {}, t('bring')), h('p', {}, t('bringWhy')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); bring(); } }, t('bringOpen')))),
+    h('section', {}, h('h3', {}, t('nmz')), h('p', {}, t(N.app ? 'nmzWhy' : 'nmzShow')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); Salat.open(); } }, t('nmz')))),
     h('section', {}, h('h3', {}, t('appLock')), h('p', {}, t('lockWhy')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); pin ? pinOff() : pinOn(); } }, t(pin ? 'offPin' : 'setPin')))),
     installer ? h('section', {}, h('button', { type: 'button', class: 'main', onclick: () => { d.close(); installer.prompt(); installer = null; } }, t('install'))) : null, phoneOS !== 'I' && !matchMedia('(display-mode:standalone)').matches ? apk() : null, h('p', { class: 'by' }, t('by'))), { class: 'side-sheet' });
 }
@@ -572,7 +578,7 @@ function dock() { // ফোনের নিচের সারি: মূল ভ
 function shell() {
   $('app').replaceChildren(h('aside', { id: 'side' }), h('div', { class: 'veil', onclick: () => document.body.classList.remove('drawer') }),
     h('section', { id: 'pane' }, h('div', { class: 'top' }, h('i', { class: 'gl', 'aria-hidden': 'true' }), h('header', {}, btn('menu', t('menu'), () => document.body.classList.add('drawer'), { class: 'ib only-drawer' }), h('div', { class: 'lt' }, h('h1', { id: 'ltitle' }), h('small', {}, dayName(true))), h('span', { id: 'inst' }), h('span', { id: 'who' }), h('button', { type: 'button', class: 'main newb', id: 'new', 'aria-label': t('newNote'), onclick: () => newNote() }, icon('plus'), h('span', {}, t('newNote')))),
-      h('label', { class: 'find' }, icon('search'), h('input', { id: 'q', type: 'search', dir: 'auto', placeholder: t('search'), 'aria-label': t('search'), autocomplete: 'off', oninput: e => { S.q = e.target.value; S.limit = 30; clearTimeout(S.qt); S.qt = setTimeout(drawList, 90); } }))), h('div', { id: 'list', onscroll: e => { const l = e.target; if (small()) { const c = $('pane').classList; if (l.scrollTop > 80 && l.scrollHeight - l.clientHeight > 420) c.add('slim'); else if (l.scrollTop < 14) c.remove('slim'); } if (S.more && l.scrollTop + l.clientHeight > l.scrollHeight - 500) { S.limit += 80; drawList(); } } }), dock()),
+      h('label', { class: 'find' }, icon('search'), h('input', { id: 'q', type: 'search', dir: 'auto', placeholder: t('search'), 'aria-label': t('search'), autocomplete: 'off', oninput: e => { S.q = e.target.value; S.limit = 30; clearTimeout(S.qt); S.qt = setTimeout(drawList, 90); } })), Salat.strip('ntop')), h('div', { id: 'list', onscroll: e => { const l = e.target; if (small()) { const c = $('pane').classList; if (l.scrollTop > 80 && l.scrollHeight - l.clientHeight > 420) c.add('slim'); else if (l.scrollTop < 14) c.remove('slim'); } if (S.more && l.scrollTop + l.clientHeight > l.scrollHeight - 500) { S.limit += 80; drawList(); } } }), dock()),
     h('main', { id: 'page' }));
   drawInst(); $('q').value = S.q; new ResizeObserver(hashiya).observe($('page'));
 }
@@ -607,6 +613,7 @@ async function boot() {
   draw(); document.body.classList.add('ready'); try { sessionStorage.removeItem('ilm-stuck'); } catch {} warm(live());
   document.addEventListener('visibilitychange', () => document.hidden && draft()); addEventListener('pagehide', draft);
   addEventListener('popstate', () => { if (Reader.isOpen()) { if (Tila.isOpen()) Tila.close(); else Reader.close(); return; } if (Tila.isOpen()) { Tila.close(); if (innerWidth < 760 && document.body.classList.contains('reading')) history.pushState({ note: 1 }, ''); return; } if (document.body.classList.contains('reading')) closeNote(true); });
+  N.begin(() => { if (document.body.classList.contains('drawer')) { document.body.classList.remove('drawer'); return true; } return false; });
   addEventListener('pointerdown', poke, true); addEventListener('keydown', poke, true);
   addEventListener('keydown', e => { const c = e.ctrlKey || e.metaKey; if (document.querySelector('dialog')) return; if (c && e.key === 's') { e.preventDefault(); commit(); } if (c && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); $('q').focus(); $('q').select(); } if (e.altKey && e.code === 'KeyN') { e.preventDefault(); newNote(); } if (e.key === 'Escape') document.body.classList.remove('focus', 'drawer'); });
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change', apply);
@@ -620,10 +627,12 @@ async function boot() {
   if (!framed()) {
     const q = new URLSearchParams(location.search).get('login'), ad = new URLSearchParams(location.search).has('admin'); if (q || ad) history.replaceState(null, '', location.pathname);
     await Y.init(hooks); draw();
+    if (N.app) { const back = () => { const c = N.call('pending'); if (c) A.fromBrowser(c); }; addEventListener('ilm-app', e => e.detail?.k === 'login' && back()); back(); freshApk(); }
     if (q === 'fail') toast(t('googleFail')); if (q === 'ok') A.arrived(); if (ad) A.adminGate();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { Y.poke(); Y.wake(); } }); addEventListener('online', Y.wake); addEventListener('focus', Y.wake);
     addEventListener('pointerdown', Y.poke, true); addEventListener('keydown', Y.poke, true);
   }
+  Salat.begin(p => fetch('/api/' + p).then(r => { if (!r.ok) throw 0; return r.json(); }));
   if (!framed()) setTimeout(() => { if (!navigator.connection?.saveData) Quran.load().then(() => Mushaf.load()).catch(() => {}); }, 8000); // আয়াতের ভাণ্ডার চুপচাপ নামিয়ে রাখা, যাতে নেট ছাড়াও চলে
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !framed()) navigator.serviceWorker.register('sw.js').then(r => {
     const swap = async w => { await commit(); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); w.postMessage('go'); };

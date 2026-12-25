@@ -3,10 +3,12 @@ import * as db from './db.js';
 import { render, assetUrl, dirOf, schema, digest } from './editor.js';
 import { Node as PMNode } from '@tiptap/pm/model';
 import { b64, unb64 } from './crypto.js';
+import * as N from './native.js';
 import { t, num } from './i18n.js';
 
 export const framed = () => window.top !== window.self;
 export function download(blob, name) {
+  if (N.app) return N.send(blob, name, 'save');
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 80) || 'note'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);

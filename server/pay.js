@@ -9,6 +9,7 @@ export function addMonths(ts, n) { const d = new Date(ts), day = d.getUTCDate();
 // মেয়াদ বাড়ানো: বাকি মেয়াদের সাথে যোগ হয়, আজীবন হলে আর বদলায় না
 export const extend = (till, id) => { const p = PLANS.find(x => x[0] === id); if (!p) throw new Bad('input'); return till >= FOREVER || !p[1] ? FOREVER : addMonths(Math.max(Date.now(), till), p[1]); };
 
+const moon = x => Object.fromEntries(['BD', 'SA', 'IN', 'PK'].map(k => { const v = x?.[k]; if (!Number.isInteger(v) || v < -3 || v > 3) throw new Bad('input'); return [k, v]; }));
 export const routes = {
   async 'GET plan'(env, req) {
     const u = await who(env, req), s = await settings(env), mine = (await env.DB.prepare('SELECT plan,months,price,method,trx,status,note,created FROM payments WHERE user=? ORDER BY created DESC LIMIT 10').bind(u.id).all()).results;
@@ -46,9 +47,10 @@ export const routes = {
     if (typeof b.blocked === 'boolean') { if (id === a.id) throw new Bad('input'); await env.DB.prepare('UPDATE users SET blocked=? WHERE id=?').bind(b.blocked ? 1 : 0, id).run(); }
     return {};
   },
+  async 'GET hijri'(env) { return new Response(JSON.stringify({ hijri: (await settings(env)).hijri }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' } }); },
   async 'POST admin/settings'(env, req, b) {
     await admin(env, req); const mb = v => { if (!Number.isInteger(v) || v < 1 || v > 1e6) throw new Bad('input'); return v; };
-    const s = { freeMB: mb(b.freeMB), paidMB: mb(b.paidMB), bkash: text(b.bkash, 60), nagad: text(b.nagad, 60), bank: text(b.bank, 400), plans: PLANS.map(([id]) => ({ id, price: text(b[id] ?? '', 40) })) };
+    const s = { freeMB: mb(b.freeMB), paidMB: mb(b.paidMB), bkash: text(b.bkash, 60), nagad: text(b.nagad, 60), bank: text(b.bank, 400), hijri: b.hijri ? moon(b.hijri) : (await settings(env)).hijri, plans: PLANS.map(([id]) => ({ id, price: text(b[id] ?? '', 40) })) };
     await env.DB.prepare("INSERT OR REPLACE INTO settings (k,v) VALUES ('main',?)").bind(JSON.stringify(s)).run(); return {};
   },
 };

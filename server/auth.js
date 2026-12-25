@@ -8,7 +8,7 @@ const setCookie = (v, age, name = COOKIE) => `${name}=${v}; Path=/; Max-Age=${ag
 const ipOf = req => req.headers.get('cf-connecting-ip') || 'local';
 function deviceOf(req) {
   const u = req.headers.get('user-agent') || '', os = /Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iPhone / iPad' : /Windows/.test(u) ? 'Windows' : /Mac OS/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : '?';
-  const br = /Edg\//.test(u) ? 'Edge' : /SamsungBrowser/.test(u) ? 'Samsung Internet' : /Firefox/.test(u) ? 'Firefox' : /Chrome/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : '';
+  const br = /IlmDaftarApp\//.test(u) ? 'ইলম দফতর অ্যাপ' : /Edg\//.test(u) ? 'Edge' : /SamsungBrowser/.test(u) ? 'Samsung Internet' : /Firefox/.test(u) ? 'Firefox' : /Chrome/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : '';
   return [os, br].filter(Boolean).join(', ');
 }
 async function startSession(env, req, user) {
@@ -50,7 +50,18 @@ async function redeem(env, user, purpose, code) {
   return r.email;
 }
 
+// Android অ্যাপে ফেরার পাতা: শুধু আমাদের প্যাকেজই এই ঠিকানা খুলতে পারে
+function toApp(code) {
+  const u = `intent://login?c=${code}#Intent;scheme=ilmdaftar;package=com.azharmea.ilmdaftar;end`, ok = code !== 'fail';
+  return new Response(`<!DOCTYPE html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=${u}"><title>ইলম দফতর</title><style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:20px;padding:24px;text-align:center;font:18px/1.6 system-ui,sans-serif;background:#141e56;color:#fff}a{background:#d9b45f;color:#271c02;padding:14px 28px;border-radius:12px;font-weight:700;text-decoration:none}</style><p>${ok ? 'লগইন হয়েছে। নিজে না ফিরলে বোতামে চাপ দিন।<br>Signed in. Press the button if you are not taken back.' : 'লগইন হয়নি। অ্যাপে ফিরে আবার চেষ্টা করুন।<br>Not signed in. Go back and try again.'}</p><a href="${u}">ইলম দফতরে ফিরুন</a></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'", 'set-cookie': setCookie('', 0, '__Host-g') } });
+}
 export const routes = {
+  async 'POST google/app'(env, req, b) {
+    await limit(env, 'gapp:' + ipOf(req), 30, 3600); const ver = text(b.verifier, 64, 43);
+    const r = await env.DB.prepare("DELETE FROM codes WHERE hash=? AND purpose='app' AND expires>? RETURNING user,email").bind(sha(text(b.code, 64, 20)), Date.now()).first();
+    if (!r || r.email !== Buffer.from(sha(ver), 'hex').toString('base64url')) throw new Bad('code');
+    const u = await byId(env, r.user); if (!u || u.blocked) throw new Bad('login', 401); return [{ me: await profile(env, u) }, await startSession(env, req, u.id)];
+  },
   async 'POST signup'(env, req, b) {
     await limit(env, 'signup:' + ipOf(req), 10, 3600);
     const username = cleanUser(b.username), pw = cleanPw(b.password), email = b.email ? cleanMail(b.email) : null, id = crypto.randomUUID();
@@ -119,12 +130,13 @@ export const routes = {
   // Google: কোড-পদ্ধতি + PKCE; গোপন চাবি শুধু সার্ভারে
   async 'GET google'(env, req) {
     if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw new Bad('off', 404);
+    const app = new URL(req.url).searchParams.get('app') || ''; if (app && !/^[\w-]{43}$/.test(app)) throw new Bad('input');
     const state = token(16), ver = token(32), nonce = token(16), ch = Buffer.from(sha(ver), 'hex').toString('base64url');
     const q = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: new URL(req.url).origin + '/api/google/back', response_type: 'code', scope: 'openid email profile', state, nonce, code_challenge: ch, code_challenge_method: 'S256', prompt: 'select_account' });
-    return new Response(null, { status: 302, headers: { location: 'https://accounts.google.com/o/oauth2/v2/auth?' + q, 'set-cookie': setCookie([state, ver, nonce].join('.'), 600, '__Host-g'), 'cache-control': 'no-store' } });
+    return new Response(null, { status: 302, headers: { location: 'https://accounts.google.com/o/oauth2/v2/auth?' + q, 'set-cookie': setCookie([state, ver, nonce, app].join('.'), 600, '__Host-g'), 'cache-control': 'no-store' } });
   },
   async 'GET google/back'(env, req) {
-    const url = new URL(req.url), home = (q, ...c) => { const h = new Headers({ location: '/?' + q, 'cache-control': 'no-store' }); h.append('set-cookie', setCookie('', 0, '__Host-g')); c.forEach(x => h.append('set-cookie', x)); return new Response(null, { status: 302, headers: h }); };
+    const url = new URL(req.url), app = (cookieOf(req, '__Host-g') || '').split('.')[3], home = (q, ...c) => app ? toApp('fail') : web(q, ...c), web = (q, ...c) => { const h = new Headers({ location: '/?' + q, 'cache-control': 'no-store' }); h.append('set-cookie', setCookie('', 0, '__Host-g')); c.forEach(x => h.append('set-cookie', x)); return new Response(null, { status: 302, headers: h }); };
     try {
       const [state, ver, nonce] = (cookieOf(req, '__Host-g') || '').split('.');
       if (!state || state !== url.searchParams.get('state') || !url.searchParams.get('code')) return home('login=fail');
@@ -136,6 +148,7 @@ export const routes = {
       if (!u && mail && (u = await env.DB.prepare('SELECT * FROM users WHERE email=? AND email_ok=1').bind(mail).first())) { if (u.google) return home('login=fail'); await env.DB.prepare('UPDATE users SET google=? WHERE id=?').bind(p.sub, u.id).run(); }
       if (!u) { const id = crypto.randomUUID(); await env.DB.prepare('INSERT INTO users (id,name,email,email_ok,google,created,seen) VALUES (?,?,?,?,?,?,?)').bind(id, String(p.name || '').slice(0, 80), mail, mail ? 1 : 0, p.sub, Date.now(), Date.now()).run(); u = await byId(env, id); }
       if (u.blocked) return home('login=fail');
+      if (app) { const code = token(); await env.DB.prepare('INSERT OR REPLACE INTO codes (user,purpose,email,hash,expires,tries) VALUES (?,?,?,?,?,0)').bind(u.id, 'app', app, sha(code), Date.now() + 180e3).run(); return toApp(code); }
       return home('login=ok', await startSession(env, req, u.id));
     } catch (e) { console.error('google', e.message); return home('login=fail'); }
   },
