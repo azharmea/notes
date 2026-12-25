@@ -11,23 +11,23 @@ export const last = () => { try { const p = +localStorage.getItem(KEY) | 0; retu
 const save = p => { try { localStorage.setItem(KEY, p); } catch {} };
 
 /* ---------- পাতাটি ---------- */
-const row = r => r.h != null ? h('div', { class: 'sfl sfh' }, h('span', {}, 'سُورَةُ ' + Q.arName(r.h))) : h('div', { class: 'sfl' + (r.c ? ' sfc' : '') + (r.b ? ' sfb' : '') }, r.w.map(x => h('span', { class: x.n ? 'sfn' : null }, x.n ? AR(x.n) : x.t)));
+const row = r => r.h != null ? h('div', { class: 'sfl sfh' }, h('span', {}, 'سُورَةُ ' + Q.arName(r.h))) : h('div', { class: 'sfl' + (r.c ? ' sfc' : '') + (r.b ? ' sfb' : '') }, h('div', { class: 'sfi' }, r.w.map(x => h('span', { class: x.n ? 'sfn' : null }, x.n ? AR(x.n) : x.t))));
 function draw(p) {
   const L = M.lines(p); return h('div', { class: 'sfp' + (p < 3 ? ' sfo' : ''), 'data-p': p }, h('div', { class: 'sfk' }, h('div', { class: 'sfg', dir: 'rtl', 'aria-hidden': 'true' }, L.map(row))),
     h('div', { class: 'sr', lang: 'ar', dir: 'rtl' }, L.map(r => r.h != null ? 'سورة ' + Q.arName(r.h) : r.w.map(x => x.n ? AR(x.n) : x.t).join(' ')).join(' ')));
 }
-// সব সারি এক মাপের; চওড়া সারি বেশি হলে পুরো পাতাই একটু ছোট হয়, যাতে একটি সারি আলাদা চোখে না লাগে
+// ছাপাখানার নিয়মে সারি ভরা: ছোট সারির হরফ সামান্য চওড়া, লম্বা সারির সামান্য চাপা, যাতে সব সারিতে শব্দের ফাঁক প্রায় সমান থাকে। লেখা বা হরফের ফাইল বদলায় না, শুধু দেখানোর মাপ।
+const WIDE = 1.13, SLIM = .87, GAP = .17;
 function fit(el) {
-  const R = [...el.querySelectorAll('.sfl:not(.sfh)')]; for (const r of R) r.style.fontSize = ''; if (!R.length) return;
-  const need = R.map(r => { const gap = parseFloat(getComputedStyle(r).columnGap) || 0, w = [...r.children].reduce((a, e) => a + e.getBoundingClientRect().width, 0) + gap * (r.children.length - 1); return Math.min(1, (r.clientWidth - 4) / w); });
-  const low = Math.min(1, Math.min(...need) + .03), px = parseFloat(getComputedStyle(R[0]).fontSize); R.forEach((r, i) => { const k = Math.min(need[i], low); if (k < 1) r.style.fontSize = px * k * .998 + 'px'; });
+  const R = [...el.querySelectorAll('.sfl:not(.sfh)')]; for (const r of R) { r.style.fontSize = ''; const b = r.firstChild.style; b.width = b.transform = ''; } if (!R.length) return; const px = parseFloat(getComputedStyle(R[0]).fontSize), box_ = R[0].firstChild.clientWidth;
+  const T = R.map(r => [...r.firstChild.children].reduce((a, e) => a + e.getBoundingClientRect().width, 0) + (r.classList.contains('sfc') ? .25 : GAP) * px * (r.firstChild.children.length - 1));
+  R.forEach((r, i) => { const mid = r.classList.contains('sfc'), want = (box_ - 1) / T[i]; let k = Math.max(SLIM, Math.min(mid ? 1 : WIDE, want)); const z = Math.min(mid ? 1 : 1.07, want / k); if (Math.abs(z - 1) > .004) r.style.fontSize = px * z + 'px'; const b = r.firstChild.style; if (Math.abs(k - 1) > .004) { b.width = 100 / k + '%'; b.transform = `scaleX(${k.toFixed(4)})`; } });
 }
-
 // পাতার মাপ থেকে ফ্রেম: সারি আরামদায়ক উচ্চতায় থাকে, লম্বা ফোনের বাড়তি জায়গাটুকু উপর-নিচের অলংকরণে যায়
 function dress() {
-  const H = box.clientHeight, W = Math.round(Math.min(box.clientWidth, H * .74)), C = getComputedStyle(box), P = { field: C.getPropertyValue('--f').trim(), gold: C.getPropertyValue('--fg').trim(), paper: C.getPropertyValue('--p').trim() }, S = box.style, px = (k, v) => S.setProperty(k, v + 'px');
-  const land = matchMedia('(max-height:560px) and (orientation:landscape)').matches; box.classList.toggle('land', land); if (land) { const w = Math.min(760, box.clientWidth); px('--w', w); px('--fs', Math.min(w * .053, 40)); S.setProperty('--plate', plate(Math.round(w * .88), Math.round(w * .095), P)); return; }
-  const s = Math.round(Math.max(11, Math.min(26, W * .038))), pad = Math.round(Math.max(5, W * .016)), fs = Math.min(W * .0575, (H - 2 * s - 2 * pad) / 15 / 1.95), row = Math.min(fs * 2.14, (H - 2 * s - 2 * pad) / 15), b = Math.round((H - 15 * row - 2 * pad) / 2), b2 = Math.round(Math.max(b, H * .13)), s2 = Math.round(s * 1.5);
+  const H = box.clientHeight, W = Math.round(Math.min(box.clientWidth, H * .565)), C = getComputedStyle(box), P = { field: C.getPropertyValue('--f').trim(), gold: C.getPropertyValue('--fg').trim(), paper: C.getPropertyValue('--p').trim() }, S = box.style, px = (k, v) => S.setProperty(k, v + 'px');
+  const land = matchMedia('(max-height:560px) and (orientation:landscape)').matches; box.classList.toggle('land', land); if (land) { const w = Math.min(760, box.clientWidth); px('--w', w); px('--fs', Math.min(w * .058, 42)); S.setProperty('--plate', plate(Math.round(w * .88), Math.round(w * .095), P)); return; }
+  const s = Math.round(Math.max(10, Math.min(24, W * .034))), pad = Math.round(Math.max(5, W * .015)), fs = Math.min((W - 2 * s - 2 * pad - 4) / 14.7, (H - 2 * s - 2 * pad) / 15 / 1.86), row = Math.min(fs * 2.06, (H - 2 * s - 2 * pad) / 15), b = Math.round((H - 15 * row - 2 * pad) / 2), b2 = Math.round(Math.max(b, H * .125)), s2 = Math.round(s * 1.5);
   px('--w', W); px('--s', s); px('--b', b); px('--pad', pad); px('--fs', fs); px('--b2', b2); px('--s2', s2); px('--fs2', Math.min(W * .066, (H - 2 * b2) / 8 / 2.1)); S.setProperty('--fr', frame(W, H, s, b, P)); S.setProperty('--fr2', frame(W, H, s2, b2, P)); S.setProperty('--plate', plate(W - 2 * (s + pad) - 4, Math.round(row * .88), P));
 }
 
