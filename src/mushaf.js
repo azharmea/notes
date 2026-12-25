@@ -26,6 +26,19 @@ export const juzAt = j => [JUZ[j - 1][0] - 1, JUZ[j - 1][1] - 1];
 export const juzPage = j => pageOf(JUZ[j - 1][0] - 1, JUZ[j - 1][1] - 1);
 export const juzOf = p => { const last = ayahs(p)[0]; let j = 1; for (let i = 0; i < 30; i++) if (JUZ[i][0] - 1 < last.s || JUZ[i][0] - 1 === last.s && JUZ[i][1] - 1 <= last.v) j = i + 1; return j; };
 
+// পাতার সারি সাধারণ ইউনিকোড লেখায় (safha.js)। পাতাভিত্তিক হরফে ۞ ও ۩ আলাদা ঘর, আর এই পাঁচ আয়াতে জোড়া শব্দ দুই ঘর।
+const PAIR = { 14006: 0, 26019: 4, 35021: 0, 36163: 0, 40046: 23 };
+export function cells(s, v) { // আয়াতের শব্দ; n: ছাপার কয় ঘর
+  const o = Q.verse(s, v).ar.replace('۞', '۞ ').split(/\s+/).map((x, i) => ({ t: x, u: x.endsWith('۩') && x.length > 1 ? 2 : 1 })); const k = PAIR[s * 1000 + v]; if (k != null) o[k].u = 2; o.push({ n: v + 1, u: 1 }); return o;
+}
+export function lines(p) {
+  const [s0, v0, L] = M.p[p - 1]; let s = s0 - 1, v = v0 - 1, W = cells(s, v), k = 0;
+  return L.map(n => {
+    if (n === 'h') return { h: s }; if (n === 'b') return { b: 1, c: 1, w: cells(0, 0).slice(0, -1) }; const w = [];
+    for (let i = Math.abs(n); i > 0;) { const x = W[k++]; i -= x.u; if (i < 0) throw new Error('row ' + p); w.push(x); if (k === W.length) { k = 0; if (++v >= Q.count(s)) { v = 0; s = Math.min(113, s + 1); } W = cells(s, v); } }
+    return { c: n < 0 ? 1 : 0, w };
+  });
+}
 const got = new Map();
 export function font(p) { // একবার নামলে ডিভাইসেই থাকে
   if (ED !== 'mad') return loadIp();
