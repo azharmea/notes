@@ -17,6 +17,14 @@
 ## কোথায় চলে
 সব Cloudflare-এ, ilmchat.com যে অ্যাকাউন্টে আছে সেখানে: Worker `notes`, ডাটাবেস D1 `az-notes-db`, ফাইল R2 `az-notes-files`, শেয়ারের Pages `ilmdaftar`, ইমেইল `notes@ilmchat.com`। Google লগইনের প্রজেক্ট Google Cloud Console-এ।
 
+## কোন অ্যাকাউন্টে কী
+| অ্যাকাউন্ট | কী আছে |
+|---|---|
+| azgroup.apps@gmail.com | Google Cloud: "Ilm Daftar" প্রজেক্ট, Google লগইন, Publish app |
+| ilmchat.com@gmail.com | Cloudflare: সাইট, ডাটাবেস, ফাইল, ব্যাকআপ (মালিক মিলিয়ে নেবেন) |
+| azharmea@gmail.com | অ্যাপের অ্যাডমিন, পেমেন্ট ও অভিযোগের ইমেইল |
+| GitHub: azharmea | কোড, চাবির ফাইল, APK |
+
 ## GitHub Secret (Settings → Secrets and variables → Actions)
 | নাম | কাজ | হারালে |
 |---|---|---|
