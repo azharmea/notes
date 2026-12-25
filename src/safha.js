@@ -5,6 +5,7 @@ import * as M from './mushaf.js';
 import * as N from './native.js';
 import { t, num, lang } from './i18n.js';
 import { h, btn, toast } from './ui.js';
+import { frame, plate } from './tazhib.js';
 const AR = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]), MAX = 604, KEY = 'ilm-safha';
 export const last = () => { try { const p = +localStorage.getItem(KEY) | 0; return p >= 1 && p <= MAX ? p : 1; } catch { return 1; } };
 const save = p => { try { localStorage.setItem(KEY, p); } catch {} };
@@ -12,14 +13,22 @@ const save = p => { try { localStorage.setItem(KEY, p); } catch {} };
 /* ---------- পাতাটি ---------- */
 const row = r => r.h != null ? h('div', { class: 'sfl sfh' }, h('span', {}, 'سُورَةُ ' + Q.arName(r.h))) : h('div', { class: 'sfl' + (r.c ? ' sfc' : '') + (r.b ? ' sfb' : '') }, r.w.map(x => h('span', { class: x.n ? 'sfn' : null }, x.n ? AR(x.n) : x.t)));
 function draw(p) {
-  const L = M.lines(p); return h('div', { class: 'sfp' + (p < 3 ? ' sfo' : ''), 'data-p': p }, h('div', { class: 'sfg', dir: 'rtl', 'aria-hidden': 'true' }, L.map(row)),
+  const L = M.lines(p); return h('div', { class: 'sfp' + (p < 3 ? ' sfo' : ''), 'data-p': p }, h('div', { class: 'sfk' }, h('div', { class: 'sfg', dir: 'rtl', 'aria-hidden': 'true' }, L.map(row))),
     h('div', { class: 'sr', lang: 'ar', dir: 'rtl' }, L.map(r => r.h != null ? 'سورة ' + Q.arName(r.h) : r.w.map(x => x.n ? AR(x.n) : x.t).join(' ')).join(' ')));
 }
 // সব সারি এক মাপের; চওড়া সারি বেশি হলে পুরো পাতাই একটু ছোট হয়, যাতে একটি সারি আলাদা চোখে না লাগে
 function fit(el) {
   const R = [...el.querySelectorAll('.sfl:not(.sfh)')]; for (const r of R) r.style.fontSize = ''; if (!R.length) return;
-  const need = R.map(r => { const gap = parseFloat(getComputedStyle(r).columnGap) || 0, w = [...r.children].reduce((a, e) => a + e.getBoundingClientRect().width, 0) + gap * (r.children.length - 1); return Math.min(1, r.clientWidth / w); });
+  const need = R.map(r => { const gap = parseFloat(getComputedStyle(r).columnGap) || 0, w = [...r.children].reduce((a, e) => a + e.getBoundingClientRect().width, 0) + gap * (r.children.length - 1); return Math.min(1, (r.clientWidth - 4) / w); });
   const low = Math.min(1, Math.min(...need) + .03), px = parseFloat(getComputedStyle(R[0]).fontSize); R.forEach((r, i) => { const k = Math.min(need[i], low); if (k < 1) r.style.fontSize = px * k * .998 + 'px'; });
+}
+
+// পাতার মাপ থেকে ফ্রেম: সারি আরামদায়ক উচ্চতায় থাকে, লম্বা ফোনের বাড়তি জায়গাটুকু উপর-নিচের অলংকরণে যায়
+function dress() {
+  const H = box.clientHeight, W = Math.round(Math.min(box.clientWidth, H * .74)), C = getComputedStyle(box), P = { field: C.getPropertyValue('--f').trim(), gold: C.getPropertyValue('--fg').trim(), paper: C.getPropertyValue('--p').trim() }, S = box.style, px = (k, v) => S.setProperty(k, v + 'px');
+  const land = matchMedia('(max-height:560px) and (orientation:landscape)').matches; box.classList.toggle('land', land); if (land) { const w = Math.min(760, box.clientWidth); px('--w', w); px('--fs', Math.min(w * .053, 40)); S.setProperty('--plate', plate(Math.round(w * .88), Math.round(w * .095), P)); return; }
+  const s = Math.round(Math.max(11, Math.min(26, W * .038))), pad = Math.round(Math.max(5, W * .016)), fs = Math.min(W * .0575, (H - 2 * s - 2 * pad) / 15 / 1.95), row = Math.min(fs * 2.14, (H - 2 * s - 2 * pad) / 15), b = Math.round((H - 15 * row - 2 * pad) / 2), b2 = Math.round(Math.max(b, H * .13)), s2 = Math.round(s * 1.5);
+  px('--w', W); px('--s', s); px('--b', b); px('--pad', pad); px('--fs', fs); px('--b2', b2); px('--s2', s2); px('--fs2', Math.min(W * .066, (H - 2 * b2) / 8 / 2.1)); S.setProperty('--fr', frame(W, H, s, b, P)); S.setProperty('--fr2', frame(W, H, s2, b2, P)); S.setProperty('--plate', plate(W - 2 * (s + pad) - 4, Math.round(row * .88), P));
 }
 
 /* ---------- পর্দা ---------- */
@@ -33,7 +42,7 @@ export function close() {
   if (!box) return; clearTimeout(hideT); box.remove(); box = null; document.body.classList.remove('safha'); removeEventListener('keydown', keys, true); removeEventListener('resize', refit); document.removeEventListener('visibilitychange', awake); try { lock?.release(); } catch {} lock = null; full(false); dispatchEvent(new Event('ilm-read'));
 }
 const shut = () => history.state?.sf ? history.back() : close();
-const refit = () => requestAnimationFrame(() => { if (box) { rail.style.transition = 'none'; for (const e of rail.querySelectorAll('.sfp')) fit(e); } });
+const refit = () => requestAnimationFrame(() => { if (box) { rail.style.transition = 'none'; dress(); for (const e of rail.querySelectorAll('.sfp')) fit(e); } });
 function show(on = !box.classList.contains('bar'), ms = 4500) { clearTimeout(hideT); box.classList.toggle('bar', on); bar.inert = !on; if (on) hideT = setTimeout(() => { if (box && !bar.contains(document.activeElement?.matches?.('select,input') ? document.activeElement : null)) show(false); }, ms); }
 // তিনটি পাতা পাশাপাশি: পরেরটি বাঁয়ে, আগেরটি ডানে, ছাপা মুসহাফের মতো। আঙুলের সঙ্গে সঙ্গে সরে।
 function set(p) {
@@ -63,7 +72,7 @@ export async function open(p = last()) {
   bar = h('div', { class: 'sfbar' }, h('div', { class: 'sft' }, btn('x', t('close'), shut), U.su, U.no), h('div', { class: 'sfd' }, U.pg));
   box = h('section', { id: 'safha', 'aria-label': t('sfT') }, rail, bar); touch(rail); document.getElementById('toasts')?.replaceChildren(); document.body.append(box); document.body.classList.add('safha');
   addEventListener('keydown', keys, true); addEventListener('resize', refit); document.addEventListener('visibilitychange', awake); awake(); try { history.pushState({ sf: 1 }, ''); } catch {}
-  set(p); show(false); try { if (!localStorage.getItem('ilm-sf-hint')) { localStorage.setItem('ilm-sf-hint', '1'); show(true, 3200); } } catch {}
+  dress(); set(p); show(false); try { if (!localStorage.getItem('ilm-sf-hint')) { localStorage.setItem('ilm-sf-hint', '1'); show(true, 3200); } } catch {}
 }
 // কুরআনের পাতার প্রথম কার্ড
 export const card = () => h('button', { type: 'button', class: 'sfcard', onclick: () => open() }, h('i', { lang: 'ar', dir: 'rtl', 'aria-hidden': 'true' }, 'ٱقۡرَأۡ بِٱسۡمِ رَبِّكَ'), h('span', {}, h('strong', {}, t('sfT')), h('small', {}, last() > 1 ? t('mFrom').replace('#', num(last())) : t('sfW'))));

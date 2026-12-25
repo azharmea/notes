@@ -6,8 +6,8 @@ def ok(c,m):
     print('ok  ' if c else 'FAIL',m)
     if not c: bad.append(m)
 JUMP="n=>{const e=document.getElementById('sf-p');e.value=n;e.dispatchEvent(new Event('change'))}"
-MEAS="""()=>{let over=[],tight=[],tall=[],small=1;const pg=document.getElementById('sf-p'),W=innerWidth,H=innerHeight;for(let n=2;n<=605;n+=3){pg.value=Math.min(604,n);pg.dispatchEvent(new Event('change'));for(const e of document.querySelectorAll('.sfp[data-p]')){const L=[...e.querySelectorAll('.sfl:not(.sfh)')],o=e.getBoundingClientRect().left,max=Math.max(...L.map(r=>parseFloat(getComputedStyle(r).fontSize)));
-for(const [i,r] of L.entries()){const b=[...r.children].map(x=>x.getBoundingClientRect()),p=e.dataset.p+':'+i,f=parseFloat(getComputedStyle(r).fontSize);small=Math.min(small,f/max);if(b.some(x=>x.left<o-1||x.right>o+W+1))over.push(p);for(let k=1;k<b.length;k++)if(b[k-1].left-b[k].right<f*.15)tight.push(p);if(r.getBoundingClientRect().height<f*1.55)tall.push(p)}
+MEAS="""()=>{let over=[],tight=[],tall=[],small=1;const pg=document.getElementById('sf-p'),W=innerWidth,H=innerHeight;for(let n=2;n<=605;n+=3){pg.value=Math.min(604,n);pg.dispatchEvent(new Event('change'));for(const e of document.querySelectorAll('.sfp[data-p]')){const L=[...e.querySelectorAll('.sfl:not(.sfh)')],B=e.querySelector('.sfg').getBoundingClientRect(),max=Math.max(...L.map(r=>parseFloat(getComputedStyle(r).fontSize)));
+for(const [i,r] of L.entries()){const b=[...r.children].map(x=>x.getBoundingClientRect()),p=e.dataset.p+':'+i,f=parseFloat(getComputedStyle(r).fontSize);small=Math.min(small,f/max);if(b.some(x=>x.left<B.left-1||x.right>B.right+1))over.push(p);for(let k=1;k<b.length;k++)if(b[k-1].left-b[k].right<f*.15)tight.push(p);if(r.getBoundingClientRect().height<f*1.55)tall.push(p)}
 const g=e.querySelector('.sfg');if(H>560&&g.scrollHeight>g.clientHeight+1&&L.length>8)tall.push('g'+e.dataset.p)}}return {over:over.slice(0,9),tight:tight.slice(0,9),tall:tall.slice(0,9),small}}"""
 try:
   with sync_playwright() as p:
@@ -27,7 +27,7 @@ try:
     ok(not net,'পাতাভিত্তিক হরফ লাগেনি')
     g.keyboard.press('Escape'); W(400); ok(g.locator('#safha').count()==0,'Escape'); g.click('.mkit'); g.wait_for_selector('.mp'); ok(True,'আগের মদিনা মুসহাফও খোলে'); g.go_back(); W(300); g.click('.sfcard'); g.wait_for_selector('.sfp.cur')
     for w,h in ((390,844),(360,640),(320,568),(412,915),(844,390),(820,1180),(1366,768)):
-        g.set_viewport_size({'width':w,'height':h}); W(250); r=g.evaluate(MEAS); ok(not(r['over'] or r['tight'] or r['tall']) and r['small']>.95,f'{w}x{h}: ৬০৪ পাতা {r}'); g.evaluate(JUMP,50); W(400); g.screenshot(path=f'/tmp/s/sf{w}.png')
-    g.set_viewport_size({'width':390,'height':844}); g.evaluate("document.documentElement.dataset.theme='dark'"); g.evaluate(JUMP,50); W(300); g.screenshot(path='/tmp/s/sfdark.png')
+        g.set_viewport_size({'width':w,'height':h}); W(250); r=g.evaluate(MEAS); ok(not(r['over'] or r['tight'] or r['tall']) and r['small']>.95,f'{w}x{h}: ৬০৪ পাতা {r}'); ok('data:image/svg' in g.evaluate("getComputedStyle(document.querySelector('.sfp.cur .sfk')).backgroundImage") or h<560,'ফ্রেম আঁকা'); g.evaluate(JUMP,50); g.evaluate("document.getElementById('safha').classList.remove('bar')"); W(400); g.screenshot(path=f'/tmp/s/sf{w}.png')
+    g.set_viewport_size({'width':390,'height':844}); g.evaluate("document.documentElement.dataset.theme='dark'"); g.evaluate('dispatchEvent(new Event("resize"))'); g.evaluate(JUMP,50); g.evaluate("document.getElementById('safha').classList.remove('bar')"); W(400); g.screenshot(path='/tmp/s/sfdark.png'); g.evaluate("document.documentElement.dataset.theme=''"); g.evaluate('dispatchEvent(new Event("resize"))'); g.evaluate(JUMP,1); g.evaluate("document.getElementById('safha').classList.remove('bar')"); W(400); g.screenshot(path='/tmp/s/sfone.png')
 finally: srv.kill()
 ok(not errs,'কনসোলে ভুল নেই '+str(errs[:3])); print('BAD',bad) if bad else print('সব ঠিক'); raise SystemExit(bool(bad))
