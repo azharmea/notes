@@ -103,7 +103,7 @@ public class MainActivity extends Activity {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return away(r.getUrl()); }
         @SuppressWarnings("deprecation") @Override public boolean shouldOverrideUrlLoading(WebView v, String u) { return away(Uri.parse(u)); }
         private boolean away(Uri u) { if ("https".equals(u.getScheme()) && HOST.equals(u.getHost()) && "/".equals(u.getPath())) return false; outside(u); return true; } // অ্যাপের ভেতরে শুধু নিজের পাতা
-        @Override public void onPageStarted(WebView v, String u, Bitmap f) { if (!u.startsWith(HOME) && !u.equals("about:blank")) { v.stopLoading(); v.loadUrl(HOME); } }
+        @Override public void onPageStarted(WebView v, String u, Bitmap f) { full(false); if (!u.startsWith(HOME) && !u.equals("about:blank")) { v.stopLoading(); v.loadUrl(HOME); } }
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame()) v.postDelayed(() -> v.loadUrl(HOME), 1500); }
         @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { root.removeView(v); v.destroy(); recreate(); return true; } // মেমোরি কম থাকলে Android পাতা বন্ধ করে দেয়; খসড়া জমা থাকে
     }
@@ -148,6 +148,12 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(b); top.setBackgroundColor(a); bottom.setBackgroundColor(b); boolean la = light(a), lb = light(b);
         if (Build.VERSION.SDK_INT >= 30) { int s = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS, n = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS; getWindow().getInsetsController().setSystemBarsAppearance((la ? s : 0) | (lb ? n : 0), s | n); }
         else { getWindow().setStatusBarColor(la ? 0xFF141E56 : a); getWindow().setNavigationBarColor(lb ? 0xFF000000 : b); }
+    }
+    /** "শুধু কুরআন": ফোনের উপর-নিচের বার লুকায়, পর্দা নিজে নেভে না। কিনারা থেকে টানলে বার একটু সময়ের জন্য আসে */
+    @SuppressWarnings("deprecation") void full(boolean on) {
+        if (web == null) return; web.setKeepScreenOn(on);
+        if (Build.VERSION.SDK_INT >= 30) { WindowInsetsController c = getWindow().getInsetsController(); if (c == null) return; c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); if (on) c.hide(WindowInsets.Type.systemBars()); else c.show(WindowInsets.Type.systemBars()); }
+        else getWindow().getDecorView().setSystemUiVisibility(on ? View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : 0);
     }
     private static boolean light(int c) { return Color.red(c) * .299 + Color.green(c) * .587 + Color.blue(c) * .114 > 150; }
     void print(String title) {
