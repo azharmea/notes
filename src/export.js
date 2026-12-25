@@ -109,7 +109,7 @@ const str = (x, n = 1e4) => typeof x === 'string' ? x.slice(0, n) : '';
 const sealed = e => e && typeof e.iv === 'string' && typeof e.ct === 'string' ? { iv: e.iv, ct: e.ct } : null;
 // বাইরে থেকে আসা নোট (ব্যাকআপ বা সার্ভার) যাচাই করে নিরাপদ রূপে আনে
 export function cleanNote(n) {
-  const enc = sealed(n.enc), o = { id: str(n.id, 64), title: enc ? '' : str(n.title), doc: null, enc, folder: str(n.folder, 64) || null, tags: (Array.isArray(n.tags) ? n.tags : []).map(x => str(x, 60)).filter(Boolean), color: (n.color | 0) % 7, paper: Math.min(4, Math.max(0, n.paper | 0)), pin: !!n.pin, created: +n.created || Date.now(), updated: +n.updated || Date.now(), rev: n.rev | 0, deleted: +n.deleted || 0, text: '', cites: [], assets: [] };
+  const enc = sealed(n.enc), o = { id: str(n.id, 64), title: enc ? '' : str(n.title), doc: null, enc, folder: str(n.folder, 64) || null, tags: (Array.isArray(n.tags) ? n.tags : []).map(x => str(x, 60)).filter(Boolean), color: (n.color | 0) % 7, paper: Math.min(4, Math.max(0, n.paper | 0)), pin: !!n.pin, ...(n.tpl && { tpl: str(n.tpl, 24) }), ...(n.mold === true && { mold: true }), created: +n.created || Date.now(), updated: +n.updated || Date.now(), rev: n.rev | 0, deleted: +n.deleted || 0, text: '', cites: [], assets: [] };
   if (!enc) { o.doc = PMNode.fromJSON(schema, n.doc).toJSON(); Object.assign(o, digest(o.doc)); }
   return o;
 }

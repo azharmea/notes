@@ -31,4 +31,4 @@ export const PLANS = [['m1', 1], ['m6', 6], ['y1', 12], ['y2', 24], ['life', 0]]
 export const FOREVER = 253370764800000; // ৯৯৯৯ সাল
 export async function settings(env) { const r = await env.DB.prepare("SELECT v FROM settings WHERE k='main'").first(); const s = { ...DEFAULTS, ...(r ? JSON.parse(r.v) : {}) }; s.plans = PLANS.map(([id, months]) => ({ id, months, price: s.plans?.find(p => p.id === id)?.price || '' })); return s; }
 export const isAdmin = (env, u) => !!u.email_ok && !!env.ADMIN_EMAIL && u.email === env.ADMIN_EMAIL.toLowerCase();
-export const quota = (u, s) => (u.paid_until > Date.now() ? s.paidMB : s.freeMB) * 1048576;
+export const quota = (u, s) => (u.room ?? (u.paid_until > Date.now() ? s.paidMB : s.freeMB)) * 1048576; // room: অ্যাডমিনের দেওয়া আলাদা সীমা

@@ -35,6 +35,9 @@ with sync_playwright() as p:
     ok(until(lambda:'সিঙ্ক হয়েছে' in a.inner_text('.who')),'signup, verify with Bangla digits, synced')
     c2,g=dev(); login(g,'umar_test','sonar1234'); ok(until(lambda:'লগইনের আগের নোট' in rt(g)),'old local notes reach device 2')
     g.click('.row >> text=লগইনের আগের নোট'); ok(until(lambda:g.locator('.prose img').evaluate('e=>e.naturalWidth')==512),'image reaches device 2')
+    # টেমপ্লেটের নোট ও নিজের টেমপ্লেট অন্য ডিভাইসে
+    a.click('.qk.q-tpl') if a.locator('.qk.q-tpl').is_visible() else a.click('#side >> text=টেমপ্লেট'); a.click('[data-t=buy]'); a.wait_for_timeout(900); a.click('.dotb'); a.click('text=টেমপ্লেট বানান'); a.wait_for_timeout(500)
+    ok(until(lambda:any(x.startswith('মাল ক্রয়') for x in rt(g))),'template note reaches device 2'); g.wait_for_timeout(1500); ok(sum(x.startswith('মাল ক্রয়') for x in rt(g))==1,'own template is not in the list'); g.locator('.row',has_text='মাল ক্রয়').first.click(); g.wait_for_timeout(500); ok(g.locator('.rule').count()==1,'rule card on device 2'); g.click('#side >> text=টেমপ্লেট'); ok(until(lambda:g.locator('.tcard.own').count()==1),'own template reaches device 2'); g.keyboard.press('Escape'); g.wait_for_timeout(300); g.click('.row >> text=লগইনের আগের নোট'); g.wait_for_timeout(500)
     # live edit
     a.click('.row >> text=লগইনের আগের নোট'); a.wait_for_timeout(300); a.locator('.prose p').first.click(); a.keyboard.press('End'); t0=time.time(); a.keyboard.type(' সরাসরি বদল'); ok(until(lambda:'সরাসরি বদল' in g.locator('.prose').inner_text()),f'live edit shows on open note'); print('     sec',round(time.time()-t0,1))
     # conflict offline both

@@ -1,4 +1,5 @@
 // ইলম দফতর: মূল অ্যাপ। বাম দিকে ভাণ্ডার, মাঝে তালিকা, ডানে লেখার পাতা ও হাশিয়া (উৎস)।
+import * as T from './templates.js';
 import * as Salat from './salat.js';
 import * as N from './native.js';
 import * as db from './db.js';
@@ -34,7 +35,8 @@ const tell = m => { bus?.postMessage(m); if (!m.remote) Y.schedule(); };
 const fail = e => { console.error(e); toast(t('saveErr'), null, null, 12000); status('saveErr'); };
 
 /* ---------- নোটের তথ্য ---------- */
-const live = () => [...S.notes.values()].filter(n => !n.deleted);
+const live = () => [...S.notes.values()].filter(n => !n.deleted && !n.mold); // mold: নিজের টেমপ্লেট, শুধু টেমপ্লেটের পাতায় দেখা যায়
+const molds = () => [...S.notes.values()].filter(n => n.mold && !n.deleted && !n.enc).sort((a, b) => b.updated - a.updated);
 const view = n => n.enc ? S.dec.get(n.id) || { title: '', doc: null, shut: true } : n;
 const blank = () => ({ id: db.uid(), title: '', doc: emptyDoc(), enc: null, text: '', cites: [], assets: [], folder: S.view.type === 'folder' ? S.view.key : null, tags: S.view.type === 'tag' ? [S.view.key] : [], color: 0, pin: false, created: Date.now(), updated: Date.now(), rev: 0, deleted: 0 });
 
@@ -110,7 +112,7 @@ function drawSide() {
     h('nav', {},
       item('all', 'notebook', t('all'), ns.length), item('pinned', 'pin', t('pinned'), ns.filter(n => n.pin).length), item('kitab', 'book', t('kitab'), books().length),
       item('quran', 'mushaf', t('quran')),
-      item('secret', S.key ? 'unlock' : 'lock', t('secret'), ns.filter(n => n.enc).length), item('trash', 'trash', t('trash'), S.notes.size - ns.length),
+      item('secret', S.key ? 'unlock' : 'lock', t('secret'), ns.filter(n => n.enc).length), h('button', { type: 'button', class: 'nav', onclick: () => { document.body.classList.remove('drawer'); templates(); } }, h('i', { class: 'tile t-tpl' }, icon('tpl')), h('span', {}, t('tpls'))), item('trash', 'trash', t('trash'), [...S.notes.values()].filter(n => n.deleted).length),
       h('div', { class: 'navh' }, h('h2', {}, t('folders')), btn('folderplus', t('newFolder'), () => editFolder())),
       S.folders.map(f => h('div', { class: 'navrow' }, item('folder', 'folder', f.name, ns.filter(n => n.folder === f.id).length, f.id), btn('dots', t('more') + ': ' + f.name, e => menu(e.currentTarget, [{ icon: 'pencil', label: t('rename'), do: () => editFolder(f) }, { icon: 'trash', label: t('delFolder'), danger: true, do: () => dropFolder(f) }])))),
       tags.size ? h('div', { class: 'navh' }, h('h2', {}, t('tags'))) : null,
@@ -170,7 +172,7 @@ function grouped(l, type) {
 function phoneTop() {
   const q = (k, ic, l) => h('button', { type: 'button', class: 'mq q-' + k, onclick: () => quick(k) }, h('i', {}, icon(ic)), h('span', {}, t(l)));
   return h('div', { class: 'mtop' }, Tila.resume(),
-    h('div', { class: 'mqs', role: 'group', 'aria-label': t('quick') }, q('ayah', 'book', 'sAyah'), q('dars', 'quoteBook', 'sDars'), q('list', 'check', 'qList'), q('file', 'scan', 'sFile')));
+    h('div', { class: 'mqs', role: 'group', 'aria-label': t('quick') }, q('ayah', 'book', 'sAyah'), q('tpl', 'tpl', 'tpls'), q('list', 'check', 'qList'), q('file', 'scan', 'sFile')));
 }
 let chipAt = 0;
 function chips() {
@@ -227,7 +229,7 @@ async function openNote(id, { fresh, stay } = {}) {
   $('page').replaceChildren(bar(n), h('div', { class: 'scroll', id: 'scroll' },
     h('div', { class: 'sheet leaf k' + (n.color || 0) + ' p' + (n.paper || 0), id: 'leaf' }, h('div', { class: 'main-col' },
       h('textarea', { id: 'title', rows: 1, dir: 'auto', placeholder: t('title'), 'aria-label': t('title'), readOnly: ro, oninput: e => { const x = e.target, nl = x.value.includes('\n'); if (nl) x.value = x.value.replace(/\s*\n+\s*/g, ' ').trimEnd(); grow(x); touch(); if (nl && !/Paste|Drop/.test(e.inputType)) down(); }, onbeforeinput: conjunct, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); down(); } } }),
-      h('div', { id: 'meta', class: 'meta' }), h('div', { id: 'prose' })), h('aside', { id: 'hashiya', 'aria-label': t('sources') }))), ro ? '' : tools());
+      h('div', { id: 'meta', class: 'meta' }), T.card(n), h('div', { id: 'prose' }), ro ? null : starters()), h('aside', { id: 'hashiya', 'aria-label': t('sources') }))), ro ? '' : tools());
   $('title').value = v.title || '';
   S.ed = makeEditor({ el: $('prose'), doc: v.doc, editable: !ro, placeholder: t('writeHere'), say: (k, a) => t({ used: 'calcUsed', skipped: 'calcSkip', fix: 'calcFix' }[k]).replace('#', typeof a === 'number' ? num(a) : a), onSlash: c => insertMenu({ getBoundingClientRect: () => ({ left: c.left, right: c.left + 230, top: c.top, bottom: c.bottom }), focus: () => S.ed?.view.focus() }), onChange: () => { touch(); hashiya(); }, onSelect: syncTools, onFiles: addImages, onCite: ro ? () => {} : citeForm }); Tila.listen(S.ed.view);
   document.body.classList.add('reading'); grow($('title')); meta(); hashiya(); syncTools(); status('saved'); freshen(); drawList();
@@ -261,7 +263,7 @@ function blankPage() {
   const wall = h('div', { class: 'wall' }), rest = ns.filter(n => n !== last || ns.length === 1).sort((a, b) => b.pin - a.pin);
   const box = h('div', { class: 'home' }, h('div', { class: 'hin' + (homeSeen ? ' calm' : '') }, h('p', { class: 'hday' }, dayName()),
     h('button', { type: 'button', class: 'unwan', onclick: () => last ? openNote(last.id) : newNote() }, h('span', { class: 'uk' }, t(last ? 'resume' : 'begin')), h('strong', { dir: last ? dirOf(name(last)) : null }, last ? name(last) : t('newNote')), h('p', { dir: last ? dirOf(flat(last)) : null }, last ? cut(flat(last), 260) : t('pick')), seal),
-    h('div', { class: 'quicks', role: 'group', 'aria-label': t('quick') }, h('button', { type: 'button', class: 'qk q-mushaf', onclick: () => Tila.mushaf() }, h('i', {}, icon('mushaf')), h('span', {}, t('mushaf'))), q('ayah', 'book', 'qAyah'), q('dars', 'quoteBook', 'qDars'), q('list', 'check', 'qList'), q('file', 'scan', 'qFile')),
+    h('div', { class: 'quicks', role: 'group', 'aria-label': t('quick') }, h('button', { type: 'button', class: 'qk q-mushaf', onclick: () => Tila.mushaf() }, h('i', {}, icon('mushaf')), h('span', {}, t('mushaf'))), q('ayah', 'book', 'qAyah'), q('tpl', 'tpl', 'tpls'), q('list', 'check', 'qList'), q('file', 'scan', 'qFile')),
     bs.length ? [h('h2', {}, t('shelf')), h('div', { class: 'shelf' }, bs.map(b => cover(b, num(b.ids.size), () => go({ type: 'book', key: b.key })))), h('div', { class: 'plank' })] : null,
     rest.length ? [h('h2', {}, t('all')), wall] : null));
   layWall(box, wall, rest, name, flat, old ? Math.max(40, Math.ceil(at / 90)) : 40);
@@ -270,12 +272,27 @@ function blankPage() {
 // ছক: এক চাপে সাজানো নোট
 const TPL = {
   list: () => ({ type: 'doc', content: [{ type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: false }, content: [{ type: 'paragraph' }] }] }] }),
-  dars: () => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', marks: [{ type: 'bold' }], text: t('dWho') + ': ' }] }, ...['dMain', 'dAyat', 'dDo', 'dAsk'].flatMap((k, i) => [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: t(k) }] }, i === 0 ? { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph' }] }] } : i === 2 ? TPL.list().content[0] : { type: 'paragraph' }])] }),
 };
+// টেমপ্লেট: সবসময় নতুন নোট হয়, আসলটি অক্ষত থাকে। একদম খালি নোটে দাঁড়িয়ে বাছলে সেই নোটেই বসে
+const bare = () => S.cur && S.ed?.isEditable && $('page').classList.contains('fresh') && !S.notes.get(S.cur)?.enc && !S.notes.get(S.cur)?.mold;
+async function useTpl(x) {
+  if (!bare()) { if (S.view.type === 'secret') S.view = { type: 'all' }; await newNote(); } if (!S.ed) return; const id = S.cur;
+  $('title').value = x.own && x.title ? T.named(x.title, 'day', S.prefs.lang) : x.title; S.ed.commands.setContent(x.doc, { emitUpdate: true }); await commit(); await patch(id, { color: x.color || 0, paper: x.paper || 0, tpl: x.tpl }); if (S.cur !== id) return;
+  await openNote(id, { stay: true }); if (small()) return $('scroll').scrollTop = 0; // ফোনে আগে পুরো টেমপ্লেট দেখা যায়, কীবোর্ড ওঠে না
+  let at = 1; S.ed.state.doc.descendants((n, p) => { if (at === 1 && n.isTextblock && n.type.name !== 'heading') at = p + 1 + n.content.size; return at === 1; }); S.ed.commands.setTextSelection(at); S.ed.view.focus();
+}
+const templates = () => T.gallery(S.prefs.lang, { mine: molds, use: useTpl, edit: id => openNote(id), drop: async id => { await patch(id, { deleted: Date.now() }); toast(t('toTrash'), t('undo'), () => patch(id, { deleted: 0 })); } });
+// খালি নতুন নোটের নিচে টেমপ্লেটের পথ; লেখা শুরু করলেই সরে যায় (.fresh)
+const starters = () => { const i = Math.max(0, T.LANGS.findIndex(x => x[0] === S.prefs.lang)), q = id => { const x = T.TPL.find(y => y.id === id); return h('button', { type: 'button', class: 'pill', onclick: () => useTpl(T.build(x, S.prefs.lang)) }, icon(x.ic), h('span', {}, x.name[i])); }; return h('div', { class: 'starters' }, h('p', {}, t('tplStart')), h('div', {}, ['daily', 'buy', 'bazar', 'dars'].map(q), h('button', { type: 'button', class: 'pill all', onclick: templates }, icon('tpl'), h('span', {}, t('tplAll'))))); };
+async function makeMold() {
+  const x = nowNote(), n = S.notes.get(S.cur), strip = d => ({ ...d, ...(d.content && { content: d.content.filter(c => c.type !== 'image').map(strip) }) }), doc = strip(x.doc); if (!doc.content?.length) doc.content = [{ type: 'paragraph' }];
+  const m = { ...blank(), title: x.title || t('untitled'), doc, ...digest(doc), color: n.color, paper: n.paper || 0, tpl: n.tpl, mold: true, folder: null, tags: [] };
+  try { await db.saveNote(m, 0, null); } catch (e) { return fail(e); } S.notes.set(m.id, m); tell({ note: m.id }); toast(t('tplMade'), t('tplSee'), templates, 8000);
+}
 async function quick(k) {
-  await newNote(); if (!S.ed) return;
+  if (k === 'tpl') return templates(); await newNote(); if (!S.ed) return;
   if (k === 'ayah') return putAyah(); if (k === 'file') return putScan();
-  if (TPL[k]) { if (k === 'dars') { $('title').value = t('dTitle'); await patch(S.cur, { color: 1, paper: 3 }); dress(); } S.ed.commands.setContent(TPL[k](), { emitUpdate: true }); if (k === 'dars') { const e = $('title'); e.focus(); e.setSelectionRange(e.value.length, e.value.length); } else S.ed.commands.focus('end'); }
+  if (TPL[k]) { S.ed.commands.setContent(TPL[k](), { emitUpdate: true }); S.ed.commands.focus('end'); }
 }
 async function newNote() {
   if (['trash', 'kitab', 'book', 'pinned', 'quran'].includes(S.view.type)) S.view = { type: 'all' };
@@ -319,7 +336,7 @@ function noteMenu(a) {
   const swatch = h('div', { class: 'swatches', role: 'group', 'aria-label': t('color') }, Array.from({ length: COLORS }, (_, i) => h('button', { type: 'button', 'aria-label': t('color') + ' ' + num(i), 'aria-pressed': String(n.color === i), onclick: () => { shut(); patch(n.id, { color: i }).then(dress); } }, h('i', { class: 'nuqta c' + i }))));
   const papers = h('div', { class: 'papersel', role: 'group', 'aria-label': t('paper') }, [0, 1, 2, 3, 4].map(i => h('button', { type: 'button', class: 'p' + i, title: t('paper' + i), 'aria-label': t('paper') + ': ' + t('paper' + i), 'aria-pressed': String((n.paper || 0) === i), onclick: () => { shut(); patch(n.id, { paper: i }).then(dress); } })));
   const shut = menu(a, [swatch, papers, '-', { icon: 'pin', label: t(n.pin ? 'unpin' : 'pin'), do: () => patch(n.id, { pin: !n.pin }) }, { icon: 'folder', label: t('folder'), do: pickFolder },
-    { icon: n.enc ? 'unlock' : 'lock', label: t(n.enc ? 'unSec' : 'makeSec'), do: n.enc ? makeOpen : makeSecret }, '-',
+    { icon: n.enc ? 'unlock' : 'lock', label: t(n.enc ? 'unSec' : 'makeSec'), do: n.enc ? makeOpen : makeSecret }, !n.enc && !n.mold && { icon: 'tpl', label: t('tplMake'), do: makeMold }, '-',
     ...(small() ? [{ icon: 'hash', label: t('tags'), do: () => { $('meta').classList.add('tagging'); $('tagin').focus(); } }, { icon: 'quoteBook', label: t('cite'), do: () => citeForm() }, { icon: 'history', label: t('history'), do: history_ }, '-'] : []),
     { icon: 'trash', label: t('del'), danger: true, do: async () => { const id = n.id; await patch(id, { deleted: Date.now(), pin: false }); await closeNote(); draw(); toast(t('toTrash'), t('undo'), () => patch(id, { deleted: 0 })); } }]);
 }

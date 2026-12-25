@@ -46,9 +46,37 @@ export const same = (have, want) => { const h = digits(have).trim(), dec = (h.sp
 const WORD = '(?:total|sum|মোট|মােট|টোটাল|সর্বমোট|সর্বমােট|المجموع|مجموع|الإجمالي|الاجمالي|إجمالي|اجمالي)', GRAND = /^\s*(?:grand\s|সর্ব)/i;
 const HEAD = new RegExp(`^\\s*(?:grand\\s+)?${WORD}(?![\\p{L}\\p{M}])(?:[ \\u00a0]+[^\\s\\d=০-৯٠-٩۰-۹]+){0,3}[ \\u00a0]*[:-]?[ \\u00a0]*=`, 'iu');
 export const isHead = line => HEAD.test(line);
-export const isTotal = line => HEAD.test(line) && line.trimEnd().endsWith('=') && line.indexOf('=') === line.trimEnd().length - 1;
+export const isTotal = line => !!kind(line) && line.trimEnd().endsWith('=') && line.indexOf('=') === line.trimEnd().length - 1;
 const N = '(\\d[\\d,.]*\\d|\\d)', END = new RegExp(`(-?)${N}\\s*(?:${CUR})?(?:\\s*(?:মাত্র|only|فقط))?[\\s.।,;]*$`, 'iu'), MONEY = new RegExp(`(-?)${N}\\s*${CUR}`, 'giu');
 const DATE = /\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}|\d+\s*:\s*\d+(?:\s*[-:]\s*\d+)*|\+?\d{11,}|(?<![\d.,])0\d{8,}/g; // তারিখ, সময়, আয়াত নম্বর, ফোন নম্বর
+/* ---------- হাতে থাকল= / বাকি থাকল= : যোগ-বিয়োগ, আর সব মিলিয়ে …= : একই নামের লাইনগুলোর যোগ ---------- */
+const NFC = s => s.normalize('NFC'), B = '(?<![\\p{L}\\p{M}])', E = '(?![\\p{L}\\p{M}])', word = l => new RegExp(NFC(`${B}(?:${l})${E}`), 'iu'), start = l => new RegExp(NFC(`^\\s*(?:${l})${E}[ ]*[:-]?[ ]*=`), 'iu');
+const HAND = start('হাতে (?:থাকল|থাকলো|আছে|রইল)|অবশিষ্ট|ব্যালেন্স|balance|cash in hand|in hand|left over|(?:المتبقي|الباقي) (?:في|معي)[\\p{L} ]*|الرصيد');
+const DUE = start('বাকি (?:থাকল|থাকলো|রইল|রইলো|আছে)|balance due|still due|due|المتبقي|الباقي'), ALL = /^\s*(?:সব মিলিয়ে|সব মিলিয়ে|overall|مجمل)\s+([^=\d০-৯٠-٩۰-۹]*?)\s*[:-]?\s*=/iu;
+const W = { // আগে যোগ, পরে বিয়োগ। দুই দিকের শব্দই থাকলে বা কোনোটিই না থাকলে ধরা হয় না, চিহ্ন দিয়ে জানানো হয়
+  hand: [word('আয়|বিক্রি|জমা|পেলাম|পেয়েছি|জের|হাতে ছিল|বেতন|আদায়|ধার নিলাম|income|sales?|received|opening|brought forward|salary|الدخل|دخل|المبيعات|مبيعات|رصيد سابق|رصيد أول اليوم|راتب|المقبوض'), word('খরচ|খরচা|ব্যয়|ক্রয়|কেনা|দিলাম|দিয়েছি|পরিশোধ|ধার দিলাম|expenses?|spent|paid|purchases?|bought|المصروفات|مصروفات|المصروف|مصروف|المشتريات|مشتريات|المدفوع|مدفوع|دفعت')],
+  due: [word('ক্রয়|বাকি|বিক্রি|আগের বাকি|পাওনা|purchases?|previous due|old due|sales?|credit|المشتريات|مشتريات|المبيعات|مبيعات|دين|باق سابق|الدين'), word('নগদ|দিলাম|দিলেন|দিয়েছি|জমা|পরিশোধ|ফেরত|ছাড়|পেলাম|paid|cash|returned|returns?|discount|نقد[اً]*|دفعت|دفع|المدفوع|مدفوع|مرتجع|خصم')],
+};
+const label = l => { const s = digits(l), i = s.search(/[\d=]/); return NFC(i < 0 ? s : s.slice(0, i)); };
+export const kind = line => { const s = NFC(line).replace(/\u00a0/g, ' '); return HEAD.test(line) ? 'sum' : HAND.test(s) ? 'hand' : DUE.test(s) ? 'due' : ALL.test(s) ? 'all' : ''; };
+const other = line => { const k = kind(line); return k && k !== 'sum' ? k : ''; };
+// ফেরত: [[লাইন, মান]]; বিয়োগের মান ঋণাত্মক
+function balance(k, lines) {
+  let from = lines.length; while (from > 0 && !(lines[from - 1] !== null && ['hand', 'due', 'all'].includes(kind(lines[from - 1])))) from--;
+  const used = [], skipped = [], inside = new Set(), [plus, minus] = W[k];
+  for (let i = from; i < lines.length; i++) if (lines[i] !== null && HEAD.test(lines[i]) && !GRAND.test(lines[i])) { const x = tally(lines[i].slice(0, lines[i].indexOf('=') + 1), lines.slice(0, i)); for (const [j] of [...x.used, ...x.skipped]) inside.add(j); }
+  for (let i = from; i < lines.length; i++) {
+    const l = lines[i]; if (l === null || inside.has(i)) continue; const head = HEAD.test(l); if (head && GRAND.test(l)) continue; const n = lineValue(l); if (!n) continue;
+    const w = label(l), p = plus.test(w), m = minus.test(w), sign = p === m ? head && k === 'due' && !p ? 1 : 0 : p ? 1 : -1;
+    if (n.skip || !sign) skipped.push([i, n]); else used.push([i, { ...n, v: sign * n.v }]);
+  }
+  return [used, skipped];
+}
+function overall(line, lines) {
+  const key = NFC(ALL.exec(NFC(line).replace(/\u00a0/g, ' '))[1]).trim(); if (!key) return [[], []]; const has = word(key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  let hit = lines.map((l, i) => [i, l]).filter(([, l]) => l !== null && kind(l) !== 'all' && has.test(label(l))); const heads = hit.filter(([, l]) => kind(l)); if (heads.length) hit = heads; // "বাকি থাকল=" থাকলে শুধু সেগুলো, নইলে "আগের বাকি" দুইবার ধরা হতো
+  const used = [], skipped = []; for (const [i, l] of hit) { const n = lineValue(l); if (n) (n.skip ? skipped : used).push([i, n]); } return [used, skipped];
+}
 // একটি লাইন থেকে কত ধরা হবে: {v, from, to} নেওয়া হলো; {skip, from, to} সংখ্যা আছে কিন্তু কোনটি টাকা নিশ্চিত নয়; null ধরার কিছু নেই
 export function lineValue(line) {
   let s = digits(line).replace(/\/=(?=\s*$)/, '/-').replace(/^\s*\d+[.)](?!\d)/, m => ' '.repeat(m.length)); if (!/\d/.test(s)) return null;
@@ -68,10 +96,11 @@ export function lineValue(line) {
 }
 // lines: উপরের লাইনগুলো, উপর থেকে নিচে; null মানে সেখানে নতুন ভাগ (শিরোনাম)। ফেরত: {text, used: [[লাইন, মান]], skipped}
 export function tally(line, lines) {
-  const grand = GRAND.test(line), used = [], skipped = [];
-  for (let i = lines.length - 1; i >= 0; i--) { const l = lines[i]; if (l === null || !grand && HEAD.test(l)) break; if (HEAD.test(l)) continue; const n = lineValue(l); if (n) (n.skip ? skipped : used).unshift([i, n]); }
+  const grand = GRAND.test(line), k = other(line); let used = [], skipped = [];
+  if (k) [used, skipped] = k === 'all' ? overall(line, lines) : balance(k, lines);
+  else for (let i = lines.length - 1; i >= 0; i--) { const l = lines[i]; if (l === null || !grand && HEAD.test(l) || other(l)) break; if (HEAD.test(l)) continue; const n = lineValue(l); if (n) (n.skip ? skipped : used).unshift([i, n]); }
   const v = used.reduce((a, [, n]) => a + n.v, 0), raws = used.map(([, n]) => n.raw);
-  return { used, skipped, text: !used.length || Math.abs(v) > 1e15 ? '' : show(tidy(v), used.at(-1)[1].set, raws.find(r => /\d,\d\d,/.test(r)) || raws.find(r => r.includes(',')) || '') };
+  return { k, used, skipped, text: !used.length || skipped.length && (k === 'hand' || k === 'due') || Math.abs(v) > 1e15 ? '' : show(tidy(v), used.at(-1)[1].set, raws.find(r => /\d,\d\d,/.test(r)) || raws.find(r => r.includes(',')) || '') };
 }
 export const total = (line, lines) => { const r = tally(line, lines).text; return r && (/[ \u00a0]=$/.test(line) ? ' ' : '') + r; };
 export const OLD = /^[ \u00a0]?-?[0-9০-৯٠-٩۰-۹][0-9০-৯٠-٩۰-۹,]*(\.[0-9০-৯٠-٩۰-۹]+)?/; // "=" আবার লিখলে আগের উত্তর এটিতে মেলে, তার জায়গায় নতুনটি বসে

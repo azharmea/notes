@@ -31,7 +31,7 @@ export const routes = {
   },
   async 'GET admin/users'(env, req) { // শুধু অ্যাকাউন্টের তথ্য; নোটের লেখা অ্যাডমিনও দেখতে পান না
     await admin(env, req); const q = (new URL(req.url).searchParams.get('q') || '').toLowerCase().slice(0, 100).replace(/[\\%_]/g, '\\$&') + '%';
-    return { list: (await env.DB.prepare("SELECT id,username,name,email,email_ok,used,paid_until,blocked,created,seen FROM users WHERE username LIKE ?1 ESCAPE '\\' OR email LIKE ?1 ESCAPE '\\' ORDER BY created DESC LIMIT 50").bind(q).all()).results };
+    return { list: (await env.DB.prepare("SELECT id,username,name,email,email_ok,used,paid_until,room,blocked,created,seen FROM users WHERE username LIKE ?1 ESCAPE '\\' OR email LIKE ?1 ESCAPE '\\' ORDER BY created DESC LIMIT 50").bind(q).all()).results };
   },
   async 'POST admin/decide'(env, req, b, ctx) {
     await admin(env, req); const ok = b.ok === true, now = Date.now();
@@ -44,6 +44,7 @@ export const routes = {
   async 'POST admin/user'(env, req, b) {
     const a = await admin(env, req), id = text(b.id, 40);
     if (b.plan != null) { const u = await env.DB.prepare('SELECT paid_until FROM users WHERE id=?').bind(id).first(); if (!u) throw new Bad('none', 404); await env.DB.prepare('UPDATE users SET paid_until=? WHERE id=?').bind(b.plan === 'off' ? 0 : extend(u.paid_until, b.plan), id).run(); }
+    if (b.room !== undefined) { if (b.room !== null && (!Number.isInteger(b.room) || b.room < 1 || b.room > 1e6)) throw new Bad('input'); if (!(await env.DB.prepare('UPDATE users SET room=? WHERE id=?').bind(b.room, id).run()).meta.changes) throw new Bad('none', 404); }
     if (typeof b.blocked === 'boolean') { if (id === a.id) throw new Bad('input'); await env.DB.prepare('UPDATE users SET blocked=? WHERE id=?').bind(b.blocked ? 1 : 0, id).run(); }
     return {};
   },

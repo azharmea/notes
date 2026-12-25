@@ -96,8 +96,8 @@ function look(doc) {
     if (l.text === null) return;
     for (let k = l.text.indexOf('='); k >= 0; k = l.text.indexOf('=', k + 1)) {
       const before = l.text.slice(0, k + 1), sum = isTotal(before) && tally(before, texts.slice(0, i)), want = (sum ? sum.text : answer(before)).trim(), m = OLD.exec(l.text.slice(k + 1))?.[0] || '', have = m.trim();
-      const e = { pos: l.pos + k, from: l.pos + k + 1 + m.length - have.length, to: l.pos + k + 1 + m.length, have, want, line: l.pos, lineEnd: l.pos + l.text.length, end: l.end };
-      eqs.push(e); if (sum && have) sums.push({ ...e, used: sum.used.map(([x, n]) => ({ ...n, pos: lines[x].pos, len: lines[x].text.length })), skipped: sum.skipped.map(([x, n]) => ({ ...n, pos: lines[x].pos, len: lines[x].text.length })) });
+      const e = { pos: l.pos + k, from: l.pos + k + 1 + m.length - have.length, to: l.pos + k + 1 + m.length, have, want, sum: !!sum, line: l.pos, lineEnd: l.pos + l.text.length, end: l.end };
+      eqs.push(e); if (sum && (have || sum.skipped.length && (sum.k === 'hand' || sum.k === 'due'))) sums.push({ ...e, used: sum.used.map(([x, n]) => ({ ...n, pos: lines[x].pos, len: lines[x].text.length })), skipped: sum.skipped.map(([x, n]) => ({ ...n, pos: lines[x].pos, len: lines[x].text.length })) });
     }
   }); }
   return { eqs, sums };
@@ -109,7 +109,13 @@ function live(old, tr, eqs) {
   for (const e of eqs) { if (!e.have) continue; const w = was.get(e.pos); if (w && w.have === e.have) out.set(e.pos, w); else if (e.want && same(e.have, e.want)) out.set(e.pos, { have: e.have, want: e.want }); }
   return out;
 }
-const stale = (st, e) => { const w = st.live.get(e.pos); return w && e.want && !same(w.want, e.want); };
+const stale = (st, e) => { const w = st.live.get(e.pos); return w ? e.want ? !same(w.want, e.want) : e.sum : e.want && !e.have && st.wait.get(e.pos) === 'go'; };
+// wait: খালি "মোট=" যেগুলোর উপরে এখনো ধরার কিছু নেই। উপরে টাকা লেখা হলেই উত্তর নিজে বসে। Backspace দিয়ে মোছা উত্তর এখানে পড়ে না, তাই জোর করে ফেরে না।
+function waits(old, tr, eqs) {
+  const was = new Map(), out = new Map(); if (old && tr.getMeta('preventUpdate') === undefined) for (const [p, x] of old) was.set(tr.mapping.map(p, 1), x);
+  for (const e of eqs) if (e.sum && !e.have) { if (!e.want) out.set(e.pos, 'wait'); else if (was.has(e.pos)) out.set(e.pos, 'go'); }
+  return out;
+}
 const wrong = (st, e) => e.have && e.want && !st.live.has(e.pos) && !same(e.have, e.want);
 const Calc = Extension.create({
   name: 'calc',
@@ -133,7 +139,7 @@ const Calc = Extension.create({
       for (const s of st.sums) {
         for (const n of s.used) if (!here(n)) out.push(Decoration.inline(n.pos + n.from, n.pos + n.to, { class: 'calcy' }));
         for (const n of s.skipped) if (!here(n)) out.push(Decoration.inline(n.pos + n.from, n.pos + n.to, { class: 'calcs' }));
-        const u = s.used.map(n => (n.v < 0 ? '-' : '') + n.raw.replace(/\d/g, d => n.set[d])), text = u.length > 1 && u.length < 7 ? u.join(' + ').replace(/\+ -/g, '- ') : say('used', u.length), k = [text]; if (s.skipped.length) { const b = document.createElement('b'); b.textContent = say('skipped', s.skipped.length); k.push(b); }
+        const u = s.used.map(n => (n.v < 0 ? '-' : '') + n.raw.replace(/\d/g, d => n.set[d])), text = u.length > 1 && u.length < 7 ? u.join(' + ').replace(/\+ -/g, '- ') : say('used', u.length), k = s.have ? [text] : []; if (s.skipped.length) { const b = document.createElement('b'); b.textContent = say('skipped', s.skipped.length); k.push(b); }
         out.push(Decoration.widget(s.end, note('', k), { side: -1, key: `s${text}|${s.skipped.length}`, ignoreSelection: true }));
       }
       for (const e of st.eqs) if (wrong(st, e) && !(st.focus && sel.from >= e.line && sel.from <= e.lineEnd)) {
@@ -145,10 +151,10 @@ const Calc = Extension.create({
     return [new Plugin({
       key: calcKey,
       state: {
-        init: (_, s) => { const x = look(s.doc), st = { ...x, doc: s.doc, focus: false, live: live(null, null, x.eqs) }; return { ...st, set: decos(st, s.selection) }; },
+        init: (_, s) => { const x = look(s.doc), st = { ...x, doc: s.doc, focus: false, live: live(null, null, x.eqs), wait: waits(null, null, x.eqs) }; return { ...st, set: decos(st, s.selection) }; },
         apply(tr, old, _, s) {
           const focus = tr.getMeta(calcKey) ?? old.focus; if (!tr.docChanged && focus === old.focus && !tr.selectionSet) return old;
-          const x = tr.docChanged ? look(tr.doc) : old, st = { eqs: x.eqs, sums: x.sums, doc: tr.doc, focus, live: tr.docChanged ? live(old.live, tr, x.eqs) : old.live };
+          const x = tr.docChanged ? look(tr.doc) : old, st = { eqs: x.eqs, sums: x.sums, doc: tr.doc, focus, live: tr.docChanged ? live(old.live, tr, x.eqs) : old.live, wait: tr.docChanged ? waits(old.wait, tr, x.eqs) : old.wait };
           return { ...st, set: x.eqs.length ? decos(st, s.selection) : DecorationSet.empty };
         },
       },
