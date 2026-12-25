@@ -5,3 +5,4 @@ public/
 wrangler.deploy.jsonc
 static/ilm-daftar.apk
 static/apk.json
+__pycache__/
