@@ -1,8 +1,8 @@
 // দরজা: /api/* এখানে আসে, বাকি সব অ্যাপের ফাইল
-import { Bad, json, settings } from './util.js';
+import { Bad, json } from './util.js';
 import { routes as auth } from './auth.js';
 import { routes as sync, asset } from './sync.js';
-import { routes as pay, admin } from './pay.js';
+import { routes as pay } from './pay.js';
 import { routes as share, view } from './share.js';
 import { nightly } from './backup.js';
 import { tilawat } from './tilawat.js';
@@ -17,9 +17,6 @@ export default {
       try { return await view(env, req, ctx, url.pathname.slice(3)); } catch (e) { if (e instanceof Bad) return new Response(null, { status: e.status }); console.error(url.pathname, e.stack || e.message); return new Response(null, { status: 500 }); }
     }
     if (/^\/admin\/?$/.test(url.pathname)) return new Response(null, { status: 302, headers: { location: '/?admin=1', 'cache-control': 'no-store' } }); // সহজ ঠিকানা; ঢোকার অনুমতি দেখে /api/admin
-    if (url.pathname.startsWith('/ip/')) { // উপমহাদেশের মুসহাফ: মালিক অ্যাডমিন পাতায় চালু না করা পর্যন্ত শুধু অ্যাডমিন
-      try { if (!(await settings(env)).eds.length) await admin(env, req); return await env.ASSETS.fetch(req); } catch (e) { if (!(e instanceof Bad)) console.error(e.stack || e.message); return new Response(null, { status: 403, headers: { 'cache-control': 'no-store' } }); }
-    }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
       const path = url.pathname.slice(5);

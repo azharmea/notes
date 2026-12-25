@@ -65,7 +65,7 @@ const keys = e => { if (!box) return; const k = e.key; if (k === 'Escape') shut(
 
 export async function open(p = last()) {
   if (box) return; full(true); // আঙুলের চাপের ভেতরেই ডাকতে হয়, পরে ডাকলে ব্রাউজার মানে না
-  try { await M.pickEd('mad'); await document.fonts.load('24px "Q Hafs"', 'بِسۡمِ ١'); if (!document.fonts.check('24px "Q Hafs"', 'بِسۡمِ')) throw 0; } catch { full(false); toast(t('ayahNet')); return; }
+  try { await M.load(); await document.fonts.load('24px "Q Hafs"', 'بِسۡمِ ١'); if (!document.fonts.check('24px "Q Hafs"', 'بِسۡمِ')) throw 0; } catch { full(false); toast(t('ayahNet')); return; }
   if (box) return; rail = h('div', { class: 'sfr' });
   U.su = h('select', { id: 'sf-s', 'aria-label': t('muSura'), onchange: e => { const v = e.target.value; set(M.pageOf(+v, 0)); U.su.value = v; e.target.blur(); show(true, 1600); } }, Array.from({ length: 114 }, (_, i) => h('option', { value: String(i) }, `${num(i + 1)}. ${lang() === 'ar' ? Q.arName(i) : lang() === 'en' ? Q.enName(i) : Q.nameOf(i)}`)));
   U.no = h('output', { class: 'sfno' }); U.pg = h('input', { id: 'sf-p', type: 'range', dir: 'rtl', min: '1', max: String(MAX), step: '1', 'aria-label': t('muPage'), oninput: e => { U.no.textContent = t('onPage').replace('#', num(+e.target.value)); show(true); }, onchange: e => { set(+e.target.value); e.target.blur(); show(true, 1600); } });

@@ -48,7 +48,7 @@ export const cards = () => h('button', { type: 'button', class: 'hfc', onclick: 
 // জানালার ভেতরে জানালা: সাধারণ মেনু ফুল স্ক্রিন জানালার নিচে চাপা পড়ে
 const pick = (title, list) => { const d = sheet(title, h('div', { class: 'opts' }, list.filter(Boolean).map(x => h('button', { type: 'button', class: x.danger ? 'red' : null, onclick: () => { d.close(); x.do(); } }, icon(x.icon), h('span', {}, x.label))))); };
 export async function open(tab = S?.k?.on && !known(S).length ? 'khatm' : 'hifz') {
-  await load(); try { await M.pickEd(Tila.nowEd()); } catch { return toast(t('ayahNet')); }
+  await load(); try { await M.load(); } catch { return toast(t('ayahNet')); }
   const body = h('div', { class: 'tbox hfb' }), go = (i, hifz) => { d.close(); const x = M.at(i); Tila.mushaf(null, { s: x.s, v: x.v }).then(() => hifz && Tila.hifzMode()); };
   const line = (x, kind) => { const w = where(x.a); return h('div', { class: 'hfr' + (x.w ? ' weak' : '') }, h('button', { type: 'button', class: 'hfo', onclick: () => go(x.a, true) }, h('b', {}, num(w.p)), h('span', {}, h('strong', {}, w.text), x.w ? h('small', {}, t('hfWeak')) : null)),
     kind === 'new' ? h('button', { type: 'button', class: 'main', onclick: async () => { const [a, z] = M.range(w.p); put(S, a, z, day()); await save(); draw(); } }, t('hfOk')) : [h('button', { type: 'button', class: 'plain', onclick: async () => { S.b[x.a] = { ...S.b[x.a], w: 1, r: day(), u: Date.now() }; await save(); draw(); } }, t('hfStuck')), h('button', { type: 'button', class: 'main', onclick: async () => { S.b[x.a] = { ...S.b[x.a], r: day(), u: Date.now() }; delete S.b[x.a].w; await save(); draw(); } }, t('hfGood'))]); };

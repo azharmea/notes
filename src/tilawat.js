@@ -7,15 +7,9 @@ import * as Hf from './hifz.js';
 import * as Tf from './tafsir.js';
 import * as M from './mushaf.js';
 import { GROUPS, QARI } from './qari.js';
-import { account } from './sync.js';
-const me = () => account()?.me;
 
-const P = { q: 'husary', n: 1, r: 1, p: 1 }; try { const x = JSON.parse(localStorage.getItem('ilm-tilawat') || '{}'); if (QARI.some(k => k[0] === x.q)) P.q = x.q; if ([1, 3, 5, 10].includes(x.n)) P.n = x.n; if ([1, .85, .7].includes(x.r)) P.r = x.r; if (x.p >= 1 && x.p <= 610) P.p = x.p | 0; P.b = !!x.b; if (['ip15', 'ip16'].includes(x.e)) P.e = x.e; } catch {}
-const ED = [['mad', 'madina'], ['ip15', 'edIp15'], ['ip16', 'edIp16']]; let extra = []; try { extra = JSON.parse(localStorage.getItem('ilm-ed') || '[]'); } catch {}
-// নতুন মুসহাফ অনুমতি ও হাফেজের যাচাই না হওয়া পর্যন্ত শুধু অ্যাডমিন দেখেন; তালিকা আসে /api/hijri থেকে
-export const editions = () => ED.filter(([k]) => k === 'mad' || extra.includes(k) || me()?.admin); export const setExtra = l => { extra = Array.isArray(l) ? l.filter(k => ED.some(e => e[0] === k)) : []; try { localStorage.setItem('ilm-ed', JSON.stringify(extra)); } catch {} };
-const ed = () => editions().some(([k]) => k === P.e) ? P.e : 'mad', edName = k => t(ED.find(e => e[0] === k)[1]);
-export const nowEd = ed; export async function chooseEd(k) { if (k === ed()) return true; try { await M.pickEd(ed()).catch(() => {}); const x = M.ayahs(Math.min(P.p, M.PAGES))[0]; await M.pickEd(k); P.e = k; P.p = M.pageOf(x.s, x.v); keep(); return true; } catch { toast(t('edNet')); return false; } }
+const P = { q: 'husary', n: 1, r: 1, p: 1 }; try { const x = JSON.parse(localStorage.getItem('ilm-tilawat') || '{}'); if (QARI.some(k => k[0] === x.q)) P.q = x.q; if ([1, 3, 5, 10].includes(x.n)) P.n = x.n; if ([1, .85, .7].includes(x.r)) P.r = x.r; if (x.p >= 1 && x.p <= 604) P.p = x.p | 0; P.b = !!x.b; } catch {}
+try { localStorage.removeItem('ilm-ed'); } catch {}
 const keep = () => { try { localStorage.setItem('ilm-tilawat', JSON.stringify(P)); } catch {} };
 
 /* ---------- কোন আয়াত ---------- */
@@ -51,7 +45,7 @@ let mus = false, page = 0, sel = [], free = false, box = null, list = [], at = 0
 export const isOpen = () => !!box;
 export const lastPage = () => P.p;
 // "যেখানে থেমেছিলেন" কার্ড: ফোনের শুরুর পাতা ও কুরআনের সূচিতে
-export const resume = () => h('button', { type: 'button', class: 'mkit', onclick: () => mushaf() }, h('span', {}, h('strong', {}, edName(ed())), h('small', {}, P.p > 1 ? t('mFrom').replace('#', num(P.p)) : t('mStart'))), h('i', { class: 'mbk', 'aria-hidden': 'true' }, h('i'), h('i')));
+export const resume = () => h('button', { type: 'button', class: 'mkit', onclick: () => mushaf() }, h('span', {}, h('strong', {}, t('madina')), h('small', {}, P.p > 1 ? t('mFrom').replace('#', num(P.p)) : t('mStart'))), h('i', { class: 'mbk', 'aria-hidden': 'true' }, h('i'), h('i')));
 export function close() { if (!box) return; run++; au.pause(); wake?.(); box.remove(); box = null; playing = held = false; removeEventListener('keydown', esc, true); removeEventListener('keydown', keys, true); removeEventListener('resize', refit); document.body.classList.remove('tila'); if (mus && free) dispatchEvent(new Event('ilm-read')); }
 const esc = e => { if (e.key === 'Escape' && !document.querySelector('dialog[open],.menu')) { e.stopPropagation(); close(); } };
 const face = () => { U.play.replaceChildren(icon(playing && !held ? 'pause' : 'play')); const l = t(playing && !held ? 'tiPause' : 'tiPlay'); U.play.setAttribute('aria-label', l); U.play.title = l; };
@@ -162,7 +156,7 @@ function swipes(el) { // ডানে টানলে পরের পাতা,
 const mkFace = () => { if (!U.mk) return; const k = mode === 'hifz' ? 'hfOk' : Hf.active() ? 'khMark' : ''; U.mk.hidden = !k; if (k) U.mk.replaceChildren(icon('tick'), h('span', {}, t(k))); };
 export const hifzMode = () => { if (box && mus) setMode('hifz'); };
 export async function mushaf(xs, from, push) { // xs: রঙিন করার আয়াত; খালি হলে from {s, v} থেকে, তা-ও না থাকলে শেষ পড়া পাতা
-  try { await M.pickEd(ed()); } catch { try { await M.pickEd('mad'); if (ed() !== 'mad') toast(t('edNet')); } catch { if (xs?.length) return showList(xs); toast(t('ayahNet')); return; } }
+  try { await M.load(); } catch { if (xs?.length) return showList(xs); toast(t('ayahNet')); return; }
   close(); mus = true; sel = xs || []; free = !sel.length; list = sel; at = 0; mode = 'hear'; page = 0; cover = () => false;
   const { lab } = parts(), jump = p => { U.set.hidden = true; gear.setAttribute('aria-expanded', 'false'); if (playing) { run++; wake?.(); au.pause(); playing = held = false; say(''); face(); } go(p); };
   U.txt = h('div', { class: 'ttxt pgbox', onclick: tapWord }); touchWords(U.txt); swipes(U.txt); holds(U.txt);
@@ -170,10 +164,7 @@ export async function mushaf(xs, from, push) { // xs: রঙিন করার 
   U.bb = h('button', { type: 'button', class: 'bnb', 'aria-pressed': 'false', 'aria-label': t('bnMode'), onclick: () => { P.b = !P.b; const p = P.p; if (!free) P.p = P0; keep(); P.p = p; fillBn(); requestAnimationFrame(refit); } }, t('bnBtn')); const P0 = P.p;
   U.su = h('select', { id: 'mu-s', onchange: e => jump(M.pageOf(+e.target.value, 0)) }, Array.from({ length: 114 }, (_, i) => h('option', { value: String(i) }, `${num(i + 1)}. ${lang() === 'ar' ? Q.arName(i) : lang() === 'en' ? Q.enName(i) : Q.nameOf(i)}`)));
   U.ju = h('select', { id: 'mu-j', onchange: e => jump(M.juzPage(+e.target.value)) }, Array.from({ length: 30 }, (_, i) => h('option', { value: String(i + 1) }, num(i + 1)))); U.pg = h('input', { id: 'mu-p', type: 'number', inputmode: 'numeric', min: '1', max: String(M.PAGES), onchange: e => { const p = parseInt(e.target.value, 10); if (p >= 1 && p <= M.PAGES) jump(p); else e.target.value = page; } });
-  U.set.prepend(lab('muSura', U.su), lab('muPage', U.pg), lab('muJuz', U.ju)); const cred = h('p', { class: 'mcredit' }), credit = () => { cred.textContent = t(M.edition() === 'mad' ? 'muSrc' : 'ipSrc'); }; credit(); U.set.append(cred);
-  if (editions().length > 1) U.set.prepend(lab('edT', h('select', { id: 'mu-e', onchange: async e => { // মুসহাফ বদলালে একই আয়াতের পাতা খোলে
-    const x = list[at] || M.ayahs(page)[0], k = e.target.value; if (playing) { run++; wake?.(); au.pause(); playing = held = false; face(); } say(t('tiLoad')); try { await M.pickEd(k); } catch { e.target.value = M.edition(); say(''); return toast(t('edNet')); }
-    say(''); P.e = k; U.pg.max = String(M.PAGES); credit(); page = 0; U.set.hidden = true; gear.setAttribute('aria-expanded', 'false'); await go(M.pageOf(x.s, x.v)); if (free) keep(); else { const p = P.p; P.p = P0; keep(); P.p = p; } } }, editions().map(([k, l]) => h('option', { value: k, selected: k === M.edition() }, t(l))))));
+  U.set.prepend(lab('muSura', U.su), lab('muPage', U.pg), lab('muJuz', U.ju)); U.set.append(h('p', { class: 'mcredit' }, t('muSrc')));
   const shut = () => history.state?.m ? history.back() : close(), gear = btn('settings', t('settings'), () => { U.set.hidden = !U.set.hidden; gear.setAttribute('aria-expanded', String(!U.set.hidden)); }, { 'aria-expanded': 'false', class: 'ib tgear' });
   U.mk = h('button', { type: 'button', class: 'mkb', hidden: true, onclick: () => { const m = mode === 'hifz' ? 'hifz' : 'khatm'; Hf.mark(page, m); if (m === 'khatm' && page < M.PAGES && !playing) go(page + 1); } }); mkFace();
   U.nx = btn('chevl', t('muNext'), () => jumpKeep(1)); U.pv = btn('chevr', t('muPrev'), () => jumpKeep(-1)); const jumpKeep = d => go(page + d);

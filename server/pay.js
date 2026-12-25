@@ -3,7 +3,6 @@ import { Bad, settings, text, limit, isAdmin, quota, PLANS, FOREVER } from './ut
 import { who } from './auth.js';
 import { notice } from './mail.js';
 
-const EDS = ['ip15', 'ip16'];
 export const admin = async (env, req) => { const u = await who(env, req); if (!isAdmin(env, u)) throw new Bad('none', 404); return u; };
 const METHODS = ['bkash', 'nagad', 'bank'];
 export function addMonths(ts, n) { const d = new Date(ts), day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); return d.getTime(); }
@@ -49,10 +48,10 @@ export const routes = {
     if (typeof b.blocked === 'boolean') { if (id === a.id) throw new Bad('input'); await env.DB.prepare('UPDATE users SET blocked=? WHERE id=?').bind(b.blocked ? 1 : 0, id).run(); }
     return {};
   },
-  async 'GET hijri'(env) { return new Response(JSON.stringify((({ hijri, eds }) => ({ hijri, eds }))(await settings(env))), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' } }); },
+  async 'GET hijri'(env) { return new Response(JSON.stringify({ hijri: (await settings(env)).hijri }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' } }); },
   async 'POST admin/settings'(env, req, b) {
     await admin(env, req); const mb = v => { if (!Number.isInteger(v) || v < 1 || v > 1e6) throw new Bad('input'); return v; };
-    const s = { freeMB: mb(b.freeMB), paidMB: mb(b.paidMB), bkash: text(b.bkash, 60), nagad: text(b.nagad, 60), bank: text(b.bank, 400), hijri: b.hijri ? moon(b.hijri) : (await settings(env)).hijri, eds: Array.isArray(b.eds) ? EDS.filter(k => b.eds.includes(k)) : (await settings(env)).eds, plans: PLANS.map(([id]) => ({ id, price: text(b[id] ?? '', 40) })) };
+    const s = { freeMB: mb(b.freeMB), paidMB: mb(b.paidMB), bkash: text(b.bkash, 60), nagad: text(b.nagad, 60), bank: text(b.bank, 400), hijri: b.hijri ? moon(b.hijri) : (await settings(env)).hijri, plans: PLANS.map(([id]) => ({ id, price: text(b[id] ?? '', 40) })) };
     await env.DB.prepare("INSERT OR REPLACE INTO settings (k,v) VALUES ('main',?)").bind(JSON.stringify(s)).run(); return {};
   },
 };

@@ -107,5 +107,5 @@ export function alarms(now = new Date(), pl = place(), p = P, days = 90) {
 }
 export function plan() { if (N.app) try { N.call('schedule', JSON.stringify({ ch: t('nmz'), items: alarms() })); } catch (e) { console.error(e); } }
 export async function begin(api) { // মাসের শুরুতে চাঁদ দেখা অনুযায়ী দেশভিত্তিক সংশোধন; না এলে আগেরটাই থাকে
-  plan(); try { const r = await api('hijri'); shift = r.hijri || {}; dispatchEvent(new CustomEvent('ilm-eds', { detail: r.eds || [] })); localStorage.setItem('ilm-hijri', JSON.stringify(shift)); draw(); } catch {}
+  plan(); try { const r = await api('hijri'); shift = r.hijri || {}; localStorage.setItem('ilm-hijri', JSON.stringify(shift)); draw(); } catch {}
 }

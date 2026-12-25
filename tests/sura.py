@@ -12,7 +12,7 @@ try:
     for w,hh in ((412,750),(1280,800)):
         n=f'{w}: '; o=dict(has_touch=True,is_mobile=True) if w<500 else {}; c=b.new_context(viewport={'width':w,'height':hh},device_scale_factor=2 if w<500 else 1,**o); g=c.new_page(); g.on('pageerror',lambda e:errs.append(str(e))); g.on('console',lambda m:errs.append(m.text) if m.type=='error' and 'Failed to load' not in m.text else None)
         g.goto('http://localhost:8123/'); g.wait_for_selector('.row'); g.wait_for_timeout(600); g.click('#dock >> text=কুরআন' if w<500 else '#side >> text=কুরআন'); g.wait_for_selector('.suras .sura'); g.wait_for_timeout(1100); g.screenshot(path=f'/tmp/s/q{w}-0.png')
-        R=g.locator('.suras .sura'); ok(R.count()==114,n+'১১৪ সূরা'); ok(g.locator('.suras .sno').all_inner_texts()[-1]=='১১৪',n+'শেষ সূরা')
+        R=g.locator('.suras .sura'); ok(R.count()==114,n+'১১৪ সূরা'); ok(g.locator('.eds,.ed').count()==0 and g.locator('.mkit').inner_text().startswith('মদিনা মুসহাফ'),n+'শুধু মদিনা মুসহাফ'); ok(g.locator('.suras .sno').all_inner_texts()[-1]=='১১৪',n+'শেষ সূরা')
         pg=lambda:int(g.locator('.mp').get_attribute('data-p'))
         def out():
             g.go_back(); g.wait_for_timeout(350); ok(g.locator('.mp').count()==0 and g.locator('#list').is_visible(),n+'ফিরলে সূচিতেই')
