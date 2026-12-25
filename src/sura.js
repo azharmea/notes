@@ -3,6 +3,7 @@ import * as Q from './quran.js';
 import * as M from './mushaf.js';
 import * as Tila from './tilawat.js';
 import * as Hf from './hifz.js';
+import * as Safha from './safha.js';
 import { t, num, lang } from './i18n.js';
 import { h, icon } from './ui.js';
 let tab = 'sura', ready = false, bad = false;
@@ -29,5 +30,5 @@ export function panel(q, redraw, top) {
   const tabs = h('div', { class: 'seg qtab', role: 'group' }, [['sura', 'muSura'], ['juz', 'muJuz']].map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(tab === k), onclick: () => { tab = k; top(); } }, t(l))));
   const list = tab === 'sura' ? Array.from({ length: 114 }, (_, s) => sura(s)) : Array.from({ length: 30 }, (_, i) => { const [s, v] = M.juzAt(i + 1), p = M.juzPage(i + 1); return row(i + 1, `${t('muJuz')} ${num(i + 1)}`, `${name(s)} ${num(v + 1)}, ${pg(p)}`, null, { s, v }, now > 1 && M.juzOf(now) === i + 1); });
   const eds = Tila.editions(), pick = eds.length > 1 ? h('div', { class: 'eds', role: 'group', 'aria-label': t('edT') }, eds.map(([k, l]) => h('button', { type: 'button', class: 'ed ed-' + k, 'aria-pressed': String(k === Tila.nowEd()), onclick: async e => { e.currentTarget.classList.add('busy'); await Tila.chooseEd(k); redraw(); } }, h('i', { 'aria-hidden': 'true', lang: 'ar', dir: 'rtl' }, 'بِسۡمِ'), h('span', {}, h('strong', {}, t(l)), h('small', {}, t(l + '2')))))) : null;
-  return [Tila.resume(), pick, Hf.cards(), tabs, h('div', { class: 'suras' }, list)].filter(Boolean);
+  return [Safha.card(), Tila.resume(), pick, Hf.cards(), tabs, h('div', { class: 'suras' }, list)].filter(Boolean);
 }

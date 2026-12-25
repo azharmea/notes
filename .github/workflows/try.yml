@@ -1,0 +1,27 @@
+name: try
+on: { push: { branches: [apk-test] } }
+permissions: { contents: write }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy: { fail-fast: false, matrix: { api: [29, 34, 35] } }
+    env: { GH_TOKEN: "${{ github.token }}", BUILD_NUMBER: "900", PEEK: "1", KEYSTORE_PASSWORD: "only-for-testing" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost; df -h / | tail -1
+      - run: npm ci && npm run build && node android/bundle.mjs
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.13' }
+      - run: rm -f android/signing/release.keystore && keytool -genkeypair -keystore android/signing/release.keystore -storetype PKCS12 -alias ilmdaftar -keyalg RSA -keysize 2048 -validity 90 -storepass only-for-testing -dname CN=test
+      - run: cd android && gradle assembleRelease lintDebug --no-daemon -q 2>&1 | tail -40; ls -l app/build/outputs/apk/release; grep -hE "Error:|error:" -r app/build/reports/*.txt | head -20 || true
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: "${{ matrix.api }}", target: google_apis, arch: x86_64, profile: pixel_6, ram-size: 4096M, cores: 4, disk-size: 4096M, script: "bash android/try.sh ${{ matrix.api }}" }
+      - if: always()
+        run: |
+          mkdir -p shots; cp *.png shots/ || true; cd shots; git init -q; git checkout -q -b s; git config user.name x; git config user.email x@x; git add .; git commit -qm shots; git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" s:apk-shots-${{ matrix.api }}

@@ -1,29 +1,16 @@
 #!/bin/bash
-# এমুলেটরে নিজস্ব অ্যাপের পরীক্ষা
-P=com.azharmea.ilmdaftar; A=$1; S(){ adb exec-out screencap -p > $A-$1.png; }; J(){ timeout 60 node android/cdp.mjs "$1"; }
-ok(){ if [ "$1" = 0 ]; then echo "TRY ok   $2"; else echo "TRY FAIL $2"; fi; }
-D(){ adb forward --remove-all; adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof $P | tr -d '\r'); sleep 1; }
-echo "TRY WebView $(adb shell dumpsys package com.google.android.webview | grep -m1 versionName)"
-adb install -r android/app/build/outputs/apk/release/app-release.apk; adb shell settings put system time_12_24 12; adb shell am force-stop com.android.chrome
-adb shell svc wifi disable; adb shell svc data disable; sleep 6; adb logcat -c
-adb shell am start -W -n $P/.MainActivity | grep -E "TotalTime"; sleep 14; S 1; echo "TRY pid1 $(adb shell pidof $P)"; D
-R=$(J "JSON.stringify({row:!!document.querySelector('.row'),strip:document.querySelector('.ntop')?.innerText,online:navigator.onLine,ua:navigator.userAgent.slice(-24),dm:document.documentElement.className})"); echo "TRY $R"; echo "$R" | grep -q '"row":true'; ok $? "নেট ছাড়া প্রথমবার খোলে"
-adb logcat -d -b crash,main,system | grep -E "FATAL|Fatal signal|am_crash|has died|lowmemorykiller|Force finishing|Killing.*ilm|ANR in" | tail -12 | cut -c1-260 | sed "s/^/TRY DIE /"
-adb shell svc wifi enable; adb shell svc data enable; sleep 15; adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity | grep TotalTime; sleep 45; adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity | grep TotalTime; sleep 20; D
-R=$(J "navigator.serviceWorker.getRegistration().then(async r=>JSON.stringify({sw:!!r?.active,ctl:!!navigator.serviceWorker.controller,c:await caches.keys(),n:(await (await caches.open((await caches.keys()).find(k=>k.startsWith('qalam-'))||'x')).keys()).length}))"); echo "TRY $R"
-! adb shell dumpsys activity activities | grep -q "u0 com.android.chrome/"; ok $? "Chrome খোলেনি"
-J "JSON.stringify({ready:Math.round(performance.getEntriesByType('navigation')[0].domComplete),inst:document.querySelectorAll('.instb').length,google:0})" | sed 's/^/TRY /'; J "fetch('/api/me').then(r=>r.json()).then(x=>JSON.stringify(x))" | sed 's/^/TRY me /'
-[ $A -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS; adb shell appops set $P SCHEDULE_EXACT_ALARM allow; sleep 1; [ -z "$(adb shell pidof $P)" ] && { adb shell am start -W -n $P/.MainActivity; sleep 12; D; }
-J "document.querySelector('.ntop').click(),new Promise(r=>setTimeout(r,700)).then(()=>{document.querySelector('.sw').click();return new Promise(r=>setTimeout(r,900))}).then(()=>document.querySelector('.sw').getAttribute('aria-checked')+IlmApp.info())" | sed 's/^/TRY /'; sleep 5; S 2
-adb shell dumpsys alarm | grep -A4 "$P.RING\|{.*$P" | grep -E "RTC_WAKEUP|origWhen|exact|window" | head -4 | sed 's/^/TRY AL /'; adb shell dumpsys alarm | grep -q "$P.RING"; ok $? "ঘণ্টা বসেছে"
-J "IlmApp.schedule(JSON.stringify({ch:'নামাজের সময়',items:[[Date.now()+25000,'আসর','আসর-এর ওয়াক্ত শুরু হয়েছে · ২:৫২'],[Date.now()+9e6,'মাগরিব','x']]})),1"; adb shell input keyevent HOME; sleep 2; adb shell am kill $P; sleep 34; echo "TRY pid after kill: $(adb shell pidof $P)"; adb shell dumpsys notification --noredact | grep -q "আসর-এর ওয়াক্ত"; ok $? "অ্যাপ বন্ধ থাকতে নোটিফিকেশন এসেছে"; adb shell cmd statusbar expand-notifications; sleep 2; S 3; adb shell cmd statusbar collapse; adb shell dumpsys alarm | grep -q "$P.RING"; ok $? "পরের ওয়াক্তের ঘণ্টা নিজে বসেছে"
-adb install -r android/app/build/outputs/apk/release/app-release.apk >/dev/null; sleep 5; adb shell dumpsys alarm | grep -q "$P.RING"; ok $? "আপডেটের পর ঘণ্টা থাকে"
-adb shell am start -W -n $P/.MainActivity | grep TotalTime; sleep 14; D
-J "document.querySelector('#dock .newb, #dock .fab, #new')?.click(),new Promise(r=>setTimeout(r,900)).then(()=>{const t=document.querySelector('#title');t.focus();return document.activeElement.id})" | sed 's/^/TRY /'; W=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); adb shell input tap $((${W%x*}/3)) 330; sleep 3; adb shell input text "Daftar"; adb shell input keyevent ENTER; adb shell input text "12+30="; sleep 3; S 4
-J "JSON.stringify({kb:document.body.classList.contains('kb'),h:innerHeight,tools:Math.round(document.querySelector('.tools').getBoundingClientRect().bottom),txt:document.querySelector('.prose').innerText})" | sed 's/^/TRY /'
-adb shell input keyevent BACK; sleep 2; S 5; J "document.body.classList.contains('reading')" | sed 's/^/TRY reading /'
-J "document.querySelector('.savb').click(),new Promise(r=>setTimeout(r,500)).then(()=>{document.querySelector('.s-pdf').click();return new Promise(r=>setTimeout(r,14000))}).then(()=>document.querySelector('#toasts').innerText)" | sed 's/^/TRY /'; adb shell "ls -l '/sdcard/Download/Ilm Daftar/'" | sed 's/^/TRY LS /'; adb shell "ls '/sdcard/Download/Ilm Daftar/'" | grep -q pdf; ok $? "PDF ফোনে সেভ হয়"
-adb shell input keyevent BACK; sleep 2; J "document.body.classList.contains('reading')+' '+!!document.querySelector('dialog[open]')" | sed 's/^/TRY back1 /'; adb shell input keyevent BACK; sleep 2; adb shell dumpsys activity activities | grep -m1 topResumed | sed 's/^/TRY top /'
-adb shell am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "ilmdaftar://login?c=fail" >/dev/null; sleep 4; D; J "document.querySelector('#toasts').innerText+' | '+document.querySelectorAll('.row').length" | sed 's/^/TRY login /'; S 6
-J "Mushaf=1,document.querySelector('.q-ayah').click(),new Promise(r=>setTimeout(r,1500)).then(()=>{const q=document.querySelector('#ayq');q.value='2:255';q.dispatchEvent(new Event('input',{bubbles:true}));return new Promise(r=>setTimeout(r,5000))}).then(()=>(document.querySelector('.ay')?.innerText||'নেই').slice(0,60))" | sed 's/^/TRY ayah /'; S 7
-adb logcat -d | grep -E "FATAL EXCEPTION|IlmDaftar|chromium.*(CONSOLE|ERROR)" | grep -v "gles\|vk\|Vulkan\|gpu" | cut -c1-300 | tail -14 | sed 's/^/TRY LOG /'; echo "TRY END"
+P=com.azharmea.ilmdaftar; A=$1; S(){ adb exec-out screencap -p > $A-$1.png; }
+T(){ for i in 1 2 3 4 5 6; do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml u.xml >/dev/null 2>&1; XY=$(python3 - "$1" <<'P'
+import re,sys
+for m in re.finditer(r'<node [^>]*>',open('u.xml',encoding='utf8').read()):
+    n=m.group(0)
+    if sys.argv[1] in n:
+        a=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
+P
+); [ -n "$XY" ] && { adb shell input tap $XY; echo "TRY tap $1 $XY"; return; }; sleep 3; done; echo "TRY missing $1"; }
+I(){ adb shell dumpsys window | grep -iE "mAwake|keepScreen|KEEP_SCREEN_ON" | head -2 | sed 's/^/TRY '$1' /'; adb shell dumpsys window | grep -E "statusBars|navigationBars|STATUS_BAR.*visible|ITYPE_STATUS_BAR" | grep -iE "visible" | head -3 | sed 's/^/TRY '$1' /'; }
+sleep 45; adb install android/app/build/outputs/apk/release/*.apk | sed 's/^/TRY /'; adb shell svc wifi disable; adb shell svc data disable; sleep 3
+adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 40; S 1; T "কুরআন"; sleep 5; S 2; T "শুধু কুরআন"; sleep 6; S 3; I on
+adb shell input swipe 200 1100 900 1110 200; sleep 2; adb shell input swipe 200 1100 900 1110 200; sleep 3; S 4; adb shell input tap 540 1100; sleep 1; S 5; sleep 5; adb shell input keyevent BACK; sleep 3; S 6; I off
+T "শুধু কুরআন"; sleep 4; S 7; adb shell input keyevent HOME; sleep 2; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 4; S 8
+adb logcat -d -b crash | grep -A6 ilmdaftar | head -20 | sed 's/^/TRY crash /'; echo "TRY END"
