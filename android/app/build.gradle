@@ -12,6 +12,8 @@ android {
         versionCode 100 + buildNo
         versionName "2.0.${buildNo}"
         buildConfigField 'boolean', 'PEEK', String.valueOf(System.getenv('PEEK') == '1') // শুধু এমুলেটরে পরীক্ষার জন্য
+        buildConfigField 'String', 'NEWS', "\"${System.getenv('NEWS') ?: ''}\""
+        manifestPlaceholders = [peek: String.valueOf(System.getenv('PEEK') == '1')]
     }
     buildFeatures { buildConfig true }
     androidResources { noCompress 'woff2' }

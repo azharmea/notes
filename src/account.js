@@ -132,6 +132,24 @@ async function room(x, s) {
   const mb = v.mb ? +digits(v.mb) : null; if ((mb ?? base) * 1048576 < x.used && !await ask('ব্যবহারের চেয়ে কম', `${who} এখনই ${size(x.used)} ব্যবহার করছেন। এই সীমা দিলে তাঁর নতুন লেখা সার্ভারে উঠবে না, পুরনো নোট মুছবে না।`, 'তবু দাও')) return false;
   const r = await run(() => api('admin/user', { id: x.id, room: mb })); if (r) toast(mb ? `${who}: সীমা ${num(mb)} MB` : `${who}: সাধারণ সীমা`); return !!r;
 }
+// সবাইকে খবর: লেখা, ফোনে যেমন দেখাবে তার নমুনা, তারপর পাকা সম্মতি
+function news() {
+  const F = {}, L = ['bn', 'ar', 'en'], old = h('div', { class: 'olds' }), st = h('p', { class: 'sy', role: 'status' }), err = h('p', { class: 'err', role: 'alert' }), v = k => F[k].value.trim();
+  const pt = h('strong', { dir: 'auto' }), pb = h('span', { dir: 'auto' }), show = () => { pt.textContent = v('tbn') || 'শিরোনাম'; pb.textContent = v('bbn') || 'আপনার কথা এখানে যেমন দেখাবে'; };
+  const one = (k, l, max) => { const n = h('small', {}, `${num(0)}/${num(max)}`); return h('label', { class: 'full' }, h('span', {}, l, k === 'link' ? null : n), F[k] = h(k[0] === 'b' ? 'textarea' : 'input', { id: 'kh-' + k, maxlength: String(max), rows: '3', dir: k === 'link' ? 'ltr' : 'auto', oninput: e => { n.textContent = `${num(e.target.value.length)}/${num(max)}`; show(); } })); };
+  const load = async () => { const r = await run(() => api('admin/khobor')); if (!r) return; old.replaceChildren(...r.list.map(x => h('div', { class: 'pay' }, h('p', {}, h('strong', { dir: 'auto' }, x.t.bn)), h('p', { dir: 'auto' }, x.b.bn), h('small', {}, `${when(x.at, true)}, নোটিফিকেশন উঠেছে ${num(x.shown)}টি ফোনে`), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: async () => { if (await ask('খবরটি তুলে নেবেন?', 'যাঁরা এখনো পাননি তাঁরা আর পাবেন না, অ্যাপের খবরের তালিকা থেকেও সরে যাবে। যাঁদের ফোনে উঠে গেছে সেখান থেকে ফেরানো যায় না।', 'তুলে নাও')) { await run(() => api('admin/khobor/del', { id: x.id })); load(); } } }, 'তুলে নাও'), !x.done && h('button', { type: 'button', class: 'main', onclick: () => push(x.id) }, 'বাকিদের পাঠাও'))))); };
+  const push = async id => { go.disabled = true; try { for (;;) { const r = await api('admin/khobor/push', { id }); st.textContent = `পাঠানো হয়েছে। ব্রাউজারে গেছে ${num(r.sent)}টি, Android অ্যাপে সাধারণত আধা ঘণ্টার মধ্যে পৌঁছাবে।`; if (r.done) break; } } catch (e) { st.textContent = 'মাঝপথে থেমেছে: ' + why(e) + ' নিচের "বাকিদের পাঠাও" চাপুন।'; } go.disabled = false; load(); };
+  const go = h('button', { type: 'button', class: 'main', id: 'kh-go', onclick: async () => {
+    err.textContent = !v('tbn') || !v('bbn') ? 'বাংলা শিরোনাম ও বার্তা দুটোই লিখুন।' : v('link') && !/^https:\/\/\S+$/.test(v('link')) ? 'লিংক https:// দিয়ে শুরু হবে।' : ''; if (err.textContent) return;
+    if (!await ask('সবাইকে পাঠাবেন?', `"${v('tbn')}": ${v('bbn')} (ফোনে একবার উঠে গেলে আর ফেরানো যায় না)`, 'এখনই পাঠাও', false)) return;
+    go.disabled = true; let r; try { r = await api('admin/khobor', { t: Object.fromEntries(L.map(l => [l, v('t' + l)])), b: Object.fromEntries(L.map(l => [l, v('b' + l)])), link: v('link') }); } catch (e) { err.textContent = e.code === 'slow' ? 'আজ ৬টি খবর পাঠানো হয়ে গেছে, কাল আবার পারবেন।' : why(e); go.disabled = false; return; }
+    for (const e of Object.values(F)) { e.value = ''; e.dispatchEvent(new Event('input')); } await push(r.id);
+  } }, 'সবাইকে পাঠাও');
+  const box = h('section', { class: 'khpub' }, h('h3', {}, 'সবাইকে খবর পাঠান'), h('p', {}, 'যাঁদের নোটিফিকেশন চালু তাঁদের ফোনে যাবে, বাকিরা অ্যাপ খুললে উপরে দেখবেন। দিনে সর্বোচ্চ ৬টি।'),
+    h('div', { class: 'fields' }, one('tbn', 'শিরোনাম', 60), one('bbn', 'বার্তা', 400)), h('details', {}, h('summary', {}, 'আরবি, ইংরেজি ও লিংক (না দিলেও চলে)'), h('div', { class: 'fields' }, one('tar', 'আরবি শিরোনাম', 60), one('bar', 'আরবি বার্তা', 400), one('ten', 'ইংরেজি শিরোনাম', 60), one('ben', 'ইংরেজি বার্তা', 400), one('link', 'লিংক (https://…)', 300))),
+    h('div', { class: 'kprev', 'aria-hidden': 'true' }, h('i', {}, icon('logo')), h('div', {}, h('small', {}, 'ইলম দফতর, এখন'), pt, pb)), err, st, h('div', { class: 'acts' }, go), old);
+  show(); load(); return box;
+}
 async function admin() {
   const r = await run(() => api('admin')); if (!r) return; const s = r.settings, pend = r.payments.filter(p => p.status === 'pending');
   const act = async (id, ok) => { let note = ''; if (!ok) { const v = await form('বাতিলের কারণ', { fields: [{ k: 'n', label: 'কারণ (ব্যবহারকারী দেখবেন)', w: 'full' }], yes: 'বাতিল করো' }); if (!v) return; note = v.n; } await run(() => api('admin/decide', { id, ok, note })); d.close(); admin(); };
@@ -144,6 +162,7 @@ async function admin() {
   const d = sheet('অ্যাডমিন', h('div', { class: 'sets' },
     h('section', { class: 'stats' }, [['মোট ব্যবহারকারী', num(r.stats.users)], ['গত ৭ দিনে সক্রিয়', num(r.stats.week)], ['পেইড', num(r.stats.paid)], ['মোট স্টোরেজ', size(r.stats.used)]].map(([l, v]) => h('div', {}, h('strong', {}, v), h('span', {}, l)))),
     h('section', {}, h('p', { class: r.backup && Date.now() - r.backup.at > 2 * 864e5 ? 'sy full' : '' }, 'সার্ভারের শেষ ব্যাকআপ: ' + (r.backup ? `${when(r.backup.at, true)} (${size(r.backup.size)})` : 'এখনো হয়নি, রোজ ভোরে নিজে হবে'))),
+    news(),
     h('section', {}, h('h3', {}, 'অপেক্ষমাণ পেমেন্ট'), pend.length ? pend.map(p => h('div', { class: 'pay' }, h('p', {}, h('strong', {}, who(p)), `, ${TB[p.plan] || p.plan}, ${money(p.price)}, ${t(p.method)}`), h('p', {}, 'TrxID: ', h('b', { dir: 'ltr' }, p.trx), ', প্রেরক: ', h('b', { dir: 'ltr' }, p.sender)), h('small', {}, when(p.created, true)), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => act(p.id, false) }, 'বাতিল'), h('button', { type: 'button', class: 'main', onclick: () => act(p.id, true) }, 'টাকা পেয়েছি, চালু করো')))) : h('p', {}, 'কোনো পেমেন্ট অপেক্ষায় নেই।')),
     h('section', {}, h('h3', {}, 'শেয়ার করা নোটে অভিযোগ'), rep, h('div', { class: 'fields' }, h('label', { class: 'full' }, h('span', {}, 'লিংক দিয়ে পাতা বন্ধ বা চালু'), kill)), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: one(false) }, 'আবার চালু'), h('button', { type: 'button', class: 'danger', onclick: one(true) }, 'বন্ধ করো'))),
     h('section', {}, h('h3', {}, 'ব্যবহারকারী'), h('div', { class: 'fields' }, h('label', { class: 'full' }, h('span', {}, 'ইউজারনেম বা ইমেইলের শুরু'), h('input', { id: 'ad-q', dir: 'ltr', oninput: e => { clearTimeout(find.t); find.t = setTimeout(() => find(e.target.value.trim()), 300); } }))), users),

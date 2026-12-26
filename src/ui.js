@@ -1,6 +1,7 @@
 // ছোট ছোট হাতিয়ার: এলিমেন্ট বানানো, আইকন, ডায়ালগ, বার্তা
 import { t } from './i18n.js';
 import icons from './icons.js';
+import { bye, pull } from './motion.js';
 
 export function h(tag, props = {}, ...kids) {
   const e = document.createElement(tag);
@@ -29,7 +30,10 @@ export function sheet(title, body, opts = {}) {
   d.append(h('header', {}, h('h2', {}, title), !opts.hard && btn('x', t('close'), () => d.close())), h('div', { class: 'dbody' }, body));
   if (opts.hard) d.addEventListener('cancel', e => e.preventDefault());
   else d.addEventListener('click', e => { if (e.target === d) d.close(); });
-  d.addEventListener('close', () => { d.remove(); opts.onclose?.(); });
+  // বন্ধের সব পথ (বোতাম, পেছনে, টান) d.close দিয়েই যায়; মাপটুকু তার আগেই নেওয়া হয়
+  let r = null; const shut = d.close.bind(d); d.close = v => { if (d.open) r = d.getBoundingClientRect(); shut(v); };
+  d.addEventListener('close', () => { bye(d, r); d.remove(); opts.onclose?.(); });
+  if (!opts.hard) { d.classList.add('pullme'); pull(d, d.firstChild, 'y', 1, () => d.close()); }
   document.body.append(d); d.showModal();
   return d;
 }

@@ -11,6 +11,7 @@ import * as S from './shobdo.js';
 import * as Av from './ayat.js';
 import { trace, ink, glow, wipe, hitOf } from './kali.js';
 import * as Jao from './jao.js';
+import * as Card from './card.js';
 import { full } from './native.js';
 import { GROUPS, QARI, HAS, FROM } from './qari.js';
 
@@ -199,7 +200,7 @@ export function noteSheet(xs, src, i = 0) {
   if (src) trace(src, xs, () => box?.lastChild.getBoundingClientRect().top); if (P.aw) words(); M.load().then(() => Hf.ready()).then(() => { if (box && !mus && U.xs === xs) { bm = true; if (mode !== 'hifz') { U.draw(); mark(); } } }).catch(() => {});
 }
 const copyOf = async x => { try { await navigator.clipboard.writeText(textOf(x.s, x.v)); toast(t('copied')); } catch (e) { toast(String(e.message)); } };
-const shareOf = async x => { try { if (navigator.share) await navigator.share({ title: title(x.s, x.v, x.v), text: textOf(x.s, x.v) }); else { await navigator.clipboard.writeText(textOf(x.s, x.v)); toast(t('copied')); } } catch (e) { if (e.name !== 'AbortError') toast(String(e.message)); } };
+const shareOf = x => Card.open(Q.verse(x.s, x.v));
 /* ---------- মুসহাফের পাতা ---------- */
 const shine = () => { if (aya()) { if (playing) U.av?.cur(-1); const x = playing && list[at], S = free ? null : inSel(); if (!U.av) return; if (x && x.s !== U.av.s) { showAya(x.s, x.v, true); return; } U.av.shine(x ? x.v : -1, S); if (x) { U.av.to(x.v, true); seat(x.s, x.v); } return; } const S = free ? null : inSel(), on = playing && list[at] ? keyOf(list[at]) : ''; if (on) { const p = M.pageOf(list[at].s, list[at].v); if (p !== page) { go(p, true); return; } } U.txt.querySelectorAll('[data-k]').forEach(e => { e.classList.toggle('on', e.dataset.k === on); e.classList.toggle('sel', !!S?.has(e.dataset.k)); }); const now = on && U.txt.querySelector('.mwb .on'), B = now && now.closest('.mwb'); if (B) { const y = now.closest('.wba').offsetTop; if (y < B.scrollTop || y > B.scrollTop + B.clientHeight * .7) B.scrollTo({ top: Math.max(0, y - 10), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); } nowBn(); };
 /* ---------- বাংলা অর্থ: নিচের ঘরে পুরো পাতার অর্থ, চলতি আয়াত রঙিন; আয়াতে চাপ ধরে রাখলে শুধু সেটির ---------- */
@@ -222,9 +223,9 @@ function grip() {
 }
 const fillBn = () => { if (!U.bn) return; if (aya()) { U.bn.hidden = true; U.bb.setAttribute('aria-pressed', String(P.ab)); return; } U.bn.hidden = !P.b; U.bb.setAttribute('aria-pressed', String(!!P.b)); if (!P.b || !page) return; U.bl.replaceChildren(...M.ayahs(page).flatMap((x, i) => [(!i || !x.v) && h('h4', {}, 'সূরা ' + Q.nameOf(x.s)), h('button', { type: 'button', lang: 'bn', 'data-k': keyOf(x), onclick: e => { const w = e.target.closest('[data-i]'); w ? hear(keyOf(x), +w.dataset.i, [w]) : tapKey(keyOf(x)); } }, arOf(x), h('span', { class: 'bnt' }, h('b', {}, num(x.v + 1)), x.bn))]).filter(Boolean), h('p', {}, t('bnSrc'))); U.bl.scrollTop = 0; nowBn(); };
 function meaning(k, el) {
-  const [s, v] = k.split(':').map(Number), x = Q.verse(s, v), both = `${x.ar} ﴿${String(v + 1).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])}﴾\n\n${x.bn}\n(${title(s, v, v)})`;
+  const [s, v] = k.split(':').map(Number), x = Q.verse(s, v);
   const G = gloss(k, el);
-  const d = sheet(title(s, v, v), h('div', { class: 'mean' }, h('p', { class: 'aya', dir: 'rtl', lang: 'ar' }, x.ar), G[0], h('p', { class: 'ayb', lang: 'bn' }, x.bn), G[1], h('p', { class: 'aysrc' }, t('bnSrc')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); Tf.open(s, v); } }, t('tfT')), h('button', { type: 'button', class: 'plain', onclick: async () => { try { await navigator.clipboard.writeText(both); toast(t('copied')); } catch (e) { toast(String(e.message)); } } }, t('bnCopy')), h('button', { type: 'button', class: 'main', onclick: () => { d.close(); tapKey(k); } }, t('tiPlay')))));
+  const d = sheet(title(s, v, v), h('div', { class: 'mean' }, h('p', { class: 'aya', dir: 'rtl', lang: 'ar' }, x.ar), G[0], h('p', { class: 'ayb', lang: 'bn' }, x.bn), G[1], h('p', { class: 'aysrc' }, t('bnSrc')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); Tf.open(s, v); } }, t('tfT')), h('button', { type: 'button', class: 'plain', onclick: () => copyOf(x) }, t('bnCopy')), h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); shareOf(x); } }, t('avShare')), h('button', { type: 'button', class: 'main', onclick: () => { d.close(); tapKey(k); } }, t('tiPlay')))));
 }
 function holds(el) { // আয়াতে আধা সেকেন্ড চাপ ধরে রাখা
   let T, x, y; const off = () => clearTimeout(T);
@@ -253,7 +254,7 @@ let turn = 0;
 const aya = () => mus && P.a && mode !== 'hifz', whole = s => Array.from({ length: Q.count(s) }, (_, v) => Q.verse(s, v)); // হিফজে শব্দ ঢাকতে ছাপা পাতাই লাগে
 const stop = () => { run++; wake?.(); au.pause(); S.hush(); lost(); playing = held = false; say(''); face(); };
 let later = 0, spot = [0, 0]; const seat = (s, v) => { spot = [s, v]; page = M.pageOf(s, v); if (free) { P.p = page; P.at = [s, v]; clearTimeout(later); later = setTimeout(keep, 300); } U.pg.value = page; U.su.value = String(s); U.ju.value = String(M.juzOf(page)); ends(); };
-const textOf = (s, v) => { const x = Q.verse(s, v); return `${x.ar} ﴿${AN(v + 1)}﴾\n\n${x.bn}\n(${title(s, v, v)})`; };
+const textOf = (s, v) => Card.textOf(Q.verse(s, v));
 async function showAya(s, v, auto) {
   if (!auto && held) stop(); const me = ++turn; let words = P.aw; if (words) try { await W.load(); } catch { words = false; if (!auto) toast(t('wbNet')); } if (me !== turn || !aya() || !box) return;
   const key = [s, words, P.ab].join(); if (U.av?.key !== key || !U.av.el.isConnected) {
@@ -369,4 +370,6 @@ export function listenPage(root) {
     try { await Q.load(); } catch { return toast(t('ayahNet')); } const xs = refs([...c.querySelectorAll('p')].map(p => p.textContent).join(' ') || c.textContent, b.dataset.ref || ''); if (xs.length && !box) noteSheet(xs, b, hitOf(b, xs, e));
   });
 }
+// আয়াতের লিঙ্ক দিয়ে ঢুকলে: সেই আয়াত নিয়ে ঘরটি খোলে, সেখান থেকেই শোনা, তাফসির, শেয়ার বা মুসহাফ
+export async function fromLink(path) { try { await Q.load(); } catch { toast(t('ayahNet')); return false; } const xs = Card.parse(path); if (!xs) { toast(t('avNo')); return false; } if (box) close(); noteSheet(xs); return true; }
 export function hint() { try { if (localStorage.getItem('ilm-tila-hint')) return; localStorage.setItem('ilm-tila-hint', '1'); } catch {} toast(t('tiHint'), null, null, 7000); }

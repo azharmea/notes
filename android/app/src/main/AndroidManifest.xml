@@ -15,6 +15,7 @@
 
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="${peek}"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -38,7 +39,26 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="ilmdaftar" android:host="login" />
             </intent-filter>
+            <!-- আয়াতের লিঙ্ক (notes.ilmchat.com/2.255) সোজা অ্যাপে খোলে। সংখ্যা দিয়ে শুরু ঠিকানা শুধু আয়াতেরই -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="notes.ilmchat.com" />
+                <data android:pathPrefix="/1" />
+                <data android:pathPrefix="/2" />
+                <data android:pathPrefix="/3" />
+                <data android:pathPrefix="/4" />
+                <data android:pathPrefix="/5" />
+                <data android:pathPrefix="/6" />
+                <data android:pathPrefix="/7" />
+                <data android:pathPrefix="/8" />
+                <data android:pathPrefix="/9" />
+            </intent-filter>
         </activity>
+
+        <service android:name=".Khobor" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <receiver android:name=".Salat" android:exported="false">
             <intent-filter>

@@ -4,7 +4,7 @@ import { Bad, settings, quota, text, limit } from './util.js';
 import { who } from './auth.js';
 import { drop } from './share.js';
 
-const KINDS = new Set(['note', 'folder', 'vault', 'quran']), BIG = 800e3, MAX = 24e6;
+const KINDS = new Set(['note', 'folder', 'vault', 'quran', 'nos']), BIG = 800e3, MAX = 24e6;
 const okId = v => { if (typeof v !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(v)) throw new Bad('input'); return v; };
 const bytes = s => new TextEncoder().encode(s).length;
 export const load = async (env, r) => { if (!r.file) return r.data; const o = await env.FILES.get(r.file); return o ? o.text() : null; };
@@ -42,9 +42,9 @@ export const routes = {
     return { out };
   },
   async 'GET pull'(env, req) {
-    const u = await who(env, req), since = Math.max(0, parseInt(new URL(req.url).searchParams.get('since')) || 0);
+    const u = await who(env, req), Q = new URL(req.url).searchParams, since = Math.max(0, parseInt(Q.get('since')) || 0), old = Q.get('v') === '2' ? '' : " AND kind!='nos'"; // পুরনো অ্যাপ নম্বরের তালিকা চেনে না
     if (since === u.seq) return { items: [], seq: since, more: false, top: u.seq };
-    const heads = (await env.DB.prepare('SELECT kind,id,seq,rev,gone,file,size FROM items WHERE user=? AND seq>? ORDER BY seq LIMIT 101').bind(u.id, since).all()).results, take = []; let sum = 0;
+    const heads = (await env.DB.prepare(`SELECT kind,id,seq,rev,gone,file,size FROM items WHERE user=? AND seq>?${old} ORDER BY seq LIMIT 101`).bind(u.id, since).all()).results, take = []; let sum = 0;
     for (const x of heads.slice(0, 100)) { if (take.length && sum + x.size > 3e6) break; take.push(x); sum += x.size; }
     const items = [];
     for (const x of take) {

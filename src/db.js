@@ -27,6 +27,8 @@ export const all = async s => ask((await open()).transaction(s).objectStore(s).g
 export const get = async (s, k) => ask((await open()).transaction(s).objectStore(s).get(k));
 export const byNote = async (s, id) => ask((await open()).transaction(s).objectStore(s).index('note').getAll(id));
 export async function put(s, v, k) { const tx = (await open()).transaction(s, 'readwrite'); tx.objectStore(s).put(v, k); return done(tx); }
+// পড়া আর লেখা এক ট্রানজ্যাকশনে, যাতে দুই ট্যাব একই নম্বর না দেয়। f undefined ফেরালে কিছু লেখা হয় না
+export async function edit(s, k, f) { const tx = (await open()).transaction(s, 'readwrite'), st = tx.objectStore(s), v = f(await ask(st.get(k))); if (v !== undefined) st.put(v, k); return done(tx); }
 export async function del(s, k) { const tx = (await open()).transaction(s, 'readwrite'); tx.objectStore(s).delete(k); return done(tx); }
 
 // নোট সেভ ও তার আগের ভার্সন একই ট্রানজ্যাকশনে: হয় দুটোই থাকবে, নয় কোনোটাই না।

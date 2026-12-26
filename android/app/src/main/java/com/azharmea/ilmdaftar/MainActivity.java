@@ -48,12 +48,13 @@ import java.util.Set;
 public class MainActivity extends Activity {
     static final String HOST = "notes.ilmchat.com", HOME = "https://" + HOST + "/";
     static final int NOTIF = 1, GEO = 2, FILES = 3;
+    String aya; // notes.ilmchat.com/2.255 থেকে আসা আয়াত
     String login; // ব্রাউজার থেকে আসা একবারের কোড, পাতা নিজে চেয়ে নেয়
     private WebView web; private View top, bottom; private LinearLayout root;
     private ValueCallback<Uri[]> chosen; private Uri photo; private GeolocationPermissions.Callback geo; private String geoFrom;
 
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b); take(getIntent());
+        super.onCreate(b); take(getIntent()); Khobor.plan(this, Khobor.store(this).getInt("every", 30));
         try { build(); } catch (RuntimeException e) { // WebView আপডেট হতে থাকলে কয়েক সেকেন্ড পাওয়া যায় না
             android.util.Log.e("IlmDaftar", "webview", e); android.widget.Toast.makeText(this, "Android System WebView আপডেট করে আবার খুলুন", android.widget.Toast.LENGTH_LONG).show(); finish();
         }
@@ -144,16 +145,19 @@ public class MainActivity extends Activity {
     void go(Intent i) { try { startActivity(i); } catch (ActivityNotFoundException | SecurityException e) { try { startActivity(details()); } catch (ActivityNotFoundException x) { /* কিছু করার নেই */ } } }
     Intent details() { return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())); }
     void outside(Uri u) { String s = u.getScheme(); if (s == null || !s.matches("https?|mailto|tel")) return; try { startActivity(new Intent(s.startsWith("http") ? Intent.ACTION_VIEW : s.equals("tel") ? Intent.ACTION_DIAL : Intent.ACTION_SENDTO, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (ActivityNotFoundException e) { /* খোলার অ্যাপ নেই */ } }
-    void bars(int a, int b) {
+    @SuppressWarnings("deprecation") void bars(int a, int b) {
         root.setBackgroundColor(b); top.setBackgroundColor(a); bottom.setBackgroundColor(b); boolean la = light(a), lb = light(b);
         if (Build.VERSION.SDK_INT >= 30) { int s = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS, n = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS; getWindow().getInsetsController().setSystemBarsAppearance((la ? s : 0) | (lb ? n : 0), s | n); }
-        else { getWindow().setStatusBarColor(la ? 0xFF141E56 : a); getWindow().setNavigationBarColor(lb ? 0xFF000000 : b); }
+        else { // পুরনো Android: হালকা রঙের বারে কালো চিহ্ন (নিচের বারে তা Android 8 থেকে)
+            View d = getWindow().getDecorView(); int f = d.getSystemUiVisibility() & ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 16); boolean nav = Build.VERSION.SDK_INT >= 26; d.setSystemUiVisibility(f | (la ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0) | (lb && nav ? 16 : 0));
+            getWindow().setStatusBarColor(a); getWindow().setNavigationBarColor(lb && !nav ? 0xFF000000 : b);
+        }
     }
     /** "শুধু কুরআন": ফোনের উপর-নিচের বার লুকায়, পর্দা নিজে নেভে না। কিনারা থেকে টানলে বার একটু সময়ের জন্য আসে */
     @SuppressWarnings("deprecation") void full(boolean on) {
         if (web == null) return; web.setKeepScreenOn(on);
         if (Build.VERSION.SDK_INT >= 30) { WindowInsetsController c = getWindow().getInsetsController(); if (c == null) return; c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); if (on) c.hide(WindowInsets.Type.systemBars()); else c.show(WindowInsets.Type.systemBars()); }
-        else getWindow().getDecorView().setSystemUiVisibility(on ? View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : 0);
+        else getWindow().getDecorView().setSystemUiVisibility(getWindow().getDecorView().getSystemUiVisibility() & (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 16) | (on ? View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : 0));
     }
     private static boolean light(int c) { return Color.red(c) * .299 + Color.green(c) * .587 + Color.blue(c) * .114 > 150; }
     void print(String title) {
@@ -166,8 +170,8 @@ public class MainActivity extends Activity {
         }, new PrintAttributes.Builder().build());
     }
 
-    private void take(Intent i) { Uri u = i == null ? null : i.getData(); if (u != null && "ilmdaftar".equals(u.getScheme()) && "login".equals(u.getHost())) { String c = u.getQueryParameter("c"); if (c != null && c.matches("[\\w-]{4,64}")) login = c; i.setData(null); } }
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); if (login != null) tell("login", "true"); }
+    private void take(Intent i) { Uri u = i == null ? null : i.getData(); if (u != null && "ilmdaftar".equals(u.getScheme()) && "login".equals(u.getHost())) { String c = u.getQueryParameter("c"); if (c != null && c.matches("[\\w-]{4,64}")) login = c; i.setData(null); } if (u != null && HOST.equals(u.getHost()) && u.getPath() != null && u.getPath().matches("/\\d{1,3}[.:]\\d{1,3}(-\\d{1,3})?/?")) { aya = u.getPath(); i.setData(null); } }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); if (login != null) tell("login", "true"); if (aya != null) tell("aya", "true"); }
     @Override protected void onResume() { super.onResume(); if (web != null) { web.onResume(); tell("resume", "true"); } Salat.arm(this, Salat.store(this).getString("plan", "{}")); }
     @Override protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); if (web != null) web.onPause(); }
     @Override protected void onDestroy() { if (web != null) { root.removeView(web); web.destroy(); web = null; } super.onDestroy(); }
