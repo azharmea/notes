@@ -128,7 +128,7 @@ export async function view(env, req, ctx, raw) {
   if (req.method !== 'GET' && req.method !== 'HEAD' && !(req.method === 'POST' && path.startsWith('/report/'))) return new Response(null, { status: 405 });
   if (path === '/') { const t = T.bn; return shell(env, 'bn', { title: `${t.app}: ${t.tag}`, desc: t.ownWhy, index: true, cls: 'lost', body: `<main><div class="nq"><i></i><i></i><i></i></div><h1>${t.app}</h1><p>${t.ownWhy}</p></main>` }); }
   if (path === '/app') return go(env.APP_URL);
-  let m, s; if (m = /^\/k\/([A-Za-z0-9]{16})$/.exec(path)) return paka(env, m[1]);
+  let m, s; if (m = /^\/k\/([A-Za-z0-9]{16})$/.exec(path)) return paka(env, m[1], req);
   if (m = /^\/([A-Za-z0-9]{10})$/.exec(path)) { s = await env.DB.prepare(JOIN + 's.id=?').bind(m[1]).first(); return !s ? lost(env) : link(s) !== path ? go(link(s)) : noteView(env, s); }
   if (m = /^\/@([a-z0-9._-]{3,30})$/i.exec(path)) return authorView(env, m[1].toLowerCase());
   if (m = /^\/@([a-z0-9._-]{3,30})\/([a-z0-9-]{1,60})$/i.exec(path)) { s = await env.DB.prepare(JOIN + "u.username=? AND s.slug=? AND s.mode='page'").bind(m[1].toLowerCase(), m[2].toLowerCase()).first(); return s ? noteView(env, s) : lost(env); }

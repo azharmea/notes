@@ -186,3 +186,4 @@ Google লগইন চালু (২০২৬-১২-২৪; আসল লগ�
 - লিঙ্ক: আমন্ত্রণ ও খাতা `notes.ilmchat.com/p-…` (Android manifest-এ `/p-`), বাইরের পাতা `ilmdaftar.pages.dev/k/…`। অ্যাডমিন শুধু বাইরের লিঙ্ক বন্ধ করতে পারেন (`admin/paka`)।
 - ব্যাকআপ ফেরানোর সময় `restore.mjs` শুধু `paka_log_new` trigger খুলে শেষে আবার বসায়।
 - পরীক্ষা: `tests/paka.mjs` (জাল করার চেষ্টা, দৌড়), `tests/paka.py` (দুই ফোন)।
+- v2.14.1: বাইরের পাতার সময় পাঠকের দেশের ঘড়িতে (`server/zone.js`): নিজের বাছাই (`?tz=`, কুকি `tz`) → Cloudflare-এর জানানো দেশ (`x-tz`, `x-land`, `share/_worker.js`) → সৌদি। অ্যাপের ভেতরে ফোনের নিজের ঘড়ি।
