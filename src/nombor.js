@@ -13,7 +13,7 @@ export const same = (a, b) => { a = clean(a); b = clean(b); const k = Object.key
 export const no = id => M.ids[id] || 0;
 export const load = async () => { M = clean(await db.get('kv', 'nos')); };
 export const reset = () => { M = { top: 0, ids: {} }; };
-const full = n => !n.mold && !n.deleted && (n.enc || n.title || n.text || n.assets?.length) && !(n.id === 'welcome' && n.rev <= 1); // খালি পাতা, নমুনা ও ট্র্যাশের নোট নম্বর পায় না
+const full = n => !n.mold && !n.deleted && (n.enc || n.title || n.text || n.assets?.length || Date.now() - n.created > 36e5) && !(n.id === 'welcome' && n.rev <= 1); // এইমাত্র খোলা খালি পাতা (বন্ধ করলে মুছে যায়), নমুনা ও ট্র্যাশের নোট নম্বর পায় না
 export async function fill(notes) {
   const want = notes.filter(n => full(n) && !M.ids[n.id]).sort((a, b) => a.created - b.created || (a.id < b.id ? -1 : 1)); if (!want.length) return false;
   await db.edit('kv', 'nos', cur => { const m = clean(cur); let hit = false; for (const n of want) if (!m.ids[n.id]) { m.ids[n.id] = ++m.top; hit = true; } M = m; return hit ? { ...m, rev: (cur?.rev || 0) + 1 } : undefined; });

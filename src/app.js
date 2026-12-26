@@ -174,7 +174,7 @@ function row(n, hits) {
   const inBody = hits && fold(text).out && hits.some(x => fold(text).out.includes(x));
   // আরবি আর বাংলা এক সারিতে মিশলে দিক উল্টে যায়, তাই কার্ডে পরপর এক দিকের অনুচ্ছেদই নেওয়া হয়
   const paras = n.enc ? [] : gist(n.text.split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean)), run = i => { const d = dirOf(paras[i] || ''); let j = i; while (j < paras.length && dirOf(paras[j]) === d) j++; return [paras.slice(i, j).join(paras.sum ? '\u2003' : ' '), j]; };
-  const [head, next] = run(0), [tail] = run(next), line = title || (text ? cut(head, inBody ? 70 : 230) : t('untitled')), rest = cut(title ? head : tail, title ? 170 : 110), long = !title && line.replace(/\p{M}/gu, '').length > 92;
+  const [head, next] = run(0), [tail] = run(next), line = title || (text ? cut(head, inBody ? 70 : 230) : nno(n) || t('untitled')), rest = cut(title ? head : tail, title ? 170 : 110), long = !title && line.replace(/\p{M}/gu, '').length > 92;
   const qh = x => /[\u0671\u06d6-\u06ed]/.test(x) ? ' qh' : '', plainN = x => qh(x) ? x.replace(/[﴿﴾]/g, '') : x; // হাফস হরফে নম্বর নিজেই গোল চিহ্ন, তাই বন্ধনী বাদ
   const no = Nos.no(n.id);
   return h('button', { type: 'button', class: 'row k' + tint(n) + (no ? ' hasno' : '') + (n.color ? ' own' : ''), 'data-id': n.id, 'aria-current': S.cur === n.id ? 'true' : null, onclick: e => openNote(n.id, { from: e.currentTarget }) },

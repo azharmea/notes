@@ -34,6 +34,7 @@ try:
             g.fill('#q','নোট ২'); W(400); ok(g.locator('.row .rt strong').first.inner_text()=='দুই নম্বর',mode+': "নোট ২" খুঁজলে সেটিই আগে'); g.fill('#q',''); W(300)
         if mode=='phone': g.click('.sback'); W(300)
         g.reload(); g.wait_for_selector('.row.hasno'); W(500); ok(no()['দুই নম্বর']=='২',mode+': আবার খুললেও একই')
+        g.evaluate("()=>new Promise(r=>{const q=indexedDB.open('qalam');q.onsuccess=()=>{const s=q.result.transaction('notes','readwrite');s.objectStore('notes').put({id:'faka',title:'',doc:{type:'doc',content:[{type:'paragraph'}]},enc:null,text:'',cites:[],assets:[],folder:null,tags:[],color:0,pin:false,created:Date.now()-9e6,updated:Date.now()-9e6,rev:1,deleted:0});s.oncomplete=()=>{q.result.close();r()}}})"); g.reload(); g.wait_for_selector('.row.hasno'); W(500); ok(no().get('নোট ৪')=='৪',mode+': পুরনো ফাঁকা নোটও নম্বর পায়, নামও "নোট ৪"'); g.evaluate("()=>new Promise(r=>{const q=indexedDB.open('qalam');q.onsuccess=()=>{const s=q.result.transaction('notes','readwrite');s.objectStore('notes').delete('faka');s.oncomplete=()=>{q.result.close();r()}}})"); g.reload(); g.wait_for_selector('.row.hasno'); W(400)
         if mode=='phone':
             for i in range(6): g.locator('.row').nth(i%3+1).click(); g.wait_for_selector('.reading #title'); g.go_back(); g.wait_for_selector('.row.hasno',state='visible')
             W(700); ok(g.locator('.row').count()==4 and g.locator('#title').count()==0 or not g.locator('#page').is_visible(),'দ্রুত খোলা-বন্ধে আটকায় না')
