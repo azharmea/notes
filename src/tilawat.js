@@ -177,7 +177,7 @@ export function noteSheet(xs, src, i = 0) {
   U.txt = h('div', { class: 'ayw nty', onclick: tapWord }); touchWords(U.txt); holds(U.txt); const { lab } = parts();
   const on = { play: i => { const x = xs[i]; if (playing && list[at] === x) return toggle(); if (!list.includes(x)) { unloop(); list = xs; } play(list.indexOf(x)); }, tafsir: i => Tf.open(xs[i].s, xs[i].v), copy: i => copyOf(xs[i]), share: i => shareOf(xs[i]) };
   let bm = false; U.draw = () => {
-    lost(); if (mode === 'hifz') { U.txt.className = 'ttxt'; U.txt.dir = 'rtl'; U.txt.replaceChildren(...xs.map((x, i) => h('p', { class: 'ta', lang: 'ar', 'data-at': i }, chunks(x.ar).flatMap(w => [h('span', { class: 'tw' }, w), ' ']), h('span', { class: 'tn' }, `﴿${AN(x.v + 1)}﴾`)))); }
+    lost(); if (mode === 'hifz') { U.txt.className = 'ttxt'; U.txt.dir = 'rtl'; U.txt.replaceChildren(...xs.map((x, i) => h('p', { class: 'ta', lang: 'ar', 'data-at': i }, chunks(x.ar).flatMap(w => [h('span', { class: 'tw' }, w), ' ']), h('span', { class: 'tn' }, AN(x.v + 1))))); }
     else { U.txt.className = 'ayw nty'; U.txt.dir = lang() === 'ar' ? 'rtl' : 'ltr'; U.txt.replaceChildren(...xs.map((x, i) => h('article', { class: 'avx', 'data-at': i }, Av.guts(x, i, { words: P.aw, bn: P.ab, on: bm ? { ...on, mark: flipOf } : on, marked: Hf.marked })))); }
     cards(); if (playing && cur) { cur.W = null; cur.a = cur.b = -1; }
   };

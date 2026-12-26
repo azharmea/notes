@@ -27,7 +27,7 @@ try:
         for j in (1,2,7,11,15,30):
             R.nth(j-1).click(); g.wait_for_selector('.mp'); g.wait_for_timeout(300); ok(pg()==JP[j-1],n+f'পারা {j} -> পাতা {pg()}'); out()
         for q,want,first in (('২:২৫৫',42,'২৫৫'),('ইয়াসীন',440,'ইয়া'),('কষ্টের সাথে স্বস্তি',597,'ইনশিরাহ'),('الحي القيوم',None,'')):
-            g.fill('#q',q); g.wait_for_timeout(450); x=g.locator('#list .sura'); ok(x.count()>0,n+'খোঁজা '+q+' '+x.first.inner_text().split('\n')[0]); g.screenshot(path=f'/tmp/s/q{w}-2.png')
+            (g.click('.sbtn') if g.locator('.sbtn').is_visible() else None); g.fill('#q',q); g.wait_for_timeout(450); x=g.locator('#list .sura'); ok(x.count()>0,n+'খোঁজা '+q+' '+x.first.inner_text().split('\n')[0]); g.screenshot(path=f'/tmp/s/q{w}-2.png')
             if want: x.first.click(); g.wait_for_selector('.mp'); g.wait_for_timeout(400); ok(pg()==want,n+f'{q} -> পাতা {pg()}'); (q!='২:২৫৫' or ok(g.locator('.mg .sel').count()>40,n+'আয়াতটি চেনা যায়')); g.screenshot(path=f'/tmp/s/q{w}-3.png'); out()
         g.fill('#q','ঢঢঢঢঢঢ'); g.wait_for_timeout(300); ok(g.locator('.none').count()==1,n+'না পেলে বলে'); g.fill('#q',''); g.wait_for_timeout(300)
         ok(g.evaluate('document.documentElement.scrollWidth')<=w,n+'আড়াআড়ি উপচায় না'); g.click('#new'); g.wait_for_selector('#title:focus'); ok(True,n+'এখান থেকেও নতুন নোট'); c.close()

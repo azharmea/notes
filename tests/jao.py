@@ -26,7 +26,7 @@ try:
       # শুধু কুরআন
       g.click('.sfcard'); g.wait_for_selector('.sfp.cur'); W(500); g.mouse.click(w//2,h//2); W(400); g.screenshot(path=f'/tmp/s/jf{w}.png'); g.click('.sfgo'); g.wait_for_selector('.jao'); W(250); q('পৃষ্ঠা ৪৪০'); g.press('#jao-q','Enter'); W(500); ok(g.get_attribute('.sfp.cur','data-p')=='440',n+'শুধু কুরআনে পাতা'); g.mouse.click(w//2,h//2); W(350); g.click('.sfgo'); W(300); g.keyboard.press('Escape'); W(250); ok(g.locator('#safha').count()==1 and g.locator('.jao').count()==0,n+'Escape শুধু ঘরটি বন্ধ করে'); g.go_back(); W(500)
       # সূচির খোঁজার ঘর
-      s=g.locator('input[type=search]:visible').first; s.fill('জুজ ৫'); W(500); L=g.locator('#list .sura'); ok(L.count()==1 and 'পারা ৫' in L.first.inner_text(),n+'সূচিতে জুজ ৫'); s.fill('straight path'); W(1200); ok(g.locator('#list .vb[lang=en]').count()>3,n+'সূচিতে ইংরেজি'); s.fill(''); c.close()
+      (g.click('.sbtn') if w<500 else None); W(250); s=g.locator('#q'); s.fill('জুজ ৫'); W(500); L=g.locator('#list .sura'); ok(L.count()==1 and 'পারা ৫' in L.first.inner_text(),n+'সূচিতে জুজ ৫'); s.fill('straight path'); W(1200); ok(g.locator('#list .vb[lang=en]').count()>3,n+'সূচিতে ইংরেজি'); s.fill(''); c.close()
     b.close()
 finally: srv.kill()
 ok(not errs,'কনসোলে ভুল নেই '+str(errs[:3])); print('BAD',bad) if bad else print('সব ঠিক'); raise SystemExit(bool(bad))

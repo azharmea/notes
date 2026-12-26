@@ -93,7 +93,7 @@ function status(k) { const e = $('status'), n = S.notes.get(S.cur); if (e && sma
 /* ---------- বাম পাশ ---------- */
 let came = 0; // তালিকার কার্ড একে একে ওঠে শুধু পাতা বদলালে; মাঝে তালিকা নতুন করে আঁকলেও নড়াচড়া যেখানে ছিল সেখান থেকেই চলে
 const enter = () => { came = performance.now(); setTimeout(() => $('list')?.classList.remove('enter'), 1000); };
-function go(v) { S.view = v; S.q = ''; S.limit = 80; enter(); $('pane').classList.remove('slim'); document.body.classList.remove('drawer'); draw(); $('list').scrollTop = 0; }
+function go(v) { S.view = v; S.q = ''; S.limit = 80; enter(); $('pane').classList.remove('seek'); document.body.classList.remove('drawer'); draw(); $('list').scrollTop = 0; }
 const books = () => {
   const m = new Map();
   for (const n of live()) if (!n.enc) for (const c of n.cites || []) { if (!c.book) continue; const k = fold(c.book).out.trim(); const b = m.get(k) || m.set(k, { key: k, book: c.book, author: '', ids: new Set() }).get(k); b.author ||= c.author; b.ids.add(n.id); }
@@ -102,6 +102,11 @@ const books = () => {
   const quran = b => /(কুর|কোর)আন|قر[اآ]ن|qur.?an|koran/i.test(b.book) && !/তাফ|তফ|تفسير|tafs/i.test(b.book) ? 1 : 0; // কুরআন সবসময় তাকের প্রথমে
   return [...m.values()].sort((a, b) => quran(b) - quran(a) || b.ids.size - a.ids.size);
 };
+const shutSide = () => document.body.classList.remove('drawer');
+// ফোনের মেনুর নিচে সাম্প্রতিক ছয়টি নোট
+const recent = ns => { const L = ns.filter(n => !n.enc && (n.title || n.text)).sort((a, b) => b.updated - a.updated).slice(0, 6); return L.length ? h('div', { class: 'drec' }, h('div', { class: 'navh' }, h('h2', {}, t('recent'))), L.map(n => { const x = n.title || n.text.replace(/\s+/g, ' ').trim().slice(0, 60); return h('button', { type: 'button', class: 'nav', onclick: () => { shutSide(); openNote(n.id); } }, h('span', { dir: 'auto' }, x)); })) : null; };
+// ফোনে খোঁজার ঘর: উপরের সারির জায়গাতেই খোলে, আলাদা জায়গা নেয় না
+function seek(on) { const c = $('pane').classList, q = $('q'); c.toggle('seek', on); if (on) q.focus(); else { q.blur(); if (S.q) { S.q = q.value = ''; S.limit = 80; drawList(); } } }
 function drawSide() {
   const ns = live(), v = S.view, tags = new Map();
   for (const n of ns) for (const x of n.tags) tags.set(x, (tags.get(x) || 0) + 1);
@@ -109,16 +114,16 @@ function drawSide() {
   $('who').replaceChildren(framed() ? '' : A.badge()); const at = { all: 0, kitab: 1, book: 1, quran: 2, secret: 3 }[v.type] ?? 0; $('dock').dataset.at = at; $('dock').querySelectorAll('button').forEach(b => b.dataset.k === String(at) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('side').replaceChildren(
     h('div', { class: 'brand' }, h('span', { class: 'mark' }, icon('logo')), h('strong', {}, t('app'), h('small', {}, t('tagline'))), btn('x', t('close'), () => document.body.classList.remove('drawer'), { class: 'ib only-drawer' })),
-    Salat.strip('nside'),
-    h('nav', {},
+    h('nav', {}, Salat.strip('nside'),
+      h('button', { type: 'button', class: 'nav dro', onclick: () => { shutSide(); newNote(); } }, h('i', { class: 'tile' }, icon('plus')), h('span', {}, t('newNote'))), h('button', { type: 'button', class: 'nav dro', onclick: () => { shutSide(); seek(true); } }, h('i', { class: 'tile' }, icon('search')), h('span', {}, t('seek'))),
       item('all', 'notebook', t('all'), ns.length), item('pinned', 'pin', t('pinned'), ns.filter(n => n.pin).length), item('kitab', 'book', t('kitab'), books().length),
       item('quran', 'mushaf', t('quran')),
       item('secret', S.key ? 'unlock' : 'lock', t('secret'), ns.filter(n => n.enc).length), h('button', { type: 'button', class: 'nav', onclick: () => { document.body.classList.remove('drawer'); templates(); } }, h('i', { class: 'tile t-tpl' }, icon('tpl')), h('span', {}, t('tpls'))), item('trash', 'trash', t('trash'), [...S.notes.values()].filter(n => n.deleted).length),
       h('div', { class: 'navh' }, h('h2', {}, t('folders')), btn('folderplus', t('newFolder'), () => editFolder())),
       S.folders.map(f => h('div', { class: 'navrow' }, item('folder', 'folder', f.name, ns.filter(n => n.folder === f.id).length, f.id), btn('dots', t('more') + ': ' + f.name, e => menu(e.currentTarget, [{ icon: 'pencil', label: t('rename'), do: () => editFolder(f) }, { icon: 'trash', label: t('delFolder'), danger: true, do: () => dropFolder(f) }])))),
       tags.size ? h('div', { class: 'navh' }, h('h2', {}, t('tags'))) : null,
-      [...tags].sort((a, b) => b[1] - a[1]).map(([x, c]) => item('tag', 'hash', x, c, x))),
-    framed() ? '' : A.row(), h('button', { type: 'button', class: 'nav setb', onclick: settings }, h('i', { class: 'tile t-set' }, icon('settings')), h('span', {}, t('settings'))));
+      [...tags].sort((a, b) => b[1] - a[1]).map(([x, c]) => item('tag', 'hash', x, c, x)), recent(ns), h('span', { id: 'inst' })),
+    framed() ? '' : A.row(), h('button', { type: 'button', class: 'nav setb', onclick: settings }, h('i', { class: 'tile t-set' }, icon('settings')), h('span', {}, t('settings')))); drawInst();
 }
 async function editFolder(f, then) {
   const v = await form(f ? t('rename') : t('newFolder'), { fields: [{ k: 'name', label: t('folderName'), value: f?.name || '', required: true, maxlength: 60 }] });
@@ -155,9 +160,10 @@ function row(n, hits) {
   // আরবি আর বাংলা এক সারিতে মিশলে দিক উল্টে যায়, তাই কার্ডে পরপর এক দিকের অনুচ্ছেদই নেওয়া হয়
   const paras = n.enc ? [] : n.text.split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean), run = i => { const d = dirOf(paras[i] || ''); let j = i; while (j < paras.length && dirOf(paras[j]) === d) j++; return [paras.slice(i, j).join(' '), j]; };
   const [head, next] = run(0), [tail] = run(next), line = title || (text ? cut(head, inBody ? 70 : 230) : t('untitled')), rest = cut(title ? head : tail, title ? 170 : 110), long = !title && line.replace(/\p{M}/gu, '').length > 92;
+  const qh = x => /[\u0671\u06d6-\u06ed]/.test(x) ? ' qh' : '', plainN = x => qh(x) ? x.replace(/[﴿﴾]/g, '') : x; // হাফস হরফে নম্বর নিজেই গোল চিহ্ন, তাই বন্ধনী বাদ
   return h('button', { type: 'button', class: 'row k' + tint(n) + (n.color ? ' own' : ''), 'data-id': n.id, 'aria-current': S.cur === n.id ? 'true' : null, onclick: () => openNote(n.id) },
-    h('span', { class: 'rt', dir: dirOf(line) || null }, n.color ? h('i', { class: 'nuqta c' + n.color }) : null, h('strong', { class: !title && text ? 'as' + (long ? ' long' : '') : null }, hits ? lit(mark(line, hits)) : line)),
-    h('span', { class: 'rx', dir: dirOf(hits && inBody ? text : rest) || null }, hits && inBody ? lit(mark(text, hits, 40)) : rest), im,
+    h('span', { class: 'rt' + qh(line), dir: dirOf(line) || null }, n.color ? h('i', { class: 'nuqta c' + n.color }) : null, h('strong', { class: !title && text ? 'as' + (long ? ' long' : '') : null }, hits ? lit(mark(line, hits)) : plainN(line))),
+    h('span', { class: 'rx' + qh(hits && inBody ? text : rest), dir: dirOf(hits && inBody ? text : rest) || null }, hits && inBody ? lit(mark(text, hits, 40)) : plainN(rest)), im,
     h('span', { class: 'rm' }, n.pin ? icon('pin') : null, n.enc ? icon('lock') : null, h('time', {}, when(n.deleted || n.updated)), n.cites?.[0]?.book && !n.enc ? h('span', { class: 'bkm' }, icon('book'), h('span', { dir: 'auto' }, n.cites[0].book)) : null, n.tags.slice(0, 2).map(x => h('span', { dir: 'auto' }, '#' + x))));
 }
 // রং বাছা না থাকলে প্রতিটি নোট নিজের একটি হালকা রং পায় (id থেকে, তাই সব ডিভাইসে একই)
@@ -529,7 +535,7 @@ function apply() {
 async function pref(k, v) { S.prefs = { ...S.prefs, [k]: v }; await db.put('kv', S.prefs, 'prefs'); apply(); await commit(); shell(); draw(); if (S.cur) await openNote(S.cur, { stay: true }); tell({ prefs: 1 }); }
 // ইনস্টল: Chrome-এর প্রস্তাবটি অ্যাপ চালু হওয়ার আগেই আসতে পারে, তাই ফাইলের শুরুতেই ধরা হয় (নিচে)
 const phoneOS = /Android/i.test(navigator.userAgent) ? 'A' : /iPhone|iPad/i.test(navigator.userAgent) ? 'I' : '';
-const drawInst = () => { const e = $('inst'); if (e) e.replaceChildren(!N.app && !framed() && !matchMedia('(display-mode:standalone)').matches && !navigator.standalone && !installed && (installer || phoneOS) ? h('button', { type: 'button', class: 'instb', onclick: install }, icon('download'), h('span', {}, t('inst'))) : ''); };
+const drawInst = () => { const e = $('inst'); if (e) e.replaceChildren(!N.app && !framed() && !matchMedia('(display-mode:standalone)').matches && !navigator.standalone && !installed && (installer || phoneOS) ? h('button', { type: 'button', class: 'instb', onclick: () => { shutSide(); install(); } }, icon('download'), h('span', {}, t('inst'))) : ''); };
 const apk = () => HAS_APK && !N.app ? h('section', { class: 'apk' }, h('h3', {}, t('apkT')), h('p', {}, t('apkWhy')), h('div', { class: 'acts' }, h('a', { class: 'main', href: '/ilm-daftar.apk', download: 'ilm-daftar.apk' }, t('apkGet')))) : null; // HAS_APK বিল্ডের সময় বসে: ফাইলটি সত্যিই থাকলে তবেই বোতাম
 async function install() {
   if (installer) { const x = installer; installer = null; x.prompt(); const r = await x.userChoice.catch(() => null); if (r?.outcome === 'accepted') installed = true; drawInst(); return; }
@@ -596,8 +602,8 @@ function dock() { // ফোনের নিচের সারি: মূল ভ
 }
 function shell() {
   $('app').replaceChildren(h('aside', { id: 'side' }), h('div', { class: 'veil', onclick: () => document.body.classList.remove('drawer') }),
-    h('section', { id: 'pane' }, h('div', { class: 'top' }, h('i', { class: 'gl', 'aria-hidden': 'true' }), h('header', {}, btn('menu', t('menu'), () => document.body.classList.add('drawer'), { class: 'ib only-drawer' }), h('div', { class: 'lt' }, h('h1', { id: 'ltitle' }), h('small', {}, dayName(true))), h('span', { id: 'inst' }), h('span', { id: 'who' }), h('button', { type: 'button', class: 'main newb', id: 'new', 'aria-label': t('newNote'), onclick: () => newNote() }, icon('plus'), h('span', {}, t('newNote')))),
-      h('label', { class: 'find' }, icon('search'), h('input', { id: 'q', type: 'search', dir: 'auto', placeholder: t('search'), 'aria-label': t('search'), autocomplete: 'off', oninput: e => { S.q = e.target.value; S.limit = 30; clearTimeout(S.qt); S.qt = setTimeout(drawList, 90); } })), Salat.strip('ntop')), h('div', { id: 'list', onscroll: e => { const l = e.target; if (small()) { const c = $('pane').classList; if (l.scrollTop > 80 && l.scrollHeight - l.clientHeight > 420) c.add('slim'); else if (l.scrollTop < 14) c.remove('slim'); } if (S.more && l.scrollTop + l.clientHeight > l.scrollHeight - 500) { S.limit += 80; drawList(); } } }), dock()),
+    h('section', { id: 'pane' }, h('div', { class: 'top' }, h('i', { class: 'gl', 'aria-hidden': 'true' }), h('header', {}, btn('menu', t('menu'), () => document.body.classList.add('drawer'), { class: 'ib only-drawer' }), h('div', { class: 'lt' }, h('h1', { id: 'ltitle' }), Salat.strip('ntop'), h('small', {}, dayName(true))), btn('search', t('seek'), () => seek(true), { class: 'ib sbtn' }), h('span', { id: 'who' }), h('button', { type: 'button', class: 'main newb', id: 'new', 'aria-label': t('newNote'), onclick: () => newNote() }, icon('plus'), h('span', {}, t('newNote')))),
+      h('div', { class: 'find' }, btn('back', t('close'), () => seek(false), { class: 'ib sback flip' }), icon('search'), h('input', { id: 'q', type: 'search', dir: 'auto', placeholder: t('search'), 'aria-label': t('search'), autocomplete: 'off', oninput: e => { S.q = e.target.value; S.limit = 30; clearTimeout(S.qt); S.qt = setTimeout(drawList, 90); }, onkeydown: e => { if (e.key === 'Escape' && small()) { e.stopPropagation(); seek(false); } } }))), h('div', { id: 'list', onscroll: e => { const l = e.target; if (S.more && l.scrollTop + l.clientHeight > l.scrollHeight - 500) { S.limit += 80; drawList(); } } }), dock()),
     h('main', { id: 'page' }));
   drawInst(); $('q').value = S.q; new ResizeObserver(hashiya).observe($('page'));
 }
@@ -632,7 +638,7 @@ async function boot() {
   draw(); document.body.classList.add('ready'); try { sessionStorage.removeItem('ilm-stuck'); } catch {} warm(live());
   document.addEventListener('visibilitychange', () => document.hidden && draft()); addEventListener('pagehide', draft);
   addEventListener('popstate', () => { if (Safha.isOpen()) { Safha.close(); return; } if (Reader.isOpen()) { if (Tila.isOpen()) { if (!Tila.back()) { Tila.close(); if (!history.state?.rd) history.pushState({ rd: 1 }, ''); } } else Reader.close(); return; } if (Tila.isOpen()) { if (Tila.back()) return; Tila.close(); if (innerWidth < 760 && document.body.classList.contains('reading') && !history.state?.note) history.pushState({ note: 1 }, ''); return; } if (document.body.classList.contains('reading')) closeNote(true); });
-  N.begin(() => { if (document.body.classList.contains('drawer')) { document.body.classList.remove('drawer'); return true; } return false; });
+  N.begin(() => { if (document.body.classList.contains('drawer')) { document.body.classList.remove('drawer'); return true; } if (small() && !document.body.classList.contains('reading') && $('pane')?.classList.contains('seek')) { seek(false); return true; } return false; });
   addEventListener('pointerdown', poke, true); addEventListener('keydown', poke, true);
   addEventListener('keydown', e => { const c = e.ctrlKey || e.metaKey; if (document.querySelector('dialog')) return; if (c && e.key === 's') { e.preventDefault(); commit(); } if (c && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); $('q').focus(); $('q').select(); } if (e.altKey && e.code === 'KeyN') { e.preventDefault(); newNote(); } if (e.key === 'Escape') document.body.classList.remove('focus', 'drawer'); });
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change', apply);
