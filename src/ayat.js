@@ -8,7 +8,7 @@ import { h, icon } from './ui.js';
 import { plate } from './tazhib.js';
 const AN = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 // লেখা হুবহু, শুধু প্রতি শব্দ আলাদা ঘরে, যাতে চাপ দেওয়া ও রঙিন করা যায়
-const split = (ar, k) => { let i = 0; return ar.split(/(\s+)/).map(w => !w.trim() || w === '۞' ? w : h('span', { class: 'awd', 'data-k': k, 'data-i': i++, 'data-n': 1 }, w)); };
+export const split = (ar, k) => { let i = 0; return ar.split(/(\s+)/).map(w => !w.trim() || w === '۞' ? w : h('span', { class: 'awd', 'data-k': k, 'data-i': i++, 'data-n': 1 }, w)); };
 export const named = s => lang() === 'ar' ? 'سورة ' + Q.arName(s) : lang() === 'en' ? 'Surah ' + Q.enName(s) : 'সূরা ' + Q.nameOf(s);
 const b = (ic, k, v, f, cls) => h('button', { type: 'button', class: cls || null, 'aria-label': t(k), title: t(k), onclick: e => f(v, e.currentTarget) }, icon(ic));
 // আয়াতের পাশের বোতাম: চললে থামানোর চিহ্ন
