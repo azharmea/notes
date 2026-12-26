@@ -3,6 +3,7 @@
 import { merge, forget } from './hifz.js';
 import * as db from './db.js';
 import * as C from './crypto.js';
+import * as Nos from './nombor.js';
 import { cleanNote } from './export.js';
 import { t } from './i18n.js';
 
@@ -20,6 +21,7 @@ let H, acct = null, st = 'out', again = false, running = null, timer, last = 0;
 let gen = 1, clean = 0, news = false, fullAt = 0;
 export const account = () => acct;
 export const state = () => st;
+export const ready = () => !acct || acct.seq > 0 && st !== 'busy' || st === 'ok'; // প্রথমবার সব নোট নামার আগে নম্বর বসালে ক্রম ভুল হতো
 const set = s => { if (st !== s) { st = s; H.state(); } };
 const saveAcct = () => db.put('kv', acct, 'acct');
 export const init = async hooks => { H = hooks; acct = await db.get('kv', 'acct') || null; if (acct) { st = 'busy'; schedule(200); } };
@@ -58,6 +60,11 @@ async function applyRemote(it) {
     const mine = await db.get('kv', 'quran'), m = merge(mine, it.data?.quran), same = JSON.stringify(strip(m)) === JSON.stringify(strip(merge(null, it.data?.quran))), rev = (mine?.rev || 0) + 1;
     await db.put('kv', { ...m, rev }, 'quran'); await db.put('sync', { key, srev: it.rev, lrev: same ? rev : -1 }); forget(); dispatchEvent(new Event('ilm-hifz')); return;
   }
+  if (it.kind === 'nos') { // নোটের নম্বর: সার্ভারেরটি থাকে, এখানকার বাড়তিগুলো তাতে যোগ হয়
+    if (it.gone) return; let rev, m; await db.edit('kv', 'nos', cur => { m = Nos.merge(cur, it.data?.nos); rev = (cur?.rev || 0) + 1; return { ...m, rev }; });
+    await db.put('sync', { key, srev: it.rev, lrev: Nos.same(m, it.data?.nos) ? rev : -1 }); return H.changed({ nos: 1 });
+  }
+  if (it.kind !== 'note') return;
   await H.flush();
   const cur = await db.get('notes', it.id), expect = cur?.rev || 0, d = cur && !untouched(cur) && dirty(cur, s);
   const rev = expect + 1, ok = lrev => ({ key, srev: it.rev, lrev });
@@ -83,7 +90,7 @@ async function applyRemote(it) {
 
 async function pull() {
   for (;;) {
-    const r = await api('pull?since=' + acct.seq);
+    const r = await api('pull?v=2&since=' + acct.seq);
     if (r.items.length) news = true;
     for (const it of r.items) { try { await applyRemote(it); } catch (e) { if (e instanceof ApiError) throw e; console.error('sync', it.kind, it.id, e); } if (again) return; }
     if (r.seq !== acct.seq) { acct.seq = r.seq; await saveAcct(); }
@@ -95,6 +102,7 @@ async function waiting() {
   for (const f of await db.all('folders')) { const k = kindKey('folder', f.id), s = S.get(k); if (dirty({ rev: f.rev || 0 }, s)) out.push({ kind: 'folder', id: f.id, base: s?.srev || 0, lrev: f.rev || 0, data: { name: f.name, order: f.order } }); }
   const v = await db.get('kv', 'vault'), vs = S.get('vault:vault'); if (v && !join && dirty({ rev: v.rev || 0 }, vs)) out.push({ kind: 'vault', id: 'vault', base: vs?.srev || 0, lrev: v.rev || 0, data: { vault: v } });
   const q = await db.get('kv', 'quran'), qs = S.get('quran:me'); if (q && dirty({ rev: q.rev || 0 }, qs)) out.push({ kind: 'quran', id: 'me', base: qs?.srev || 0, lrev: q.rev || 0, data: { quran: strip(q) } });
+  const nos = await db.get('kv', 'nos'), ns = S.get('nos:me'); if (nos && dirty({ rev: nos.rev || 0 }, ns)) out.push({ kind: 'nos', id: 'me', base: ns?.srev || 0, lrev: nos.rev || 0, data: { nos: Nos.clean(nos) } });
   const have = new Set();
   for (const n of await db.all('notes')) { have.add(n.id); const s = S.get(kindKey('note', n.id)); if (!untouched(n) && !(n.enc && join) && dirty(n, s)) out.push({ kind: 'note', id: n.id, base: s?.srev || 0, lrev: n.rev, data: pack(n), shots: n.assets }); }
   for (const s of S.values()) if (s.gone && !s.done) { const [kind, id] = s.key.split(/:(.*)/s); if (kind !== 'note' || !have.has(id)) out.push({ kind, id, base: s.srev, gone: 1 }); }

@@ -1,5 +1,6 @@
 // এক্সপোর্ট: PDF (প্রিন্ট), Word ও পূর্ণ ব্যাকআপ
 import * as db from './db.js';
+import * as Nos from './nombor.js';
 import { render, assetUrl, dirOf, schema, digest } from './editor.js';
 import { Node as PMNode } from '@tiptap/pm/model';
 import { b64, unb64 } from './crypto.js';
@@ -101,9 +102,9 @@ export async function toDocx(title, doc) {
 }
 
 export async function makeBackup() {
-  const [notes, folders, versions, assets, vault] = [await db.all('notes'), await db.all('folders'), await db.all('versions'), await db.all('assets'), await db.get('kv', 'vault')];
+  const [notes, folders, versions, assets, vault] = [await db.all('notes'), await db.all('folders'), await db.all('versions'), await db.all('assets'), await db.get('kv', 'vault')], nos = await db.get('kv', 'nos');
   const as = []; for (const a of assets) as.push({ id: a.id, note: a.note, type: a.blob.type, data: b64(await a.blob.arrayBuffer()) });
-  return new Blob([JSON.stringify({ app: 'qalam', format: 1, at: Date.now(), vault: vault || null, folders, notes, versions, assets: as })], { type: 'application/json' });
+  return new Blob([JSON.stringify({ app: 'qalam', format: 1, at: Date.now(), vault: vault || null, ...(nos && { nos: Nos.clean(nos) }), folders, notes, versions, assets: as })], { type: 'application/json' });
 }
 const str = (x, n = 1e4) => typeof x === 'string' ? x.slice(0, n) : '';
 const sealed = e => e && typeof e.iv === 'string' && typeof e.ct === 'string' ? { iv: e.iv, ct: e.ct } : null;
@@ -134,5 +135,6 @@ export async function readBackup(text) {
   const folders = (b.folders || []).filter(f => f?.id).map(f => ({ id: str(f.id, 64), name: str(f.name, 80), order: +f.order || 0, rev: (f.rev | 0) + 1 }));
   await db.bulk({ notes, versions, assets, folders });
   if (!vault && b.vault?.pw && b.vault?.rc) await db.put('kv', b.vault, 'vault');
+  if (b.nos) await db.edit('kv', 'nos', cur => ({ ...Nos.merge(b.nos, cur), rev: (cur?.rev || 0) + 1 }));
   return { done, skipped };
 }

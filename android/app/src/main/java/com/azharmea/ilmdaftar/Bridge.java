@@ -22,7 +22,7 @@ import java.io.OutputStream;
 
 /** পাতা (src/native.js) যা যা ফোনের কাছে চায়। শুধু নিজের ঠিকানার পাতা থেকেই ডাকা যায়, কারণ অন্য ঠিকানা এখানে খোলেই না। */
 class Bridge {
-    private final MainActivity m; private File file; private FileOutputStream out; private String mime = "";
+    private final MainActivity m; private File file; private FileOutputStream out; private String mime = "", note;
     Bridge(MainActivity m) { this.m = m; }
 
     @JavascriptInterface public String info() {
@@ -30,6 +30,8 @@ class Bridge {
         return "{\"code\":" + BuildConfig.VERSION_CODE + ",\"name\":\"" + BuildConfig.VERSION_NAME + "\",\"notif\":" + n + ",\"exact\":" + Salat.exact(m) + ",\"battery\":" + b + "}";
     }
     @JavascriptInterface public String pending() { String c = m.login; m.login = null; return c == null ? "" : c; }
+    @JavascriptInterface public String link() { String p = m.aya; m.aya = null; return p == null ? "" : p; }
+    @JavascriptInterface public void news(boolean on, String lang, int seen) { Khobor.set(m, on, lang, seen); }
     @JavascriptInterface public void schedule(String json) { Salat.save(m, json); }
     @JavascriptInterface public void test(String a, String b) { Salat.test(m, a, b); }
     @JavascriptInterface public void bars(int r, int g, int b, int r2, int g2, int b2) { m.runOnUiThread(() -> m.bars(0xFF000000 | r << 16 | g << 8 | b, 0xFF000000 | r2 << 16 | g2 << 8 | b2)); }
@@ -53,6 +55,8 @@ class Bridge {
         name = name.replaceAll("[/\\\\\\x00-\\x1f]", " ").trim(); if (name.isEmpty() || name.startsWith(".")) name = "note" + name;
         if (out != null) out.close(); mime = type; file = new File(d, name); out = new FileOutputStream(file);
     }
+    /** ছবির সঙ্গে যে লেখা যাবে (আয়াতের লিঙ্ক); শুধু পরের একটি শেয়ারের জন্য */
+    @JavascriptInterface public synchronized void fileNote(String s) { note = s; }
     @JavascriptInterface public synchronized void filePart(String b64) throws Exception { if (out != null) out.write(Base64.decode(b64, Base64.DEFAULT)); }
     @JavascriptInterface public synchronized boolean fileEnd(String how) {
         try {
@@ -64,7 +68,7 @@ class Bridge {
                 v.clear(); v.put(MediaStore.MediaColumns.IS_PENDING, 0); r.update(u, v, null, null); return true;
             }
             Uri u = FileProvider.getUriForFile(m, m.getPackageName() + ".files", file); // পুরনো Android-এ "সেভ"ও শেয়ারের তালিকা খোলে
-            Intent i = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(android.content.ClipData.newRawUri(null, u));
+            Intent i = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(android.content.ClipData.newRawUri(null, u)); if (note != null) { i.putExtra(Intent.EXTRA_TEXT, note); note = null; }
             m.runOnUiThread(() -> m.go(Intent.createChooser(i, null))); return true;
         } catch (Exception e) { android.util.Log.e("IlmDaftar", "file", e); return false; }
     }

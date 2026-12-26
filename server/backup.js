@@ -1,6 +1,6 @@
 // রোজ রাতে পুরো ডাটাবেসের কপি R2-তে (backup/তারিখ/...ndjson.gz), ১৪ দিন থাকে। ফেরাতে: scripts/restore.mjs
 import { notice } from './mail.js';
-const KEEP = 14, TABLES = { users: 'id', payments: 'id', items: 'rowid', assets: 'rowid', shares: 'id' };
+const KEEP = 14, TABLES = { users: 'id', payments: 'id', items: 'rowid', assets: 'rowid', shares: 'id', khobor: 'id' };
 const zip = async s => new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
 
 export async function backup(env, day = new Date().toISOString().slice(0, 10)) {
@@ -18,7 +18,7 @@ export async function backup(env, day = new Date().toISOString().slice(0, 10)) {
       }
     }
   }
-  const s = await env.DB.prepare("SELECT k,v FROM settings WHERE k='main'").first(); if (s) await add('settings', s);
+  const s = await env.DB.prepare("SELECT k,v FROM settings WHERE k='main'").first(); if (s) await add('settings', s); const vk = await env.DB.prepare("SELECT k,v FROM settings WHERE k='vapid'").first(); if (vk) await add('settings', vk); // এই চাবি হারালে সব ব্রাউজারে আবার অনুমতি নিতে হতো
   await flush();
   await env.FILES.put(run + 'done.json', JSON.stringify({ day, parts: part, count, at: Date.now() })); // এই ফাইল থাকলে তবেই ব্যাকআপ পূর্ণ
   await env.DB.prepare("INSERT OR REPLACE INTO settings (k,v) VALUES ('backup',?)").bind(JSON.stringify({ at: Date.now(), size: total, notes: count.items || 0 })).run();

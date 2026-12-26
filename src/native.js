@@ -22,7 +22,7 @@ const base = {}; // ঘর (dialog) খোলা থাকলে পেছনে
 function under(y) { // পর্দার কিনারায় যা আছে তার রঙ, যাতে উপর-নিচের ফোনের বার অ্যাপেরই অংশ মনে হয়
   let e = document.elementFromPoint(innerWidth / 2, y); const d = [...document.querySelectorAll('dialog[open]')].pop(), r = d?.getBoundingClientRect();
   if (d && (y < r.top || y > r.bottom)) return (base[y < 9] || [20, 30, 86]).map(x => Math.round(x * .55));
-  const top = innerWidth < 760 && e?.closest('.top') && document.querySelector('.gl'); if (top) e = top; // ফোনের নীল মাথাটি পেছনের আলাদা স্তরে আঁকা
+  const top = innerWidth < 760 && e?.closest('.top') && document.querySelector('.gl'); if (top && getComputedStyle(top).display !== 'none') e = top; // মাথাটি পেছনের আলাদা স্তরে আঁকা থাকলে
   for (; e; e = e.parentElement) { const c = getComputedStyle(e), g = /gradient/.test(c.backgroundImage) ? rgb(/rgba?\([^)]+\)/.exec(c.backgroundImage)?.[0]) : null, v = g || rgb(c.backgroundColor); if (v) return d ? v : base[y < 9] = v; }
   return [255, 255, 255];
 }
