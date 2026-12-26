@@ -1,0 +1,9 @@
+GET /api/khobor 
+GET /api/khobor 
+GET /add 
+GET /api/khobor 
+POST /api/khobor/shown {"id":4}
+GET /seen 
+GET /api/khobor 
+GET /seen 
+GET /api/khobor 
