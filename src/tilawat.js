@@ -10,6 +10,7 @@ import * as W from './wbw.js';
 import * as S from './shobdo.js';
 import * as Av from './ayat.js';
 import { trace, ink, glow, wipe, hitOf } from './kali.js';
+import * as Jao from './jao.js';
 import { full } from './native.js';
 import { GROUPS, QARI, HAS, FROM } from './qari.js';
 
@@ -243,6 +244,10 @@ function setView(a) { const x = here(); stop(); unloop(); P.a = a; keep(); viewF
 const viewFace = () => { box?.classList.toggle('aya', aya()); U.vw.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === 'aya') === aya()))); wbFace(); };
 const leave = () => history.state?.m ? history.back() : close();
 const turnBy = d => aya() ? (stop(), showAya(Math.max(0, Math.min(113, (U.av?.s ?? 0) + d)), 0)) : go(page + d);
+// পৃষ্ঠা, পারা, সূরা বা শব্দ দিয়ে যাওয়া। খুঁজে পাওয়া আয়াতটি একটুক্ষণ রঙিন থাকে
+function jao() {
+  pan(false); Jao.open({ page, go: async x => { stop(); unloop(); await go(x.page, false, { s: x.s, v: x.v }); const i = list.findIndex(y => y.s === x.s && y.v === x.v); if (i >= 0) at = i; if (!x.hit) return; if (aya()) return U.av?.cur(x.v); const E = U.txt.querySelectorAll(`[data-k="${x.s}:${x.v}"]`); E.forEach(e => e.classList.add('hit')); E[0]?.closest('.mwb') && E[0].scrollIntoView({ block: 'center' }); setTimeout(() => E.forEach(e => e.classList.remove('hit')), 4000); } });
+}
 // নিচের দুই ধারের বোতাম: পাতা দেখার সময় পাতা; আয়াত ধরে পড়লে বা তিলাওয়াত চললে আয়াত
 const byA = () => aya() || playing && !held;
 function ends() {
@@ -271,6 +276,7 @@ async function go(p, auto, x) { // পাতা ওল্টানো; x: ঠি
 }
 // শব্দে চাপ: শুধু সেই শব্দ। আয়াতের নম্বরে চাপ: সেখান থেকে তিলাওয়াত
 function tapWord(e) {
+  if (mus && !swiped && e.target.closest('.mt,.mn,.avh .avpl')) return jao(); // পাতার উপরের নাম বা নিচের নম্বর
   if (mus && !aya() && !U.set.hidden) { U.set.hidden = true; box.querySelector('.tgear')?.setAttribute('aria-expanded', 'false'); return; }
   const w = e.target.closest('[data-k]'); if (!w || mode === 'hifz' || swiped) return; const k = w.dataset.k, W_ = tokens(k, w.closest('[data-at]') || U.txt), i = W_.findIndex(a => a?.includes(w));
   if (i >= 0) { const a = w.closest('[data-at]'), j = a ? list.indexOf(U.xs[+a.dataset.at]) : -1; if (j >= 0 && !playing) at = j; hear(k, i, W_[i]); } else if (mus && !aya()) tapKey(k);
@@ -311,9 +317,9 @@ export async function mushaf(xs, from, push) { // xs: রঙিন করার 
   U.tf = h('button', { type: 'button', class: 'tfo', onclick: () => { const x = here(); pan(false); Tf.open(x.s, x.v); } }, icon('mbTf'), h('span', {}, t('tfT')));
   U.vw = h('div', { class: 'seg vws', role: 'group' }, [['page', 'mushaf', 'vwPage'], ['aya', 'rows', 'vwAya']].map(([k, ic, l]) => h('button', { type: 'button', 'data-v': k, onclick: () => setView(k === 'aya') }, icon(ic), h('span', {}, t(l)))));
   const zoom = d => { P.z = Math.min(1.7, Math.max(.7, Math.round((P.z + d) * 10) / 10)); keep(); box.style.setProperty('--az', P.z); if (U.av) U.av.to(spot[1]); }; U.zm = h('div', { class: 'avz', role: 'group', 'aria-label': t('vwSize') }, h('span', {}, t('vwSize')), btn('zoomout', t('smaller'), () => zoom(-.1)), btn('zoomin', t('bigger'), () => zoom(.1)));
-  U.where = h('strong', { class: 'mwhere' }); U.fab = h('button', { type: 'button', class: 'mfab', 'aria-label': t('muAll'), title: t('muAll'), 'aria-expanded': 'false', onclick: () => pan(!paned()) }, icon('mbMore'), h('span', {}, t('muMore')));
+  U.go = h('button', { type: 'button', class: 'mgo', onclick: () => jao() }, icon('search'), h('span', {}, t('jaoB'))); U.where = h('strong', { class: 'mwhere' }); U.fab = h('button', { type: 'button', class: 'mfab', 'aria-label': t('muAll'), title: t('muAll'), 'aria-expanded': 'false', onclick: () => pan(!paned()) }, icon('mbMore'), h('span', {}, t('muMore')));
   U.lp = h('button', { type: 'button', class: 'mlp', hidden: true, title: t('rpStop'), onclick: endLoop }); U.rp = repeatBox();
-  U.pan = h('div', { class: 'mpan', role: 'group', 'aria-label': t('muAll') }, h('div', { class: 'mptop' }, h('button', { type: 'button', class: 'mexit', onclick: shut }, icon('back'), h('span', {}, t('muExit'))), U.where, gear), U.vw, U.zm, U.seg, U.rp, U.set); U.pan.inert = true;
+  U.pan = h('div', { class: 'mpan', role: 'group', 'aria-label': t('muAll') }, h('div', { class: 'mptop' }, h('button', { type: 'button', class: 'mexit', onclick: shut }, icon('back'), h('span', {}, t('muExit'))), U.where, gear), U.go, U.vw, U.zm, U.seg, U.rp, U.set); U.pan.inert = true;
   box = h('div', { id: 'tilabox', class: 'mus' }, h('div', { class: 'tscrim', onclick: shut }), h('section', { id: 'tilawat', 'data-mode': 'hear', 'aria-label': t('mushaf') }, U.txt, U.bn, h('div', { class: 'mdock' }, U.say, U.hide, U.mk, U.lp, h('div', { class: 'mbar', dir: 'ltr' }, U.nx, U.bb, U.wb, U.play, U.tf, U.fab, U.pv)), h('div', { class: 'mveil', onclick: () => pan(false) }), U.pan));
   document.getElementById('toasts')?.replaceChildren(); document.body.append(box); document.body.classList.add('tila'); face(); addEventListener('keydown', esc, true); addEventListener('keydown', keys, true); addEventListener('resize', refit);
   box.style.setProperty('--az', P.z); viewFace();

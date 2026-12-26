@@ -4,7 +4,8 @@ import * as Q from './quran.js';
 import * as M from './mushaf.js';
 import * as N from './native.js';
 import { t, num, lang } from './i18n.js';
-import { h, btn, toast } from './ui.js';
+import { h, icon, btn, toast } from './ui.js';
+import * as Jao from './jao.js';
 import { frame, plate } from './tazhib.js';
 const AR = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]), MAX = 604, KEY = 'ilm-safha';
 export const last = () => { try { const p = +localStorage.getItem(KEY) | 0; return p >= 1 && p <= MAX ? p : 1; } catch { return 1; } };
@@ -60,15 +61,15 @@ function touch(el) {
   el.addEventListener('pointerup', e => { if (x == null) return; const dx = e.clientX - x, v = Math.abs(dx) / Math.max(1, e.timeStamp - T), g = go; drop(); if (g === 1) turn(Math.abs(dx) > box.clientWidth * .24 || v > .35 && Math.abs(dx) > 28 ? Math.sign(dx) : 0); else if (!g) show(); });
   el.addEventListener('pointercancel', () => { const g = go; drop(); if (g === 1) turn(0); }); el.addEventListener('contextmenu', e => e.preventDefault());
 }
-const keys = e => { if (!box) return; const k = e.key; if (k === 'Escape') shut(); else if (/^(INPUT|SELECT)$/.test(e.target.tagName)) return; else if (k === 'ArrowLeft' || k === 'PageDown') turn(1); else if (k === 'ArrowRight' || k === 'PageUp') turn(-1); else if (k === ' ') { if (e.target.tagName === 'BUTTON') return; show(); } else return; e.preventDefault(); e.stopPropagation(); };
+const keys = e => { if (!box || document.querySelector('dialog[open]')) return; const k = e.key; if (k === 'Escape') shut(); else if (/^(INPUT|SELECT)$/.test(e.target.tagName)) return; else if (k === 'ArrowLeft' || k === 'PageDown') turn(1); else if (k === 'ArrowRight' || k === 'PageUp') turn(-1); else if (k === ' ') { if (e.target.tagName === 'BUTTON') return; show(); } else return; e.preventDefault(); e.stopPropagation(); };
 
 export async function open(p = last()) {
   if (box) return; full(true); // আঙুলের চাপের ভেতরেই ডাকতে হয়, পরে ডাকলে ব্রাউজার মানে না
   try { await M.load(); await document.fonts.load('24px "Q Hafs"', 'بِسۡمِ ١'); if (!document.fonts.check('24px "Q Hafs"', 'بِسۡمِ')) throw 0; } catch { full(false); toast(t('ayahNet')); return; }
   if (box) return; rail = h('div', { class: 'sfr' });
   U.su = h('select', { id: 'sf-s', 'aria-label': t('muSura'), onchange: e => { const v = e.target.value; set(M.pageOf(+v, 0)); U.su.value = v; e.target.blur(); show(true, 1600); } }, Array.from({ length: 114 }, (_, i) => h('option', { value: String(i) }, `${num(i + 1)}. ${lang() === 'ar' ? Q.arName(i) : lang() === 'en' ? Q.enName(i) : Q.nameOf(i)}`)));
-  U.no = h('output', { class: 'sfno' }); U.pg = h('input', { id: 'sf-p', type: 'range', dir: 'rtl', min: '1', max: String(MAX), step: '1', 'aria-label': t('muPage'), oninput: e => { U.no.textContent = t('onPage').replace('#', num(+e.target.value)); show(true); }, onchange: e => { set(+e.target.value); e.target.blur(); show(true, 1600); } });
-  bar = h('div', { class: 'sfbar' }, h('div', { class: 'sft' }, btn('x', t('close'), shut), U.su, U.no), h('div', { class: 'sfd' }, U.pg));
+  U.no = h('output', { class: 'sfno' }); const jao = h('button', { type: 'button', class: 'sfgo', 'aria-label': t('jaoT'), title: t('jaoT'), onclick: () => { show(false); Jao.open({ page, go: x => set(x.page) }); } }, icon('search'), U.no); U.pg = h('input', { id: 'sf-p', type: 'range', dir: 'rtl', min: '1', max: String(MAX), step: '1', 'aria-label': t('muPage'), oninput: e => { U.no.textContent = t('onPage').replace('#', num(+e.target.value)); show(true); }, onchange: e => { set(+e.target.value); e.target.blur(); show(true, 1600); } });
+  bar = h('div', { class: 'sfbar' }, h('div', { class: 'sft' }, btn('x', t('close'), shut), U.su, jao), h('div', { class: 'sfd' }, U.pg));
   box = h('section', { id: 'safha', 'aria-label': t('sfT') }, rail, bar); touch(rail); document.getElementById('toasts')?.replaceChildren(); document.body.append(box); document.body.classList.add('safha');
   addEventListener('keydown', keys, true); addEventListener('resize', refit); document.addEventListener('visibilitychange', awake); awake(); try { history.pushState({ sf: 1 }, ''); } catch {}
   dress(); set(p); show(false); try { if (!localStorage.getItem('ilm-sf-hint')) { localStorage.setItem('ilm-sf-hint', '1'); show(true, 3200); } } catch {}
