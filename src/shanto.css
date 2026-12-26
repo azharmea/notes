@@ -1,0 +1,35 @@
+/* ---------- শান্ত সাজ (v2.12): ফোনে সাদা জমিন, সমতল সারি, এক মাপের লেখা ----------
+   লেখার মাপ তিনটি: শিরোনাম ১৭, মূল ১৫, ছোট ১৩। রং তিনটি: কালি, ধূসর, আর জোর দিতে নীল; সোনালি শুধু ছোট চিহ্নে। */
+.rx{text-wrap:pretty}
+/* বাছাইয়ের সারি: চাপা রঙের বদলে তোলা সাদা ঘর */
+.seg{background:color-mix(in srgb,var(--ink) 6%,var(--paper));border-radius:12px;padding:3px}.seg button{border-radius:10px;color:var(--dim)}.seg [aria-pressed=true],.qtab [aria-pressed=true]{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgb(15 20 45/.16),0 0 0 .5px rgb(15 20 45/.08)}[data-theme=dark] .seg [aria-pressed=true]{background:#343947;color:#fff}
+@media screen and (max-width:759px){
+:root:not([data-theme=dark]){--desk:#fff;--paper:#fff;--line:#ebecf0;--ink:#1a1c23;--dim:#6a6e7a;--soft:#f3f4f7}:root[data-theme=dark]{--desk:#14161c;--paper:#1b1e26;--line:#2a2e39;--dim:#a0a5b3;--soft:#22262f}
+#pane,#pane #list{background:var(--desk)}
+/* উপরের সারি */
+.top>.gl{display:none}#pane header{color:var(--ink)}#pane header .ib,#pane header .whob{color:var(--ink)!important}#pane header .only-drawer:hover{background:none}#pane h1{font-size:20px;color:var(--ink)}.lt .ntop{color:var(--ink);font-size:13px}.lt .ntop span,.lt small{color:var(--dim)}.lt .ntop b{color:var(--ink);font-weight:600}.lt .ntop svg{color:var(--goldink)}
+.whob .av{margin:0;width:34px;height:34px;background:var(--neel);color:#fff}[data-theme=dark] .whob .av{background:#3a4aa8}.whob .av::after{box-shadow:0 0 0 2px var(--desk)}
+.top>.find input{background:var(--soft);color:var(--ink);box-shadow:none;border-radius:99px}.top>.find input::placeholder{color:var(--dim)}.top>.find input:focus{background:var(--soft);box-shadow:inset 0 0 0 1.5px var(--neel)}.top .sback{color:var(--ink)}.top>.find input::-webkit-search-cancel-button{filter:none}[data-theme=dark] .top>.find input::-webkit-search-cancel-button{filter:invert(1)}
+#list{padding:6px 16px 40px;margin:0}
+/* কুরআনের কার্ড ও চার কাজ */
+.mkit,.sfcard,.hfc{min-height:68px;margin:0 0 8px;padding:11px 16px;border-radius:16px;background:var(--soft)!important;box-shadow:none!important;color:var(--ink)!important}.mkit::before{display:none}.mkit strong,.sfcard strong,.hfc strong{font:600 16.5px/1.45 var(--ui)}.mkit small,.sfcard small,.hfc small{font-size:13.5px;line-height:1.45;color:var(--dim)!important;margin:0}
+.mbk{zoom:.5;filter:none}.sfcard i{font-size:17px;line-height:1.9;color:var(--goldink)!important}.hfc{gap:14px}.hfc svg{width:24px;height:24px}
+.mqs{margin:10px 0 2px;gap:4px}.mq{gap:5px;font-size:13px;color:var(--dim)}.mq i{width:48px;height:48px;border-radius:50%;background:var(--soft);box-shadow:none;color:var(--ink)}.mq svg{width:22px;height:22px;stroke-width:1.8}
+.pills{margin:12px -16px 0;padding:2px 16px}.pill{min-height:38px;padding:4px 14px;font-size:14.5px;background:var(--soft);box-shadow:none}.pill[aria-pressed=true],[data-theme=dark] .pill[aria-pressed=true]{background:var(--ink);color:var(--desk)}.pill[aria-pressed=true] svg{color:inherit}
+/* নোটের তালিকা: কার্ড নয়, সারি */
+.grp{padding:22px 2px 4px;font:600 13.5px/1.5 var(--ui);color:var(--dim)}.grp::after{display:none}
+.row:not(.cover),.row:not(.cover):hover{margin:0;padding:13px 2px 12px;gap:2px 12px;border:0;border-radius:0;border-bottom:1px solid var(--line);background:none;box-shadow:none}.row:not(.cover):active{background:var(--soft);transform:none!important;box-shadow:0 0 0 8px var(--soft)}
+.rt{gap:8px;min-width:0}.rt strong:not(.as){font:600 17px/1.5 var(--ui);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.rt strong.as{font:500 16.5px/1.55 var(--ui);-webkit-line-clamp:2;color:var(--ink)}.nuqta{width:8px;height:8px}
+.rx{padding:0;font:400 15px/1.6 var(--ui);color:var(--dim)!important;-webkit-line-clamp:2}.rx[dir=rtl]{display:block;font-size:18px!important;line-height:2!important;max-height:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-mask-image:none;mask-image:none;clip-path:none}.rt[dir=rtl] strong,.rt[dir=rtl] strong.as{font-size:19px;line-height:2;max-height:none;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-mask-image:none!important;mask-image:none!important}
+.rm{margin-top:3px;font-size:13px;gap:10px}.row:not(.cover) .rm,.row .rm svg,.row .bkm{color:var(--dim)!important}.thumb{width:60px;height:60px;border-radius:12px;box-shadow:none}
+.nag{background:var(--soft);box-shadow:none}
+/* কুরআনের সূচি */
+.sura{min-height:62px;padding:8px 2px}.sura strong{font:600 16.5px/1.5 var(--ui)}.sura small{font-size:13.5px}.sura em{font-size:22px;color:var(--ink)}[data-theme=dark] .sura em{color:var(--ink)}.sno::before{background:none;border-color:color-mix(in srgb,var(--dim) 45%,transparent)}.sno b{color:var(--dim)}.sura[aria-current]{background:var(--soft);padding-inline:8px;margin-inline:-6px;width:calc(100% + 12px)}.qtab{margin:12px 0 6px;background:var(--soft);padding:3px}#list .pgs h4{background:var(--desk)}
+/* নিচের সারি */
+#dock{background:var(--desk);box-shadow:0 -1px 0 var(--line);height:calc(64px + env(safe-area-inset-bottom))}#dock button{font-size:12.5px}#dock svg{width:22px;height:22px;stroke-width:1.8}#dock [aria-current]{color:var(--ink)}#dock [aria-current] svg{transform:none;stroke-width:2.2}.dk{display:none}
+.newb{width:56px;height:56px;inset-inline-start:calc(50% - 28px);bottom:calc(20px + env(safe-area-inset-bottom));background:#1f2f8a!important;color:#fff!important;box-shadow:0 6px 16px -6px rgb(20 30 90/.5)!important}[data-theme=dark] .newb{background:#e3c27a!important;color:#1b1608!important}.newb svg{width:26px;height:26px;stroke-width:2}
+/* ঘর ও টেমপ্লেট */
+.dlg h2{font-size:20px}.dlg.full>header{background:var(--desk);color:var(--ink);box-shadow:0 1px 0 var(--line)}.dlg.full>header .ib{color:var(--ink)}.sets h3{font-size:16px}.sets p{font-size:14.5px;line-height:1.6}
+/* নোটের পাতা */
+.prose{text-wrap:pretty}
+}

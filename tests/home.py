@@ -16,6 +16,10 @@ try:
         for q in ('2:55-57','2:255','112:1-4'):
             g.click('#new'); g.wait_for_selector('#title:focus'); g.click(':is(.ayb1,.q-ay):visible'); g.fill('#ayq',q); g.wait_for_timeout(700); g.click('.ay .main >> nth=0'); g.wait_for_timeout(700); back()
         g.click('.mq.q-tpl'); g.click('[data-t=dars]'); g.wait_for_selector('#title'); g.wait_for_timeout(700); ok('দরস' in g.input_value('#title'),n+'এক চাপে দরসের খাতা'); g.click('.dotb'); g.click('.menu >> text=ট্যাগ'); g.locator('#tagin').fill('হাদিস'); g.keyboard.press('Enter'); g.wait_for_timeout(600); back(); g.wait_for_timeout(900)
+        g.click('#new'); g.wait_for_selector('#title:focus'); g.keyboard.type('মাল'); g.keyboard.press('Enter')
+        for x in ('সেলসম্যান: Mokbul vai','কোম্পানি ও ফোন:','পণ্য kinder 3*5=','পণ্য','পণ্য','আগের বাকি','বাকি থাকল='): g.keyboard.type(x); g.keyboard.press('Enter')
+        g.wait_for_timeout(700); back(); g.wait_for_timeout(700); r=g.locator('.row:has-text("মাল")').first; x=r.locator('.rx').inner_text(); ok('Mokbul vai' in x and 'kinder' in x and 'কোম্পানি' not in x and x.count('পণ্য')==1,n+'সারাংশে শুধু ভরা লাইন: '+x)
+        ok(g.evaluate("[...document.querySelectorAll('.row:not(.cover)')].every(r=>{const t=r.querySelector('.rm').getBoundingClientRect(),x=r.querySelector('.rx').getBoundingClientRect();return r.offsetHeight<150&&(!x.width||Math.abs(x.left-t.left)<1.5)})"),n+'সব লেখা এক কিনারায়, সারি ছোট')
         ok(g.evaluate('document.documentElement.scrollWidth')<=w,n+'আড়াআড়ি উপচায় না'); g.screenshot(path=f'/tmp/s/home{w}-1.png')
         full=re.sub(r'\s+',' ',g.evaluate("""()=>new Promise(r=>{const q=indexedDB.open('qalam');q.onsuccess=()=>{const a=q.result.transaction('notes').objectStore('notes').getAll();a.onsuccess=()=>{q.result.close();r(a.result.map(x=>x.text).join(' '))}}})""")).split(' ')
         broken=[x for t in g.locator('.row .as[class], .row .rx').all_inner_texts() for x in t.replace('…','').split() if x not in full and '﴿'+x+'﴾' not in full]; ok(not broken,n+f'কার্ডে ভাঙা শব্দ নেই {broken[:4]}')

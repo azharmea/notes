@@ -68,7 +68,7 @@ const hide = () => { try { return localStorage.getItem('ilm-rule') || ''; } catc
 export function card(n) {
   const [id, l] = String(n.tpl || '').split(':'), T = TPL.find(x => x.id === id), R = T && RULES[T.r]; if (!R || n.deleted) return null;
   const i = at(l), key = `[${T.r}]`, d = h('details', { class: 'rule', lang: l, dir: dirL(l), open: hide().includes(key) ? null : true }, h('summary', {}, icon('calc'), h('strong', {}, RT[i])),
-    h('ol', {}, R.l.map(x => h('li', {}, x[i]))), h('div', { class: 'rx' }, [[OKW, R.x[0], 'y'], [NOW, R.x[1], 'n']].map(([w, x, c]) => h('p', { class: c }, h('b', {}, icon(c === 'y' ? 'tick' : 'x'), w[i]), h('span', {}, x[i])))),
+    h('ol', {}, R.l.map(x => h('li', {}, x[i]))), h('div', { class: 'rex' }, [[OKW, R.x[0], 'y'], [NOW, R.x[1], 'n']].map(([w, x, c]) => h('p', { class: c }, h('b', {}, icon(c === 'y' ? 'tick' : 'x'), w[i]), h('span', {}, x[i])))),
     h('button', { type: 'button', class: 'plain', onclick: () => { d.open = false; if (!hide().includes(key)) mark(hide() + key); } }, GOT[i]));
   return d;
 }

@@ -152,13 +152,18 @@ function picked() {
 }
 const viewName = () => { const { type, key } = S.view; return type === 'folder' ? S.folders.find(f => f.id === key)?.name || '' : type === 'tag' ? '#' + key : type === 'book' ? books().find(b => b.key === key)?.book || '' : t(type); };
 const lit = parts => parts.map(([s, on]) => on ? h('mark', {}, s) : s);
+// তালিকার সারাংশ: হিসাব বা ছকের নোটে শুধু ভরা লাইনগুলো ("kinder 3*5=15"); "পণ্য", "বাকি=" এমন খালি ঘরের নাম বাদ
+function gist(P) {
+  const forms = P.filter(x => /[:=：]\s*$/.test(x)).length; if (forms < 2) return P; const many = new Map(); for (const x of P) many.set(x, (many.get(x) || 0) + 1);
+  const out = P.filter(x => !/[:=：]\s*$/.test(x) && many.get(x) < 2 && (/[\d০-৯٠-٩]/.test(x) || /[:=]\s*\S/.test(x) || x.split(' ').length > 3)); out.sum = true; return out;
+}
 function row(n, hits) {
   const v = view(n), title = v.title || (v.shut ? t('privNote') : ''), text = n.enc ? '' : n.text.replace(/\s+/g, ' ').trim();
   const thumb = !n.enc && n.assets?.[0]; let im = null;
   if (thumb) { im = h('img', { alt: '', class: 'thumb' }); assetUrl('asset:' + thumb).then(u => { if (u) im.src = u; else im.remove(); }); }
   const inBody = hits && fold(text).out && hits.some(x => fold(text).out.includes(x));
   // আরবি আর বাংলা এক সারিতে মিশলে দিক উল্টে যায়, তাই কার্ডে পরপর এক দিকের অনুচ্ছেদই নেওয়া হয়
-  const paras = n.enc ? [] : n.text.split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean), run = i => { const d = dirOf(paras[i] || ''); let j = i; while (j < paras.length && dirOf(paras[j]) === d) j++; return [paras.slice(i, j).join(' '), j]; };
+  const paras = n.enc ? [] : gist(n.text.split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean)), run = i => { const d = dirOf(paras[i] || ''); let j = i; while (j < paras.length && dirOf(paras[j]) === d) j++; return [paras.slice(i, j).join(paras.sum ? '\u2003' : ' '), j]; };
   const [head, next] = run(0), [tail] = run(next), line = title || (text ? cut(head, inBody ? 70 : 230) : t('untitled')), rest = cut(title ? head : tail, title ? 170 : 110), long = !title && line.replace(/\p{M}/gu, '').length > 92;
   const qh = x => /[\u0671\u06d6-\u06ed]/.test(x) ? ' qh' : '', plainN = x => qh(x) ? x.replace(/[﴿﴾]/g, '') : x; // হাফস হরফে নম্বর নিজেই গোল চিহ্ন, তাই বন্ধনী বাদ
   return h('button', { type: 'button', class: 'row k' + tint(n) + (n.color ? ' own' : ''), 'data-id': n.id, 'aria-current': S.cur === n.id ? 'true' : null, onclick: () => openNote(n.id) },
@@ -530,7 +535,7 @@ async function freshApk() { try { if (Date.now() - (+localStorage.getItem('ilm-a
 function apply() {
   const p = S.prefs, r = document.documentElement; setLang(p.lang); r.dataset.size = p.size;
   const dark = p.theme === 'dark' || p.theme === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches; r.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0d1334' : '#141e56');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? innerWidth < 760 ? '#14161c' : '#0d1334' : innerWidth < 760 ? '#ffffff' : '#141e56');
 }
 async function pref(k, v) { S.prefs = { ...S.prefs, [k]: v }; await db.put('kv', S.prefs, 'prefs'); apply(); await commit(); shell(); draw(); if (S.cur) await openNote(S.cur, { stay: true }); tell({ prefs: 1 }); }
 // ইনস্টল: Chrome-এর প্রস্তাবটি অ্যাপ চালু হওয়ার আগেই আসতে পারে, তাই ফাইলের শুরুতেই ধরা হয় (নিচে)
