@@ -1,0 +1,57 @@
+# কর্মচারীর খাতা: মালিক ও কর্মচারীর দুই ফোনে পুরো পথ। tests/dev.sh চলা অবস্থায়
+import time,sqlite3,glob,re,json
+from playwright.sync_api import sync_playwright
+U='http://localhost:8788/'; bad=[]; errs=[]
+def ok(c,m):
+    print('ok  ' if c else 'FAIL',m)
+    if not c: bad.append(m)
+def db(q,*a):
+    for f in glob.glob('.wrangler/test/**/*.sqlite',recursive=True):
+        c=sqlite3.connect(f)
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE name='paka'").fetchone(): c.close(); continue
+        try: r=c.execute(q,a).fetchall(); c.commit(); return r
+        except sqlite3.OperationalError as e:
+            if 'no such table' not in str(e): raise
+        finally: c.close()
+def until(f,s=14):
+    t=time.time()
+    while time.time()-t<s:
+        try:
+            if f(): return True
+        except Exception: pass
+        time.sleep(.15)
+    return False
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome')
+    def dev(**k):
+        c=b.new_context(**{'viewport':{'width':390,'height':844},'device_scale_factor':2,'has_touch':True,'is_mobile':True,**k}); c.grant_permissions(['clipboard-read','clipboard-write']); c.add_init_script("delete Navigator.prototype.share"); g=c.new_page(); g.on('pageerror',lambda e:errs.append(str(e))); return c,g
+    def signup(g,u):
+        g.click('text=নতুন খুলুন'); g.wait_for_timeout(500); g.locator('dialog input').nth(0).fill(u); g.locator('dialog input').nth(1).fill('sonar1234'); g.click('dialog .acts .main >> visible=true')
+    fine=lambda x:x.evaluate("[...document.querySelectorAll('dialog *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&!e.closest('svg')).map(e=>e.className+e.textContent.slice(0,30)).slice(0,3)")
+    def yes(x): x.wait_for_timeout(250); x.locator('dialog').last.locator('.acts .main,.acts .danger').last.click()
+    import datetime as T
+    t0=T.date.today(); pm=(t0.replace(day=1)-T.timedelta(days=1)); P=lambda d:pm.replace(day=d).isoformat()
+    ca,a=dev(); a.goto(U); a.wait_for_selector('.row'); a.click('.mq.q-paka'); a.wait_for_selector('dialog input'); signup(a,'malik'); a.wait_for_selector('.pkst'); a.wait_for_timeout(500); a.screenshot(path='/tmp/s/k1.png')
+    a.click('.pkst'); a.wait_for_selector('#pk-rot'); a.fill('#pk-other','রাজু'); a.fill('#pk-me','বাকালা ইয়ারমুক'); a.select_option('#pk-cur','SR'); a.fill('#pk-rot','abc'); a.check('#pk-agree'); D=a.locator('dialog').last; D.locator('.acts .main').click(); ok('দরের অঙ্ক' in D.locator('.err').inner_text(),'ভুল দর ধরে'); a.fill('#pk-rot','১০'); a.fill('#pk-rdel','2'); a.wait_for_timeout(300); a.screenshot(path='/tmp/s/k2.png'); D.locator('.acts .main').click(); a.wait_for_selector('.csheet .clink'); a.click('.csheet .clink'); a.wait_for_timeout(200); inv=a.evaluate('navigator.clipboard.readText()'); a.click('.csheet header .ib'); a.wait_for_timeout(400); ok('পাওনা নেই' in a.inner_text('.pkhd') and '১০' in a.inner_text('.pkhd'),'মালিকের পাতা, দরসহ')
+    cb,g=dev(); g.goto(U+inv.split('/')[-1]); g.wait_for_selector('dialog input'); signup(g,'raju'); g.wait_for_selector('#pk-me'); ok('ওভারটাইম ও ডেলিভারির খাতা' in g.locator('dialog').last.inner_text(),'ডাকে বলে কীসের খাতা'); g.wait_for_timeout(300); g.screenshot(path='/tmp/s/k3.png'); g.check('#pk-agree'); g.locator('dialog').last.locator('.acts .main').click(); g.wait_for_selector('.pk-ot')
+    def ot(x,d,f,t,n=''):
+        x.click('.pk-ot'); x.wait_for_selector('#pk-from'); x.fill('#pk-day',d); x.fill('#pk-from',f); x.fill('#pk-to',t); x.fill('#pk-note',n); x.locator('.pkfm .acts .main').click()
+    def dl(x,d,c):
+        x.click('.pk-del'); x.wait_for_selector('#pk-cnt'); x.fill('#pk-day',d); x.fill('#pk-cnt',c)
+    shut=lambda x:(x.keyboard.press('Escape'),x.wait_for_timeout(350))
+    ot(g,P(10),'23:00','01:30','মাল নামানো'); g.wait_for_selector('.pkcf'); g.wait_for_timeout(400); g.screenshot(path='/tmp/s/k5.png'); x=g.inner_text('.pkcf'); ok('২ ঘণ্টা ৩০ মিনিট' in x and '২৫' in x,'সেভের আগে ঘণ্টা ও টাকা'); shut(g); g.screenshot(path='/tmp/s/k4.png'); ok('পরের দিন ভোরে' in g.inner_text('.pktip'),'রাত পেরোলে জানায়'); g.locator('.pkfm .acts .main').click(); g.click('#pk-yes'); ok(until(lambda:g.locator('.pke.wait').count()==1),'কর্মচারীর লেখা সেভ, ওই মাসের পাতাতেই'); g.wait_for_timeout(400)
+    ok('দিন পরে লেখা' in g.inner_text('.pke'),'দেরির দাগ'); ot(g,P(11),'01:00','02:00'); ok('আগেই লেখা আছে' in g.inner_text('.pkfm .err'),'একই সময় দুবার আটকায়'); shut(g)
+    g.click('.pk-ot'); g.wait_for_selector('#pk-from'); g.fill('#pk-day',t0.isoformat()); g.fill('#pk-from','23:58'); g.fill('#pk-to','23:59'); g.locator('.pkfm .acts .main').click(); ok('এখনো আসেনি' in g.inner_text('.pkfm .err'),'আগামীর কাজ আগে লেখা যায় না'); shut(g)
+    dl(g,P(12),'১২'); g.locator('.pkfm .acts .main').click(); g.click('#pk-yes'); until(lambda:g.locator('.pke.wait').count()==2); g.wait_for_timeout(400); dl(g,P(12),'0'); ok('১২টি ডেলিভারি লেখা আছে' in g.inner_text('.pktip'),'একই দিনে আগের সংখ্যা মনে করায়'); g.locator('.pkfm .acts .main').click(); ok('১ থেকে ৫০০' in g.inner_text('.pkfm .err'),'শূন্য নয়'); g.fill('#pk-cnt','3'); g.locator('.pkfm .acts .main').click(); g.click('#pk-yes'); until(lambda:g.locator('.pke.wait').count()==3); g.wait_for_timeout(500); g.screenshot(path='/tmp/s/k6.png')
+    ok(until(lambda:'সব মেনে নিলাম (৩)' in a.inner_text('.pkk')),'মালিকের কাছে নিজে থেকেই আসে, সব মানার বোতাম'); a.wait_for_timeout(300); a.screenshot(path='/tmp/s/k7.png'); a.click('.pkall'); yes(a); ok(until(lambda:'কর্মচারীর পাওনা' in a.inner_text('.pkhd') and '৫৫' in a.inner_text('.pkhd')),'২৫ + ৩০ = ৫৫')
+    ok(until(lambda:'আপনার পাওনা' in g.inner_text('.pkhd')),'কর্মচারীও দেখে'); a.click('.pkmn .ib >> nth=0'); a.wait_for_timeout(300); ok('২ ঘণ্টা ৩০ মিনিট' in a.inner_text('.pkst3') and '১৫' in a.inner_text('.pkst3'),'মাসের মোট'); a.screenshot(path='/tmp/s/k8.png'); a.click('.pkmc'); yes(a); ok(until(lambda:'বন্ধ করতে চান' in g.inner_text('.pkk')),'মাস বন্ধের প্রশ্ন'); g.evaluate("document.querySelector('.pkk').scrollTop=0"); g.wait_for_timeout(300); g.screenshot(path='/tmp/s/k9.png'); g.locator('.pkcta .main').click(); ok(until(lambda:'দুজনেই মেনেছেন' in g.inner_text('.pkmd')),'মাস বন্ধ'); ot(g,P(20),'10:00','11:00'); ok('মাসের হিসাব বন্ধ' in g.inner_text('.pkfm .err'),'বন্ধ মাসে লেখা যায় না'); shut(g)
+    until(lambda:'দুজনেই মেনেছেন' in a.inner_text('.pkk')); a.click('.pk-pay'); a.wait_for_selector('#pk-amt'); a.fill('#pk-amt','55'); a.locator('.pkfm .acts .main').click(); ok('বাকালা ইয়ারমুক টাকা দিয়েছেন' in a.inner_text('.pkcf'),'টাকা দেওয়ার কথা স্পষ্ট'); a.click('#pk-yes'); ok(until(lambda:g.locator('.pke.wait .pka .main').count()==1),'কর্মচারীর কাছে টাকার প্রশ্ন'); g.wait_for_timeout(300); g.locator('.pke.wait .pka .main').click(); yes(g); ok(until(lambda:'পাওনা নেই' in g.inner_text('.pkhd') and 'পাওনা নেই' in a.inner_text('.pkhd')),'টাকা বুঝে পেলে পাওনা শেষ')
+    a.wait_for_timeout(300); a.click('.pkone > header [aria-label="আরও"]'); m=a.inner_text('.menu'); ok('দর বদলান' in m and 'সবাইকে দেখানোর লিঙ্ক' not in m,'মালিকের মেনু, বাইরের লিঙ্ক নেই'); a.click('.menu >> text=দর বদলান'); ok(a.input_value('#pk-rot')=='10','আগের দর বসানো'); a.fill('#pk-rot','15'); a.wait_for_timeout(300); a.screenshot(path='/tmp/s/k10.png'); a.locator('dialog').last.locator('.acts .main').click(); ok(until(lambda:'১৫' in g.inner_text('.pkhd')) and '১০' in g.inner_text('.pkhd') and 'থেকে নতুন দর' in g.inner_text('.pkhd'),'নতুন দর কর্মচারী দেখে, আজ পুরনোটাই চলে')
+    g.click('.pkone > header [aria-label="আরও"]'); m=g.inner_text('.menu'); ok('দর বদলান' not in m,'কর্মচারীর মেনুতে দর নেই'); g.click('.menu >> text=বাইরের লিঙ্ক খুলি'); yes(g); g.wait_for_selector('.csheet .clink'); ok(True,'কর্মচারী লিঙ্ক খোলে'); g.click('.csheet header .ib'); g.wait_for_timeout(300)
+    ok(not fine(g) and not fine(a),'কিছু পর্দার বাইরে নয় '+str(fine(g)+fine(a)))
+    for wd in (320,360): g.set_viewport_size({'width':wd,'height':640}); g.wait_for_timeout(250); ok(not fine(g),f'{wd}-তেও '+str(fine(g)))
+    g.evaluate("document.querySelector('.pkk').scrollTop=0"); g.wait_for_timeout(300); g.screenshot(path='/tmp/s/k11.png'); g.set_viewport_size({'width':390,'height':844}); g.evaluate("document.documentElement.dataset.theme='dark'"); g.wait_for_timeout(300); g.screenshot(path='/tmp/s/k12.png')
+    # দ্বিতীয় কর্মচারী: মালিকের পাতায় সবার মোট
+    a.click('.pkone > header > .ib >> nth=-1'); a.wait_for_timeout(400); a.click('.pkst'); a.wait_for_selector('#pk-rot'); a.fill('#pk-other','সুমন'); a.fill('#pk-me','বাকালা'); a.check('#pk-agree'); a.locator('dialog').last.locator('.acts .main').click(); a.wait_for_selector('.csheet .clink'); a.click('.csheet header .ib'); a.wait_for_timeout(400); a.click('.pkone > header > .ib >> nth=-1'); ok(until(lambda:'মাসে সবার মোট' in a.inner_text('.pks')) and a.locator('.pkb').count()==2,'মালিক এক পাতায় সবারটা'); a.wait_for_timeout(500); a.screenshot(path='/tmp/s/k13.png'); ok(not fine(a),'তালিকাও ঠিক '+str(fine(a)))
+    b.close()
+print('ERR',errs[:4]); ok(not errs,'কনসোলে ভুল নেই'); print('FAILED',bad); raise SystemExit(1 if bad else 0)
