@@ -1,6 +1,7 @@
 // অ্যাকাউন্ট: ইউজারনেম+পাসওয়ার্ড, Google, ইমেইল কোড, ডিভাইসের তালিকা
 import { Bad, token, sha, sixDigits, hashPassword, checkPassword, limit, text, settings, isAdmin, quota } from './util.js';
 import { sendCode } from './mail.js';
+import { forget } from './paka.js';
 
 const COOKIE = '__Host-s', YEAR = 365 * 86400;
 const cookieOf = (req, name) => (req.headers.get('cookie') || '').split(/;\s*/).find(c => c.startsWith(name + '='))?.slice(name.length + 1);
@@ -124,7 +125,7 @@ export const routes = {
     const u = await who(env, req);
     if (u.pw) { await limit(env, 'pw:' + u.id, 10, 900); if (!await checkPassword(b.password ?? '', u.pw)) throw new Bad('wrong', 403); }
     let cursor; do { const l = await env.FILES.list({ prefix: `u/${u.id}/`, cursor }); if (l.objects.length) await env.FILES.delete(l.objects.map(o => o.key)); cursor = l.truncated ? l.cursor : null; } while (cursor);
-    await env.DB.batch(['shares', 'items', 'assets', 'codes', 'sessions'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user=?`).bind(u.id)).concat(env.DB.prepare('DELETE FROM users WHERE id=?').bind(u.id)));
+    await env.DB.batch(['shares', 'items', 'assets', 'codes', 'sessions'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user=?`).bind(u.id)).concat(env.DB.prepare('DELETE FROM users WHERE id=?').bind(u.id))); await forget(env, u.id);
     return [{}, setCookie('', 0)];
   },
   // Google: কোড-পদ্ধতি + PKCE; গোপন চাবি শুধু সার্ভারে

@@ -62,10 +62,11 @@ export const form = (title, { why, top, fields, yes = t('save'), check, extra, s
 export function menu(anchor, items) {
   document.querySelector('.menu')?.remove();
   const m = h('div', { class: 'menu', role: 'menu' }, items.filter(Boolean).map(i => i === '-' ? h('hr') : i instanceof Node ? i : h('button', { type: 'button', role: 'menuitem', class: i.danger ? 'red' : '', onclick: () => { shut(); i.do(); } }, icon(i.icon), h('span', {}, i.label))));
-  document.body.append(m);
+  const host = anchor.closest?.('dialog') || document.body, o = host === document.body ? { left: 0, top: 0 } : host.getBoundingClientRect(); host.append(m); // ঘরের ভেতরের মেনু ঘরেই, নইলে ঘরের নিচে চাপা পড়ে
   const r = anchor.getBoundingClientRect(), w = m.offsetWidth, H = m.offsetHeight;
   m.style.left = Math.max(8, Math.min(innerWidth - w - 8, document.dir === 'rtl' ? r.left : r.right - w)) + 'px';
   m.style.top = Math.max(8, r.bottom + 6 + H > innerHeight ? Math.min(r.top - H - 6, innerHeight - H - 8) : r.bottom + 6) + 'px';
+  if (o.left || o.top) { m.style.left = parseFloat(m.style.left) - o.left + 'px'; m.style.top = parseFloat(m.style.top) - o.top + 'px'; }
   const shut = () => { m.remove(); removeEventListener('pointerdown', out, true); removeEventListener('keydown', key, true); };
   const out = e => { if (!m.contains(e.target)) shut(); };
   const key = e => { if (e.key === 'Escape') { shut(); anchor.focus(); e.stopPropagation(); } const b = [...m.querySelectorAll('button')], i = b.indexOf(document.activeElement); if (e.key === 'ArrowDown') { b[(i + 1) % b.length].focus(); e.preventDefault(); } if (e.key === 'ArrowUp') { b[(i - 1 + b.length) % b.length].focus(); e.preventDefault(); } };

@@ -5,6 +5,7 @@ import { who, cleanUser } from './auth.js';
 import { admin } from './pay.js';
 import { notice } from './mail.js';
 import { load } from './sync.js';
+import { page as paka } from './paka.js';
 import { esc, dirOf, plain, images, render, citeText } from './html.js';
 
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', newId = () => Array.from({ length: 10 }, () => ABC[randomInt(ABC.length)]).join('');
@@ -86,11 +87,11 @@ const LOC = { bn: 'bn-BD', en: 'en-GB', ar: 'ar-EG' }, numOf = l => n => new Int
 const HEAD = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=()', 'content-security-policy': "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" };
 const d_ = s => { const d = dirOf(s); return d ? ` dir="${d}"` : ''; };
 const go = (to, status = 302) => new Response(null, { status, headers: { location: to, 'cache-control': 'no-cache', 'referrer-policy': 'no-referrer' } });
-function shell(env, l, { title, desc = '', path = '/', image = '/og.png', index = false, kind = 'website', author = '', status = 200, body, cls = '' }) {
+export function shell(env, l, { title, desc = '', path = '/', image = '/og.png', index = false, kind = 'website', author = '', status = 200, body, cls = '' }) {
   const o = 'https://' + env.SHARE_HOST, t = T[l], wide = image === '/og.png';
   return new Response(`<!DOCTYPE html><html lang="${l}" dir="${l === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${esc(desc)}">${index ? `<link rel="canonical" href="${esc(o + path)}">` : '<meta name="robots" content="noindex">'}${author ? `<meta name="author" content="${esc(author)}">` : ''}<meta property="og:type" content="${kind}"><meta property="og:site_name" content="${t.app}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(o + path)}"><meta property="og:image" content="${esc(o + image)}">${wide ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : ''}<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#141e56"><link rel="icon" href="/icon-192.png"><link rel="stylesheet" href="/share.css"></head><body class="${cls}">${body}<footer class="end"><a class="home" href="/app"><img src="/icon-192.png" alt="" width="44" height="44"><span><strong>${t.own}</strong><small>${t.app}: ${t.ownWhy}</small></span></a></footer></body></html>`, { status, headers: { ...HEAD, ...(index ? {} : { 'x-robots-tag': 'noindex' }) } });
 }
-const lost = (env, l = 'bn') => { const t = T[l]; return shell(env, l, { title: t.gone, status: 404, cls: 'lost', body: `<main><div class="nq"><i></i><i></i><i></i></div><h1>${t.gone}</h1><p>${t.goneWhy}</p></main>` }); };
+export const lost = (env, l = 'bn') => { const t = T[l]; return shell(env, l, { title: t.gone, status: 404, cls: 'lost', body: `<main><div class="nq"><i></i><i></i><i></i></div><h1>${t.gone}</h1><p>${t.goneWhy}</p></main>` }); };
 const JOIN = 'SELECT s.*, u.username, u.name AS uname, u.bio FROM shares s JOIN users u ON u.id=s.user WHERE u.blocked=0 AND s.blocked=0 AND s.hidden=0 AND ';
 const link = s => s.mode === 'page' && s.username ? `/@${s.username}/${s.slug}` : '/' + s.id;
 
@@ -127,7 +128,7 @@ export async function view(env, req, ctx, raw) {
   if (req.method !== 'GET' && req.method !== 'HEAD' && !(req.method === 'POST' && path.startsWith('/report/'))) return new Response(null, { status: 405 });
   if (path === '/') { const t = T.bn; return shell(env, 'bn', { title: `${t.app}: ${t.tag}`, desc: t.ownWhy, index: true, cls: 'lost', body: `<main><div class="nq"><i></i><i></i><i></i></div><h1>${t.app}</h1><p>${t.ownWhy}</p></main>` }); }
   if (path === '/app') return go(env.APP_URL);
-  let m, s;
+  let m, s; if (m = /^\/k\/([A-Za-z0-9]{16})$/.exec(path)) return paka(env, m[1]);
   if (m = /^\/([A-Za-z0-9]{10})$/.exec(path)) { s = await env.DB.prepare(JOIN + 's.id=?').bind(m[1]).first(); return !s ? lost(env) : link(s) !== path ? go(link(s)) : noteView(env, s); }
   if (m = /^\/@([a-z0-9._-]{3,30})$/i.exec(path)) return authorView(env, m[1].toLowerCase());
   if (m = /^\/@([a-z0-9._-]{3,30})\/([a-z0-9-]{1,60})$/i.exec(path)) { s = await env.DB.prepare(JOIN + "u.username=? AND s.slug=? AND s.mode='page'").bind(m[1].toLowerCase(), m[2].toLowerCase()).first(); return s ? noteView(env, s) : lost(env); }
