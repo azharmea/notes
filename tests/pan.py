@@ -1,5 +1,5 @@
 # মুসহাফের সব বোতাম এক ঘরে: ঘরের জিনিসে চাপতে গেলে আগে গোল বোতাম খোলে, পাতায় চাপতে গেলে ঘর বন্ধ করে
-IN=('.tgear','.mexit','#mu-','#ti-','[data-m=','.mpan','.seg >> text=হিফজ','.seg >> text=শোনা')
+IN=('.tgear','.mrp','.mexit','#mu-','#ti-','[data-m=','.mpan','.seg >> text=হিফজ','.seg >> text=শোনা')
 OUT=('.tplay','.bnb','.wbb','.mkb','.tfo','.mbar','[aria-label="পরের পাতা"]','[aria-label="আগের পাতা"]','text=সব','text=প্রথম','.mg','[data-k=','.wba','.mbig','.mp')
 def wrap(g):
     def go(s):

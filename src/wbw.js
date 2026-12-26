@@ -11,6 +11,8 @@ export const load = () => job ??= (async () => {
 export const use = d => { D = d; };
 // আমাদের লেখায় যা এক শব্দ, তাদের কাছে দুই (PAIR); আর তাদের যা এক, আমাদের দুই (JOIN)। চাবি সূরা*১০০০+আয়াত (০ থেকে), মান শব্দের ক্রম
 const PAIR = { 14006: 0, 26019: 3, 35021: 0, 36163: 0, 40046: 24 }, JOIN = { 1180: 2, 7005: 3, 12036: 7, 36129: 2 };
+// আয়াতের i-তম শব্দ (۞ বাদে, ০ থেকে) তাদের কততম: আওয়াজের ফাইলের নম্বর, ১ থেকে
+export function files(s, v, i) { const k = s * 1000 + v, p = PAIR[k], j = JOIN[k]; if (p != null) return i === p ? [i + 1, i + 2] : [i + (i > p ? 2 : 1)]; return [i + (j != null && i > j ? 0 : 1)]; }
 // [{ t আরবি, b বাংলা, i আমাদের প্রথম শব্দের ক্রম, n কয় শব্দ }]; না মিললে null, ভুল অর্থ কখনো নয়
 export function words(s, v) {
   const A = Q.verse(s, v).ar.replace(/۞\s*/, '').trim().split(/\s+/), B = D?.s[s]?.[v]; if (!B) return null; const key = s * 1000 + v, out = []; let j = 0;
