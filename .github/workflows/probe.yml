@@ -4,8 +4,8 @@ permissions: { contents: read }
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get install -y -q ffmpeg >/dev/null; pip install -q requests numpy scipy
+      - run: sudo apt-get install -y -q ffmpeg >/dev/null; pip install -q torch --index-url https://download.pytorch.org/whl/cpu; pip install -q transformers requests numpy
       - run: python3 probe.py
