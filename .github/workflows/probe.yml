@@ -1,11 +1,11 @@
 name: probe
 on: { push: { branches: [qf-probe] } }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get install -y -q ffmpeg >/dev/null; pip install -q torch --index-url https://download.pytorch.org/whl/cpu; pip install -q transformers requests numpy
       - run: python3 probe.py
+      - run: git config user.name probe && git config user.email probe@users.noreply.github.com && git add out && git commit -qm "data en" && git push -q
