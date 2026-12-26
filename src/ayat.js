@@ -20,6 +20,8 @@ export function guts(x, v, { words, bn, on, marked }) {
       L ? h('p', { class: 'wba', dir: 'rtl' }, x.ar.startsWith('۞') && h('span', { class: 'wbn', lang: 'ar' }, '۞'), L.map(w => h('span', { class: 'wbc', 'data-k': k, 'data-i': w.i, 'data-n': w.n }, h('b', { lang: 'ar' }, w.t), h('i', { lang: 'bn', dir: 'ltr' }, w.b))), h('span', { class: 'wbn' }, AN(x.v + 1))) : h('p', { class: 'ava', dir: 'rtl', lang: 'ar' }, split(x.ar, k), ' ', h('span', { class: 'tn' }, AN(x.v + 1))),
       bn && h('p', { class: 'avb', lang: 'bn' }, x.bn), h('div', { class: 'avf' }, h('button', { type: 'button', class: 'avtf', onclick: () => on.tafsir(v) }, icon('mbTf'), h('span', {}, t('tfT'))), on.note && h('button', { type: 'button', onclick: () => on.note(v) }, icon('notebook'), h('span', {}, t('avNote'))))].filter(Boolean);
 }
+// সূরার মাথা: কালো-সোনালি ফলক, নাম, আয়াতসংখ্যা, বিসমিল্লাহ
+export const crown = s => h('div', { class: 'avh' }, h('div', { class: 'avpl', style: `background-image:${plate(560, 74, { field: '#0b0b0c' })}` }, h('span', { lang: 'ar', dir: 'rtl' }, 'سُورَةُ ' + Q.arName(s))), h('p', {}, [lang() !== 'ar' && named(s), t('ayahs').replace('#', num(Q.count(s))), `${t('muJuz')} ${num(M.juzOf(M.pageOf(s, 0)))}`].filter(Boolean).join(', ')), s !== 0 && s !== 8 && h('p', { class: 'avbs', dir: 'rtl', lang: 'ar' }, Q.verse(0, 0).ar));
 // on: {play, mark, copy, share, note, tafsir}(v), top(v) পর্দার উপরের আয়াত বদলালে, sura(s) পাশের সূরা; marked(s, v)
 export function sheet(s, { words, bn, on, marked }) {
   const n = Q.count(s), done = new Uint8Array(n), X = Array.from({ length: n }, (_, v) => h('article', { class: 'avx wait', 'data-k': `${s}:${v}` }));
@@ -28,8 +30,8 @@ export function sheet(s, { words, bn, on, marked }) {
     if (done[v]) return; done[v] = 1; const x = Q.verse(s, v), e = X[v];
     e.classList.remove('wait'); e.append(...guts(x, v, { words, bn, on, marked })); pf(v);
   };
-  const bas = s !== 0 && s !== 8, side = (d, k) => { const a = s + d; return a >= 0 && a < 114 && h('button', { type: 'button', class: 'plain', onclick: () => on.sura(a) }, h('small', {}, t(k)), h('span', {}, named(a))); };
-  const head = h('div', { class: 'avh' }, h('div', { class: 'avpl', style: `background-image:${plate(560, 74, { field: '#0b0b0c' })}` }, h('span', { lang: 'ar', dir: 'rtl' }, 'سُورَةُ ' + Q.arName(s))), h('p', {}, [lang() !== 'ar' && named(s), t('ayahs').replace('#', num(n)), `${t('muJuz')} ${num(M.juzOf(M.pageOf(s, 0)))}`].filter(Boolean).join(', ')), bas && h('p', { class: 'avbs', dir: 'rtl', lang: 'ar' }, Q.verse(0, 0).ar));
+  const side = (d, k) => { const a = s + d; return a >= 0 && a < 114 && h('button', { type: 'button', class: 'plain', onclick: () => on.sura(a) }, h('small', {}, t(k)), h('span', {}, named(a))); };
+  const head = crown(s);
   const el = h('div', { class: 'ayw', tabindex: '-1' }, head, X, h('div', { class: 'avend' }, side(-1, 'avPrev'), side(1, 'avNext')), h('p', { class: 'wbs', dir: 'auto' }, bn ? t('bnSrc') : '', ' ', words ? t('wbSrc') : ''));
   let quiet = 0, last = -1, tick = 0;
   // পর্দার উপরে থাকা আয়াত ভরলে উচ্চতা বাড়ে; সঙ্গে সঙ্গে ততটুকু সরিয়ে নেওয়া হয়, যাতে পড়ার জায়গা না নড়ে

@@ -90,3 +90,5 @@
 #side .tile{width:24px;height:24px;border-radius:0;background:none;box-shadow:none}#side .tile svg,#side .who>svg{width:21px;height:21px;color:var(--mi)!important;stroke-width:1.8}#side .nav[aria-current] .tile svg{color:var(--neel)!important}#side .ib{color:var(--dim)}
 #side .nside{background:var(--paper);box-shadow:none;border:0;border-radius:16px;color:var(--ink)}#side .nside *{color:inherit}#side .nside span,#side .nside small{color:var(--dim)}#side .nside svg{color:var(--goldink)}#side .instb{background:var(--soft);color:var(--ink);box-shadow:none}
 }
+/* শব্দার্থের পাতা: প্রতি আয়াত আলাদা ঘর; চললে পুরো ঘর হালকা সবুজ, শুধু চলতি শব্দটি গাঢ় */
+.mwb{padding:2px 6px 24px}.mwb .avx{padding:12px 8px 10px;margin-bottom:4px}.mwb .avx .wba{border:0;direction:rtl;padding:10px 0 6px;gap:12px 6px}.mwb .avx .wbc{padding:3px 8px 8px}.mwb .avx .wbc.on:not(.now):not(.hear),.mwb .avx .wbc.sel{background:none}.mwb .avx .wbc:active{background:color-mix(in srgb,var(--gold) 16%,transparent)}.mwb>h4{margin:10px 0 4px}
