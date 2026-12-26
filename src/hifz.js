@@ -47,6 +47,7 @@ export async function mark(p, mode) { // মুসহাফের পাতা �
 export const marked = (s, v) => { const x = S?.m?.[M.idx(s, v)]; return !!x && !x.x; };
 export const marks = () => Object.entries(S?.m || {}).filter(([, v]) => !v.x).sort((a, b) => b[1].u - a[1].u).map(([i]) => M.pos(+i));
 export async function flip(s, v) { await load(); const i = M.idx(s, v), on = !marked(s, v); S.m = { ...S.m, [i]: { u: Date.now(), ...(!on && { x: 1 }) } }; await save(); return on; }
+export const ready = () => load();
 export const active = () => S?.k?.on ? 'khatm' : null; load().catch(() => {});
 export const cards = () => h('button', { type: 'button', class: 'hfc', onclick: () => open() }, icon('goal'), h('span', {}, h('strong', {}, t('hfT')), h('small', {}, t('hfSub'))));
 

@@ -10,16 +10,23 @@ const AN = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 // লেখা হুবহু, শুধু প্রতি শব্দ আলাদা ঘরে, যাতে চাপ দেওয়া ও রঙিন করা যায়
 const split = (ar, k) => { let i = 0; return ar.split(/(\s+)/).map(w => !w.trim() || w === '۞' ? w : h('span', { class: 'awd', 'data-k': k, 'data-i': i++, 'data-n': 1 }, w)); };
 export const named = s => lang() === 'ar' ? 'سورة ' + Q.arName(s) : lang() === 'en' ? 'Surah ' + Q.enName(s) : 'সূরা ' + Q.nameOf(s);
+const b = (ic, k, v, f, cls) => h('button', { type: 'button', class: cls || null, 'aria-label': t(k), title: t(k), onclick: e => f(v, e.currentTarget) }, icon(ic));
+// আয়াতের পাশের বোতাম: চললে থামানোর চিহ্ন
+export const playFace = (el, y) => { const e = el?.querySelector('.avp'), l = t(y ? 'tiPause' : 'tiPlay'); if (!e || e.title === l) return; e.replaceChildren(icon(y ? 'pause' : 'play')); e.title = l; e.setAttribute('aria-label', l); };
+// এক আয়াতের ভেতরের সব: বোতাম, আরবি (শব্দার্থসহ), অনুবাদ। v: বোতাম চাপলে on-কে যা দেওয়া হয়; on.mark বা on.note না থাকলে সে বোতাম নেই
+export function guts(x, v, { words, bn, on, marked }) {
+  const L = words && W.words(x.s, x.v), k = `${x.s}:${x.v}`, mk = on.mark && b('pin2', 'avMark', v, on.mark, 'avm'); if (mk) mk.setAttribute('aria-pressed', String(marked(x.s, x.v)));
+  return [h('div', { class: 'avt' }, h('b', {}, `${num(x.s + 1)}:${num(x.v + 1)}`), b('play', 'tiPlay', v, on.play, 'avp'), h('i'), mk || '', b('copy', 'bnCopy', v, on.copy), b('sharebox', 'avShare', v, on.share)),
+      L ? h('p', { class: 'wba', dir: 'rtl' }, x.ar.startsWith('۞') && h('span', { class: 'wbn', lang: 'ar' }, '۞'), L.map(w => h('span', { class: 'wbc', 'data-k': k, 'data-i': w.i, 'data-n': w.n }, h('b', { lang: 'ar' }, w.t), h('i', { lang: 'bn', dir: 'ltr' }, w.b))), h('span', { class: 'wbn' }, AN(x.v + 1))) : h('p', { class: 'ava', dir: 'rtl', lang: 'ar' }, split(x.ar, k), ' ', h('span', { class: 'tn' }, AN(x.v + 1))),
+      bn && h('p', { class: 'avb', lang: 'bn' }, x.bn), h('div', { class: 'avf' }, h('button', { type: 'button', class: 'avtf', onclick: () => on.tafsir(v) }, icon('mbTf'), h('span', {}, t('tfT'))), on.note && h('button', { type: 'button', onclick: () => on.note(v) }, icon('notebook'), h('span', {}, t('avNote'))))].filter(Boolean);
+}
 // on: {play, mark, copy, share, note, tafsir}(v), top(v) পর্দার উপরের আয়াত বদলালে, sura(s) পাশের সূরা; marked(s, v)
 export function sheet(s, { words, bn, on, marked }) {
   const n = Q.count(s), done = new Uint8Array(n), X = Array.from({ length: n }, (_, v) => h('article', { class: 'avx wait', 'data-k': `${s}:${v}` }));
-  const b = (ic, k, v, f, cls) => h('button', { type: 'button', class: cls || null, 'aria-label': t(k), title: t(k), onclick: e => f(v, e.currentTarget) }, icon(ic));
-  let live = -1, on_ = false; const pf = v => { const e = v >= 0 && X[v].querySelector('.avp'); if (!e) return; const y = v === live && on_, l = t(y ? 'tiPause' : 'tiPlay'); if (e.title === l) return; e.replaceChildren(icon(y ? 'pause' : 'play')); e.title = l; e.setAttribute('aria-label', l); }; // আয়াতের পাশের বোতাম: চললে থামানোর চিহ্ন
+  let live = -1, on_ = false; const pf = v => v >= 0 && playFace(X[v], v === live && on_);
   const fill = v => {
-    if (done[v]) return; done[v] = 1; const x = Q.verse(s, v), L = words && W.words(s, v), k = `${s}:${v}`, e = X[v], mk = b('pin2', 'avMark', v, on.mark, 'avm'); mk.setAttribute('aria-pressed', String(marked(s, v)));
-    e.classList.remove('wait'); e.append(h('div', { class: 'avt' }, h('b', {}, `${num(s + 1)}:${num(v + 1)}`), b('play', 'tiPlay', v, on.play, 'avp'), h('i'), mk, b('copy', 'bnCopy', v, on.copy), b('sharebox', 'avShare', v, on.share)),
-      L ? h('p', { class: 'wba', dir: 'rtl' }, x.ar.startsWith('۞') && h('span', { class: 'wbn', lang: 'ar' }, '۞'), L.map(w => h('span', { class: 'wbc', 'data-k': k, 'data-i': w.i, 'data-n': w.n }, h('b', { lang: 'ar' }, w.t), h('i', { lang: 'bn', dir: 'ltr' }, w.b))), h('span', { class: 'wbn' }, AN(v + 1))) : h('p', { class: 'ava', dir: 'rtl', lang: 'ar' }, split(x.ar, k), ' ', h('span', { class: 'tn' }, AN(v + 1))),
-      bn && h('p', { class: 'avb', lang: 'bn' }, x.bn), h('div', { class: 'avf' }, h('button', { type: 'button', class: 'avtf', onclick: () => on.tafsir(v) }, icon('mbTf'), h('span', {}, t('tfT'))), h('button', { type: 'button', onclick: () => on.note(v) }, icon('notebook'), h('span', {}, t('avNote'))))); pf(v);
+    if (done[v]) return; done[v] = 1; const x = Q.verse(s, v), e = X[v];
+    e.classList.remove('wait'); e.append(...guts(x, v, { words, bn, on, marked })); pf(v);
   };
   const bas = s !== 0 && s !== 8, side = (d, k) => { const a = s + d; return a >= 0 && a < 114 && h('button', { type: 'button', class: 'plain', onclick: () => on.sura(a) }, h('small', {}, t(k)), h('span', {}, named(a))); };
   const head = h('div', { class: 'avh' }, h('div', { class: 'avpl', style: `background-image:${plate(560, 74, { field: '#0b0b0c' })}` }, h('span', { lang: 'ar', dir: 'rtl' }, 'سُورَةُ ' + Q.arName(s))), h('p', {}, [lang() !== 'ar' && named(s), t('ayahs').replace('#', num(n)), `${t('muJuz')} ${num(M.juzOf(M.pageOf(s, 0)))}`].filter(Boolean).join(', ')), bas && h('p', { class: 'avbs', dir: 'rtl', lang: 'ar' }, Q.verse(0, 0).ar));
