@@ -35,6 +35,10 @@ if [ -n "${QF_CLIENT_ID:-}" ] && [ -n "${QF_CLIENT_SECRET:-}" ]; then
   QC=$(curl -s -o /dev/null -w '%{http_code}' -u "$QF_CLIENT_ID:$QF_CLIENT_SECRET" -d 'grant_type=client_credentials&scope=content.sync.read' https://oauth2.quran.foundation/oauth2/token)
   if [ "$QC" = 200 ]; then node -e 'process.stdout.write(JSON.stringify({QF_CLIENT_ID:process.env.QF_CLIENT_ID,QF_CLIENT_SECRET:process.env.QF_CLIENT_SECRET}))' | $W secret bulk -c $CFG; echo "শব্দার্থের চাবি ঠিক আছে"; else echo "::warning::Quran Foundation-এর Production চাবি মেলেনি ($QC)"; fi
 fi
+# Google-এর ডাকের চাবি: আগে সত্যিই চলে কি না দেখা হয় (কাউকে কিছু না পাঠিয়ে), ভুল হলে বসানো হয় না। চাবির লেখা কোথাও ছাপা হয় না
+if [ -n "${FIREBASE_KEY:-}" ]; then
+  if node scripts/firebase-check.mjs; then node -e 'process.stdout.write(JSON.stringify({FIREBASE_KEY:process.env.FIREBASE_KEY}))' | $W secret bulk -c $CFG; fi
+fi
 # লাইভ সাইট সত্যিই উত্তর দিচ্ছে কি না
 U=https://notes.ilmchat-com.workers.dev
 for i in $(seq 20); do R=$(curl -s "$U/api/me" || true); case "$R" in '{"me":null'*) break;; esac; sleep 5; done

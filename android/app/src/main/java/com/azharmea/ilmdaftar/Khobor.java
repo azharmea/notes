@@ -27,7 +27,12 @@ public class Khobor extends JobService {
     static SharedPreferences store(Context c) { return c.getSharedPreferences("khobor", Context.MODE_PRIVATE); }
 
     /** পাতা থেকে: চালু কি না, ভাষা, আর অ্যাপে যেটুকু দেখা হয়ে গেছে */
-    static void set(Context c, boolean on, String lang, int seen) { SharedPreferences s = store(c); s.edit().putBoolean("on", on).putString("lang", lang).putInt("last", Math.max(seen, s.getInt("last", -1))).apply(); plan(c, s.getInt("every", 30)); }
+    static void set(Context c, boolean on, String lang, int seen) { SharedPreferences s = store(c); s.edit().putBoolean("on", on).putString("lang", lang).putInt("last", Math.max(seen, s.getInt("last", -1))).apply(); plan(c, s.getInt("every", 30)); Dak.topics(c, on, lang); }
+    /** Google-এর ডাকে সোজা আসা খবর। শেষ দেখা নম্বর একই, তাই পরে নিজে দেখতে গিয়ে দ্বিতীয়বার দেখায় না */
+    static synchronized void direct(Context c, JSONObject x) throws Exception {
+        SharedPreferences s = store(c); int id = x.getInt("id"); if (id <= s.getInt("last", -1) || !s.getBoolean("on", true)) return; s.edit().putInt("last", id).apply(); if (!show(c, x, s.getString("lang", "bn"))) return;
+        try { Thread.sleep((long) (Math.random() * 6000)); ask(API + "/shown", "{\"id\":" + id + "}"); } catch (Exception e) { /* সবাই একসাথে সার্ভারে না গিয়ে একটু ছড়িয়ে যায় */ }
+    }
 
     static void plan(Context c, int every) {
         JobScheduler j = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE); if (!store(c).getBoolean("on", true)) { j.cancel(JOB); return; }

@@ -16,6 +16,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       QF_CLIENT_ID: ${{ secrets.QF_CLIENT_ID }}
       QF_CLIENT_SECRET: ${{ secrets.QF_CLIENT_SECRET }}
+      FIREBASE_KEY: ${{ secrets.FIREBASE_KEY }}
       WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +27,7 @@ jobs:
       - name: android apk # সবশেষ সই-করা APK সাইটে তোলা হয়; এখনো না থাকলে বোতামও থাকে না
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          T=$(gh release list --json tagName -q '[.[]|select(.tagName|startswith("apk-"))][0].tagName'); [ -z "$T" ] || { gh release download "$T" -p ilm-daftar.apk -D static; N=${T##*.}; echo "{\"code\":$((100+N)),\"name\":\"${T#apk-}\"}" > static/apk.json; }
+          T=$(gh release list --json tagName -q '[.[]|select(.tagName|startswith("apk-"))][0].tagName'); [ -z "$T" ] || { gh release download "$T" -p ilm-daftar.apk -D static; N=${T##*.}; echo "{\"code\":$((100+N)),\"name\":\"${T#apk-}\",\"sha\":\"$(sha256sum static/ilm-daftar.apk | cut -d' ' -f1)\",\"size\":$(stat -c %s static/ilm-daftar.apk)}" > static/apk.json; }
       - run: npm run build
       - name: server test
         run: |
@@ -44,6 +45,9 @@ jobs:
           sleep 3; for i in $(seq 60); do curl -s -o /dev/null localhost:8788/api/me && break; sleep 1; done
           node tests/paka.mjs || { tail -50 dev.log share.log; exit 1; }
           node tests/karmi.mjs
+          pkill -f 'wrangler.*dev' || true; pkill workerd || true; sleep 2; (tests/dev.sh > dev.log 2>&1 &)
+          sleep 3; for i in $(seq 60); do curl -s -o /dev/null localhost:8788/api/me && break; sleep 1; done
+          node tests/dak.mjs || { tail -50 dev.log; exit 1; }
       - name: live
         if: env.CLOUDFLARE_API_TOKEN != ''
         run: scripts/deploy.sh

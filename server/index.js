@@ -7,13 +7,14 @@ import { routes as share, view } from './share.js';
 import { routes as paka } from './paka.js';
 import { invited, INVITE } from './ayat.js';
 import { routes as khobor } from './khobor.js';
+import { routes as dak, remind } from './dak.js';
 import { ayat, AYAH } from './ayat.js';
 import { nightly } from './backup.js';
 import { tilawat, shobdo } from './tilawat.js';
 import { mushaf } from './mushaf.js';
 import { wbw, weekly } from './qf.js';
 import { tafsir, nightly as tafsirs } from './tafsir.js';
-const routes = { ...auth, ...sync, ...pay, ...share, ...khobor, ...paka };
+const routes = { ...auth, ...sync, ...pay, ...share, ...khobor, ...paka, ...dak };
 
 export default {
   async fetch(req, env, ctx) {
@@ -53,6 +54,6 @@ export default {
   async scheduled(_, env) { // রোজকার পরিষ্কার ও ব্যাকআপ
     const now = Date.now();
     await env.DB.batch([env.DB.prepare('DELETE FROM limits WHERE until<?').bind(now), env.DB.prepare('DELETE FROM codes WHERE expires<?').bind(now), env.DB.prepare('DELETE FROM sessions WHERE seen<?').bind(now - 400 * 864e5)]);
-    await nightly(env); await weekly(env); await tafsirs(env);
+    await nightly(env); await remind(env).catch(e => console.error('remind', e.message)); await weekly(env); await tafsirs(env);
   },
 };

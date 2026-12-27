@@ -1,10 +1,7 @@
-# Android অ্যাপ: android/ বদলালে বা হাতে চালালে সই-করা APK ও AAB বানায়, Releases-এ রাখে, সাইটেও তোলে।
+# Android অ্যাপ: শুধু হাতে চালালে (Actions → apk → Run workflow), যাতে মানুষের ফোনে বারবার নতুন APK-র ডাক না যায়। সই-করা APK ও AAB বানায়, Releases-এ রাখে, সাইটেও তোলে।
 # দরকার একটি Secret: KEYSTORE_PASSWORD। চাবি প্রথমবার নিজে তৈরি হয় (android/signing/release.keystore), পরে আর কখনো বদলায় না।
 name: apk
 on:
-  push:
-    branches: [main]
-    paths: ['android/**', '.github/workflows/apk.yml']
   workflow_dispatch:
 permissions: { contents: write, actions: write }
 concurrency: { group: apk, cancel-in-progress: false }
@@ -14,6 +11,7 @@ jobs:
     timeout-minutes: 40
     env:
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      FIREBASE_APP: ${{ secrets.FIREBASE_APP }}
       BUILD_NUMBER: ${{ github.run_number }}
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -50,7 +48,7 @@ jobs:
         if: env.FP != ''
         working-directory: android
         run: |
-          gradle assembleRelease bundleRelease --no-daemon -q
+          gradle assembleRelease --no-daemon -q && STORE=1 gradle bundleRelease --no-daemon -q # Play-এর AAB-তে নিজে-আপডেট বাদ
           mkdir -p /tmp/out; cp app/build/outputs/apk/release/*.apk /tmp/out/ilm-daftar.apk; cp app/build/outputs/bundle/release/*.aab /tmp/out/ilm-daftar.aab
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); $BT/apksigner verify --print-certs /tmp/out/ilm-daftar.apk; $BT/aapt2 dump badging /tmp/out/ilm-daftar.apk | head -3; ls -l /tmp/out
       - name: release

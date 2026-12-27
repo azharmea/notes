@@ -7,6 +7,7 @@ import { admin } from './pay.js';
 import { shell, lost } from './share.js';
 import { esc, dirOf } from './html.js';
 import { zoneOf, landName, lands, keepZone } from './zone.js';
+import { told } from './dak.js';
 import * as R from '../src/paka-rules.js';
 import { say, dur } from '../src/paka-words.js';
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', code = n => Array.from({ length: n }, () => ABC[randomInt(ABC.length)]).join('');
@@ -33,11 +34,11 @@ async function adds(env, id, me, ops, extra = () => []) { // কয়েকট�
       Q.push(env.DB.prepare('UPDATE paka SET n=?, head=?, sum=? WHERE id=?').bind(n, r.hash, sumOf(B.st), id));
     }
     try { await env.DB.batch([...Q, ...extra(B)]); } catch (e) { if (/paka: chain|UNIQUE/.test(e.message)) continue; throw e; }
-    return load(env, id);
+    return { ...await load(env, id), fresh: left.length }; // fresh: এবার সত্যিই নতুন কয়টি বসল, শুধু তখনই ডাক যায়
   }
   throw new Bad('pklate', 409);
 }
-const give = ({ book, log, words }, x) => ({ book: { id: book.id, me: x, cur: book.cur, n: book.n, head: book.head, link: book.link, type: book.type, pub: !!book.pub, blocked: !!book.blocked, invite: x === 'a' && !book.b ? book.invite : null, un: { a: book.ua, b: book.ub }, gone: { a: !book.ha, b: !!book.b && !book.hb }, hid: !!book['hid_' + x] }, log: log.map(({ key, ...r }) => r), text: Object.fromEntries(Object.entries(words).map(([n, t]) => [n, { salt: t.salt, raw: t.raw }])) });
+const give = ({ book, log, words }, x) => ({ book: { id: book.id, me: x, cur: book.cur, n: book.n, head: book.head, link: book.link, type: book.type, pub: !!book.pub, blocked: !!book.blocked, invite: x === 'a' && !book.b ? book.invite : null, un: { a: book.ua, b: book.ub }, gone: { a: !book.ha, b: !!book.b && !book.hb }, hid: !!book['hid_' + x], mute: !!book['mute_' + x] }, log: log.map(({ key, ...r }) => r), text: Object.fromEntries(Object.entries(words).map(([n, t]) => [n, { salt: t.salt, raw: t.raw }])) });
 const line = d => { d = R.clean(d); if (!d) throw new Bad('input'); if (d.day && Date.parse(d.day) > Date.now() + DAY) throw new Bad('input'); return d; }; // পূর্বের দেশে তারিখ আগে বদলায়, তাই এক দিন ছাড়
 const DATA = { new: line, fix: line, no: d => ({ why: text(d?.why ?? '', 200) }), month_ask: d => { const m = d?.m; if (typeof m !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) throw new Bad('input'); const [y, k] = m.split('-').map(Number); if (Date.UTC(y, k) - 14 * 36e5 > Date.now()) throw new Bad('pkearly', 409); return { m }; },
   rate: d => { const r = R.rates(d), f = d?.from; if (!r || typeof f !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(f) || !(Date.parse(f) > Date.now() - 14 * 36e5 && Date.parse(f) < Date.now() + 62 * DAY)) throw new Bad('input'); return { ...r, from: f }; } }, KINDS = new Set(['new', 'fix', 'ok', 'no', 'hide', 'wipe_ask', 'wipe_ok', 'wipe_no', 'close_ask', 'close_ok', 'close_no', 'unjoin', 'link', 'rate', 'month_ask', 'month_ok', 'month_no', 'pub_on', 'pub_off']);
@@ -63,23 +64,23 @@ export const routes = {
     const u = await who(env, req); await limit(env, 'pakainv:' + u.id, 60, 3600); const p = await env.DB.prepare('SELECT id,a,sum,n FROM paka WHERE invite=? AND b IS NULL').bind(doc(new URL(req.url).searchParams.get('t'))).first(); if (!p) throw new Bad('none', 404);
     const s = JSON.parse(p.sum); return { id: p.id, staff: s.y === 'staff', mine: p.a === u.id, title: s.t, from: s.a, you: s.b, lines: Math.max(0, p.n - 1) };
   },
-  async 'POST paka/join'(env, req, b) {
+  async 'POST paka/join'(env, req, b, ctx) {
     const u = await who(env, req); await calls(env, u); const name = text(b.name, 60, 1), t = doc(b.t); if (b.terms !== true || !t) throw new Bad('input');
     const p = await env.DB.prepare('SELECT id,a FROM paka WHERE invite=? AND b IS NULL').bind(t).first();
     if (!p) { const had = await env.DB.prepare('SELECT p.id FROM paka_log l JOIN paka p ON p.id=l.book WHERE l.key=? AND p.b=?').bind('join-' + t, u.id).first(); if (had) return give(await load(env, had.id), 'b'); throw new Bad('none', 404); } // যোগ হয়ে গিয়েছিল, শুধু উত্তরটি পৌঁছায়নি
     if (p.a === u.id) throw new Bad('input');
     // ডাকটি একবারই চলে: দুজন একসাথে চাপলে শিকলের trigger একজনকে ফেরায়, তখন সে দেখে জায়গাটি আর খালি নেই
-    return give(await add(env, p.id, S => { if (S.book.b || S.book.invite !== t) throw new Bad('none', 404); return 'b'; }, 'join', 0, { me: name, terms: 1 }, 'join-' + t, () => [env.DB.prepare('UPDATE paka SET b=?, hid_b=0, invite=NULL WHERE id=? AND invite=? AND b IS NULL').bind(u.id, p.id, t)]), 'b');
+    const B = await add(env, p.id, S => { if (S.book.b || S.book.invite !== t) throw new Bad('none', 404); return 'b'; }, 'join', 0, { me: name, terms: 1 }, 'join-' + t, () => [env.DB.prepare('UPDATE paka SET b=?, hid_b=0, invite=NULL WHERE id=? AND invite=? AND b IS NULL').bind(u.id, p.id, t)]); if (B.fresh) ctx.waitUntil(told(env, B, 'b', 'join')); return give(B, 'b');
   },
-  async 'POST paka/add'(env, req, b) {
+  async 'POST paka/add'(env, req, b, ctx) {
     const u = await who(env, req); await calls(env, u); const id = key(b.id), kind = b.kind, ref = b.ref ?? 0; if (!KINDS.has(kind) || !Number.isInteger(ref) || ref < 0) throw new Bad('input');
     const data = Object.hasOwn(DATA, kind) ? DATA[kind](b.data) : null, link = code(16), inv = code(24); let x;
     const B = await add(env, id, S => { x = side(u, S.book); if (kind === 'link' && S.book.blocked) throw new Bad('blocked', 403); return x; }, kind, ref, data, key(b.key), () => kind === 'link' ? [env.DB.prepare('UPDATE paka SET link=? WHERE id=? AND blocked=0').bind(link, id)] : kind === 'unjoin' ? [env.DB.prepare('UPDATE paka SET b=NULL, invite=? WHERE id=?').bind(inv, id)] : /^pub_/.test(kind) ? [env.DB.prepare('UPDATE paka SET pub=? WHERE id=?').bind(kind === 'pub_on' ? 1 : 0, id)] : []);
-    return give(B, x);
+    if (B.fresh) ctx.waitUntil(told(env, B, x, kind, data)); return give(B, x);
   },
-  async 'POST paka/okall'(env, req, b) { // মালিক একসাথে অনেকগুলো মেনে নেন; যা দেখেছেন ঠিক সেগুলোই, পরে আসা কিছু নয়
+  async 'POST paka/okall'(env, req, b, ctx) { // মালিক একসাথে অনেকগুলো মেনে নেন; যা দেখেছেন ঠিক সেগুলোই, পরে আসা কিছু নয়
     const u = await who(env, req); await calls(env, u); const id = key(b.id), k = text(b.key, 40, 16); if (!KEY.test(k) || !Array.isArray(b.refs) || !b.refs.length || b.refs.length > 15 || new Set(b.refs).size !== b.refs.length || !b.refs.every(n => Number.isInteger(n) && n > 0)) throw new Bad('input'); let x;
-    const B = await adds(env, id, S => x = side(u, S.book), b.refs.map(ref => ({ kind: 'ok', ref, data: null, k: `${k}-${ref}` }))); return give(B, x);
+    const B = await adds(env, id, S => x = side(u, S.book), b.refs.map(ref => ({ kind: 'ok', ref, data: null, k: `${k}-${ref}` }))); if (B.fresh) ctx.waitUntil(told(env, B, x, 'ok', null, b.refs.length)); return give(B, x);
   },
   async 'POST paka/hide'(env, req, b) { const u = await who(env, req), p = await env.DB.prepare('SELECT a,b FROM paka WHERE id=?').bind(key(b.id)).first(); if (!p) throw new Bad('none', 404); await env.DB.prepare(`UPDATE paka SET hid_${side(u, p)}=? WHERE id=?`).bind(b.on === true ? 1 : 0, b.id).run(); return {}; },
   async 'POST admin/paka'(env, req, b) { await admin(env, req); if (typeof b.block !== 'boolean') throw new Bad('input'); if (!(await env.DB.prepare('UPDATE paka SET blocked=? WHERE link=?').bind(b.block ? 1 : 0, text(b.link, 16, 16)).run()).meta.changes) throw new Bad('none', 404); return {}; },

@@ -211,7 +211,7 @@ function drawList() {
   $('ltitle').textContent = q && type !== 'quran' ? t('search') : small() && type === 'all' ? t('app') : viewName(); $('ltitle').dir = 'auto'; $('q').placeholder = t(type === 'quran' ? 'qSearch' : 'search');
   const out = [], age = performance.now() - came; box.classList.toggle('enter', !q && age < 900); box.style.setProperty('--el', -Math.round(age) + 'ms');
   if (!q && small()) { if (type === 'all') out.push(phoneTop()); if (['all', 'folder', 'tag'].includes(type)) { const c = chips(); if (c) out.push(c); } }
-  if (!q && type === 'all') { const k = Kh.card(), g = A.nag(), pk = Pk.card(); if (pk) out.push(pk); if (k) out.push(k); if (g) out.push(g); }
+  if (!q && type === 'all') { const k = Kh.card(), g = A.nag(), pk = Pk.card(), up = upCard(); if (up) out.push(up); if (pk) out.push(pk); if (k) out.push(k); if (g) out.push(g); }
   if (!q && type === 'all' && !Y.account() && live().length > 1 && Date.now() - (S.lastBackup || S.firstRun) > 7 * DAY) out.push(h('div', { class: 'nag' }, h('span', {}, t('nag')), h('button', { type: 'button', onclick: backup }, t('backGet'))));
   if (type === 'quran') {
     out.push(...Sura.panel(q, () => { if (S.view.type === 'quran') drawList(); }, () => { enter(); drawList(); $('list').scrollTop = 0; })); S.more = false;
@@ -546,7 +546,12 @@ function bring() {
 }
 
 // Play Store ছাড়া বসানো অ্যাপ নিজে জানে না নতুন APK এসেছে কি না, তাই দিনে একবার দেখা হয়
-async function freshApk() { try { if (Date.now() - (+localStorage.getItem('ilm-apk') || 0) < DAY) return; const r = await fetch('/apk.json', { cache: 'no-store' }); if (!r.ok) return; localStorage.setItem('ilm-apk', Date.now()); if ((await r.json()).code > N.info().code) toast(t('newApk'), t('apkGet'), () => N.call('openUrl', location.origin + '/ilm-daftar.apk'), 30000); } catch {} }
+let newer = null; // { code, name }
+async function freshApk() { if (N.info().store) return; if (typeof N.app.update === 'function') { try { const r = await fetch('/apk.json', { cache: 'no-store' }), j = r.ok && await r.json(); if (j && j.code > N.info().code && j.sha) { newer = j; draw(); } } catch {} return; } try { if (Date.now() - (+localStorage.getItem('ilm-apk') || 0) < DAY) return; const r = await fetch('/apk.json', { cache: 'no-store' }); if (!r.ok) return; localStorage.setItem('ilm-apk', Date.now()); if ((await r.json()).code > N.info().code) toast(t('newApk'), t('apkGet'), () => N.call('openUrl', location.origin + '/ilm-daftar.apk'), 30000); } catch {} }
+// অ্যাপের ভেতরেই আপডেট: ফোনের কোড (Update.java) নামায়, ছাপ আর সই মেলায়, তারপর বসায়
+let upEl; const upCard = () => { if (!newer) return null; if (upEl?.lang === S.prefs.lang) return upEl.el; const p = h('p', {}, t('upW')), go = h('button', { type: 'button', class: 'go', onclick: () => {
+  go.disabled = true; const on = e => { if (e.detail?.k !== 'apk') return; const v = e.detail.v; if (typeof v === 'number') { p.textContent = v < 100 ? `${t('upDo')} ${num(v)}%` : t('upPut'); return; } if (v === 'wait') { p.textContent = t('upPut'); return; } removeEventListener('ilm-app', on); go.disabled = false; p.textContent = t(v === 'allow' ? 'upAllow' : 'upBad'); }; addEventListener('ilm-app', on); p.textContent = t('upDo'); N.call('update'); } }, t('upGo'));
+  const el = h('div', { class: 'kcard upc' }, h('i', {}, icon('download')), h('div', {}, h('strong', {}, t('upT')), p, h('div', { class: 'kact' }, go))); upEl = { lang: S.prefs.lang, el }; return el; };
 /* ---------- সেটিংস ও পিন ---------- */
 function apply() {
   const p = S.prefs, r = document.documentElement; setLang(p.lang); r.dataset.size = p.size;
@@ -679,7 +684,8 @@ async function boot() {
   if (!framed()) {
     const q = new URLSearchParams(location.search).get('login'), ad = new URLSearchParams(location.search).has('admin'); if (q || ad) history.replaceState(null, '', location.pathname);
     await Y.init(hooks); draw();
-    if (N.app) { const back = () => { const c = N.call('pending'); if (c) A.fromBrowser(c); }; addEventListener('ilm-app', e => e.detail?.k === 'login' && back()); back(); freshApk(); const jump = () => { const p = typeof N.app.link === 'function' && N.call('link'); if (p) enterBy(p); }; addEventListener('ilm-app', e => e.detail?.k === 'aya' && jump()); jump(); }
+    if (N.app) { const back = () => { const c = N.call('pending'); if (c) A.fromBrowser(c); }; addEventListener('ilm-app', e => e.detail?.k === 'login' && back()); back(); freshApk(); const jump = () => { const p = typeof N.app.link === 'function' && N.call('link'); if (p) enterBy(p); }; addEventListener('ilm-app', e => { if (e.detail?.k === 'aya') jump(); if (e.detail?.k === 'dak') Pk.came(e.detail.v); }); jump(); }
+    navigator.serviceWorker?.addEventListener('message', e => { if (/^\/p-[\w-]{16,64}$/.test(e.data?.to)) enterBy(e.data.to); });
     if (q === 'fail') toast(t('googleFail')); if (q === 'ok') A.arrived(); if (ad) A.adminGate();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { Y.poke(); Y.wake(); } }); addEventListener('online', Y.wake); addEventListener('focus', Y.wake);
     addEventListener('pointerdown', Y.poke, true); addEventListener('keydown', Y.poke, true);

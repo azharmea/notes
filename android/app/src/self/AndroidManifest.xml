@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- শুধু নিজেদের APK-তে: অ্যাপের ভেতরে আপডেট বসানোর অনুমতি। Play Store-এর AAB-তে (STORE=1) এটি থাকে না, Play-এর নিয়মে নিষেধ -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+</manifest>

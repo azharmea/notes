@@ -48,13 +48,14 @@ import java.util.Set;
 public class MainActivity extends Activity {
     static final String HOST = "notes.ilmchat.com", HOME = "https://" + HOST + "/";
     static final int NOTIF = 1, GEO = 2, FILES = 3;
+    static volatile MainActivity front, last; // front: পর্দায় থাকলে; তখন নোটিফিকেশনের বদলে পাতাই জানায়
     String aya; // notes.ilmchat.com/2.255 থেকে আসা আয়াত
     String login; // ব্রাউজার থেকে আসা একবারের কোড, পাতা নিজে চেয়ে নেয়
     private WebView web; private View top, bottom; private LinearLayout root;
     private ValueCallback<Uri[]> chosen; private Uri photo; private GeolocationPermissions.Callback geo; private String geoFrom;
 
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b); take(getIntent()); Khobor.plan(this, Khobor.store(this).getInt("every", 30));
+        super.onCreate(b); last = this; take(getIntent()); Khobor.plan(this, Khobor.store(this).getInt("every", 30));
         try { build(); } catch (RuntimeException e) { // WebView আপডেট হতে থাকলে কয়েক সেকেন্ড পাওয়া যায় না
             android.util.Log.e("IlmDaftar", "webview", e); android.widget.Toast.makeText(this, "Android System WebView আপডেট করে আবার খুলুন", android.widget.Toast.LENGTH_LONG).show(); finish();
         }
@@ -171,10 +172,10 @@ public class MainActivity extends Activity {
     }
 
     private void take(Intent i) { Uri u = i == null ? null : i.getData(); if (u != null && "ilmdaftar".equals(u.getScheme()) && "login".equals(u.getHost())) { String c = u.getQueryParameter("c"); if (c != null && c.matches("[\\w-]{4,64}")) login = c; i.setData(null); } if (u != null && HOST.equals(u.getHost()) && u.getPath() != null && u.getPath().matches("/(\\d{1,3}[.:]\\d{1,3}(-\\d{1,3})?|p-[\\w-]{16,64})/?")) { aya = u.getPath(); i.setData(null); } }
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); if (login != null) tell("login", "true"); if (aya != null) tell("aya", "true"); }
-    @Override protected void onResume() { super.onResume(); if (web != null) { web.onResume(); tell("resume", "true"); } Salat.arm(this, Salat.store(this).getString("plan", "{}")); }
-    @Override protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); if (web != null) web.onPause(); }
-    @Override protected void onDestroy() { if (web != null) { root.removeView(web); web.destroy(); web = null; } super.onDestroy(); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); if (BuildConfig.PEEK && i.hasExtra("up")) Update.start(this); /* শুধু এমুলেটরের পরীক্ষায় */ if (login != null) tell("login", "true"); if (aya != null) tell("aya", "true"); }
+    @Override protected void onResume() { super.onResume(); front = this; if (web != null) { web.onResume(); tell("resume", "true"); } Salat.arm(this, Salat.store(this).getString("plan", "{}")); }
+    @Override protected void onPause() { super.onPause(); if (front == this) front = null; CookieManager.getInstance().flush(); if (web != null) web.onPause(); }
+    @Override protected void onDestroy() { if (last == this) last = null; if (web != null) { root.removeView(web); web.destroy(); web = null; } super.onDestroy(); }
     @SuppressWarnings("deprecation") @android.annotation.SuppressLint("GestureBackNavigation") @Override public void onBackPressed() { back(); }
     private void back() {
         if (web == null) return;

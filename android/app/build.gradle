@@ -2,6 +2,15 @@ plugins { id 'com.android.application' }
 
 def buildNo = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
 
+// Firebase-এর পরিচয় (google-services.json-এর লেখা) Secret FIREBASE_APP থেকে আসে; না থাকলে ডাক ছাড়াই অ্যাপ বানে
+def fb = null
+if (System.getenv('FIREBASE_APP')?.trim()) {
+    def j = new groovy.json.JsonSlurper().parseText(System.getenv('FIREBASE_APP')), c = j.client.find { it.client_info.android_client_info?.package_name == 'com.azharmea.ilmdaftar' }
+    if (!c) throw new GradleException('FIREBASE_APP: com.azharmea.ilmdaftar নামে অ্যাপ নেই')
+    fb = [google_app_id: c.client_info.mobilesdk_app_id, google_api_key: c.api_key[0].current_key, project_id: j.project_info.project_id, gcm_defaultSenderId: j.project_info.project_number]
+}
+def store = System.getenv('STORE') == '1'
+
 android {
     namespace 'com.azharmea.ilmdaftar'
     compileSdk 36
@@ -13,9 +22,12 @@ android {
         versionName "2.0.${buildNo}"
         buildConfigField 'boolean', 'PEEK', String.valueOf(System.getenv('PEEK') == '1') // শুধু এমুলেটরে পরীক্ষার জন্য
         buildConfigField 'String', 'NEWS', "\"${System.getenv('NEWS') ?: ''}\""
+        buildConfigField 'boolean', 'STORE', String.valueOf(store)
+        fb?.each { k, v -> resValue 'string', k, v }
         manifestPlaceholders = [peek: String.valueOf(System.getenv('PEEK') == '1')]
     }
-    buildFeatures { buildConfig true }
+    buildFeatures { buildConfig true; resValues true }
+    if (!store) ['debug', 'release'].each { sourceSets.getByName(it).manifest.srcFile 'src/self/AndroidManifest.xml' }
     androidResources { noCompress 'woff2' }
     signingConfigs {
         release {
@@ -29,4 +41,7 @@ android {
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 
-dependencies { implementation 'androidx.core:core:1.13.1' }
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'com.google.firebase:firebase-messaging:24.1.0'
+}
