@@ -1,0 +1,101 @@
+restarting adbd as root
+Performing Streamed Install
+Success
+
+Exception occurred while executing:
+java.lang.IllegalArgumentException: Unknown permission: android.permission.POST_NOTIFICATIONS
+	at com.android.server.pm.permission.PermissionManagerService.grantRuntimePermission(PermissionManagerService.java:2090)
+	at com.android.server.pm.permission.PermissionManagerService.access$900(PermissionManagerService.java:120)
+	at com.android.server.pm.permission.PermissionManagerService$PermissionManagerServiceInternalImpl.grantRuntimePermission(PermissionManagerService.java:2999)
+	at com.android.server.pm.PackageManagerService.grantRuntimePermission(PackageManagerService.java:5734)
+	at com.android.server.pm.PackageManagerShellCommand.runGrantRevokePermission(PackageManagerShellCommand.java:1955)
+	at com.android.server.pm.PackageManagerShellCommand.onCommand(PackageManagerShellCommand.java:230)
+	at android.os.ShellCommand.exec(ShellCommand.java:104)
+	at com.android.server.pm.PackageManagerService.onShellCommand(PackageManagerService.java:21729)
+	at android.os.Binder.shellCommand(Binder.java:881)
+	at android.os.Binder.onTransact(Binder.java:765)
+	at android.content.pm.IPackageManager$Stub.onTransact(IPackageManager.java:4860)
+	at com.android.server.pm.PackageManagerService.onTransact(PackageManagerService.java:4014)
+	at android.os.Binder.execTransactInternal(Binder.java:1021)
+	at android.os.Binder.execTransact(Binder.java:994)
+Starting: Intent { cmp=com.azharmea.ilmdaftar/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.azharmea.ilmdaftar/.MainActivity
+TotalTime: 2434
+WaitTime: 2438
+Complete
+file:///home/runner/work/notes/notes/js.mjs:2
+const l = await (await fetch('http://127.0.0.1:9222/json')).json(), w = new WebSocket(l.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(k => w.onopen = k);
+                                                                                                                    ^
+
+TypeError: Cannot read properties of undefined (reading 'webSocketDebuggerUrl')
+    at file:///home/runner/work/notes/notes/js.mjs:2:117
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+
+Node.js v22.24.0
+Broadcast completed: result=-1
+Broadcast completed: result=-1
+both (2): 2
+xy 55 912 1025 965 
+file:///home/runner/work/notes/notes/js.mjs:2
+const l = await (await fetch('http://127.0.0.1:9222/json')).json(), w = new WebSocket(l.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(k => w.onopen = k);
+                                                                                                                    ^
+
+TypeError: Cannot read properties of undefined (reading 'webSocketDebuggerUrl')
+    at file:///home/runner/work/notes/notes/js.mjs:2:117
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+
+Node.js v22.24.0
+xy 55 622 1025 675 
+file:///home/runner/work/notes/notes/js.mjs:2
+const l = await (await fetch('http://127.0.0.1:9222/json')).json(), w = new WebSocket(l.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(k => w.onopen = k);
+                                                                                                                    ^
+
+TypeError: Cannot read properties of undefined (reading 'webSocketDebuggerUrl')
+    at file:///home/runner/work/notes/notes/js.mjs:2:117
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+
+Node.js v22.24.0
+Starting: Intent { act=android.intent.action.VIEW dat=https://notes.ilmchat.com/... pkg=com.azharmea.ilmdaftar }
+file:///home/runner/work/notes/notes/js.mjs:2
+const l = await (await fetch('http://127.0.0.1:9222/json')).json(), w = new WebSocket(l.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(k => w.onopen = k);
+                                                                                                                    ^
+
+TypeError: Cannot read properties of undefined (reading 'webSocketDebuggerUrl')
+    at file:///home/runner/work/notes/notes/js.mjs:2:117
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+
+Node.js v22.24.0
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.azharmea.ilmdaftar/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.azharmea.ilmdaftar/.MainActivity
+TotalTime: 1322
+WaitTime: 1323
+Complete
+Broadcast completed: result=-1
+RELEASE (>0): 1
+xy 55 622 1025 675 
+12-28 12:20:50.246  6698  6698 I AndroidRuntime: Leaving lock profiling enabled
+12-28 12:20:50.295  6698  6698 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-28 12:20:50.302  6698  6698 D AndroidRuntime: Shutting down VM
+12-28 12:20:56.674  6413  6413 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-28 12:21:09.275  6790  6790 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-28 12:21:19.750  7034  7034 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-28 12:21:19.752  7034  7034 I AndroidRuntime: Using default boot image
+12-28 12:21:19.752  7034  7034 I AndroidRuntime: Leaving lock profiling enabled
+12-28 12:21:19.802  7034  7034 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-28 12:21:19.807  7034  7034 D AndroidRuntime: Shutting down VM
+12-28 12:21:39.900  7091  7091 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-28 12:21:39.902  7091  7091 I AndroidRuntime: Using default boot image
+12-28 12:21:39.902  7091  7091 I AndroidRuntime: Leaving lock profiling enabled
+12-28 12:21:39.952  7091  7091 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-28 12:21:40.986  7091  7091 D AndroidRuntime: Shutting down VM
+12-28 12:21:41.165  7107  7107 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-28 12:21:41.167  7107  7107 I AndroidRuntime: Using default boot image
+12-28 12:21:41.167  7107  7107 I AndroidRuntime: Leaving lock profiling enabled
+12-28 12:21:41.214  7107  7107 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-28 12:21:41.222  7107  7107 D AndroidRuntime: Shutting down VM

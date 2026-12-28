@@ -1,0 +1,6 @@
+GET /api/khobor 
+POST /api/khobor/shown {"id":900000}
+POST /api/khobor/shown {"id":900001}
+GET /api/khobor 
+GET /api/khobor 
+POST /api/khobor/shown {"id":900005}
