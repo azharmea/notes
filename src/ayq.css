@@ -6,3 +6,9 @@
 .prose blockquote.ayq.ayq.ayq:has(+.aym){margin-bottom:0;border-bottom:0;border-radius:14px 14px 0 0}
 .prose p.aym.aym{margin:0 0 1.25em;padding:.1em 1.15em .75em;border:1px solid color-mix(in srgb,#178a69 22%,transparent);border-top:0;border-radius:0 0 14px 14px;background:color-mix(in srgb,#178a69 5%,var(--sheet,var(--paper)));font-size:.93em;line-height:1.75}.prose p.aym strong:first-child{color:#0f6b52}
 [data-theme=dark] .prose blockquote.ayq.ayq.ayq::before,[data-theme=dark] .prose p.aym strong:first-child{color:#79d3b7}
+/* হাদিসের ঘর: আয়াতের ঘরের সঙ্গে মেলানো গড়ন, আলাদা রং; মাথায় কিতাবের নাম (hadis.js, editor.js) */
+.prose blockquote.hdq.hdq.hdq{--hd:#9a6a14;position:relative;margin:1.25em 0;padding:.7em 1.15em .85em;border:1px solid color-mix(in srgb,var(--hd) 30%,transparent);outline:0;border-radius:14px;background:color-mix(in srgb,var(--hd) 6%,var(--sheet,var(--paper)));box-shadow:none;font-size:1em;line-height:1.75}
+.prose blockquote.hdq.hdq.hdq::before{content:attr(data-ref);position:static;display:block;width:auto;height:auto;transform:none;background:none;box-shadow:none;margin-bottom:.35em;text-align:center;direction:ltr;font:600 .74em/1.6 var(--ui);color:var(--hd)}.prose blockquote.hdq.hdq.hdq::after{display:none}
+.prose blockquote.hdq.hdq.hdq p{margin:0 0 .45em;color:var(--ink);font-style:normal}.prose blockquote.hdq.hdq.hdq p:last-child{margin-bottom:0}.prose blockquote.hdq.hdq.hdq p[dir=rtl]{font:400 1.26em/2 "Q Arab",serif;text-align:center}.prose blockquote.hdq.hdq.hdq p[dir=ltr]{direction:ltr;text-align:start}
+.prose blockquote.hdq.hdq.hdq strong{color:var(--hd)}.prose blockquote.hdq.hdq.hdq .cite{background:none}
+[data-theme=dark] .prose blockquote.hdq.hdq.hdq{--hd:#e2b65f}

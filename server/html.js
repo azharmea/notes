@@ -12,6 +12,7 @@ export function images(n, out = [], deep = 0) { if (deep < 40) { if (n?.type ===
 const MARK = { bold: 'strong', italic: 'em', underline: 'u', strike: 's', highlight: 'mark', code: 'code' };
 const AYAH = /﴿\s*[٠-٩]+\s*﴾/, MEAN = /^\s*(অর্থ|Meaning|المعنى)\s*[:：]/; // src/editor.js-এর সাথে এক
 const refOf = (n, d = 0) => { if (d > 20) return ''; if (n?.type === 'cite') return String(n.attrs?.note || '').slice(0, 200); for (const x of kids(n)) { const r = refOf(x, d + 1); if (r) return r; } return ''; };
+const HADIS = /^(হাদিস|Hadith|حديث)/, hadis = (n, d = 0) => { if (d > 20) return ''; if (n?.type === 'cite') return HADIS.test(n.attrs?.note || '') ? `${n.attrs.book}, ${n.attrs.note}`.slice(0, 300) : ''; for (const x of kids(n)) { const r = hadis(x, d + 1); if (r) return r; } return ''; };
 const small = (v, max) => { v = Math.trunc(+v); return v > 1 && v <= max ? v : 0; };
 export const citeText = (c, t) => [c.book, c.author, c.vol && `${t.vol} ${c.vol}`, c.page && `${t.page} ${c.page}`, c.pub].filter(Boolean).join(', ') + (c.note ? ` (${c.note})` : '');
 
@@ -52,7 +53,7 @@ export function render(doc, { img, t, num }) {
         case 'taskList': return `<ul class="tasks"${A}>${in_()}</ul>`;
         case 'listItem': return `<li${A}>${in_()}</li>`;
         case 'taskItem': return `<li class="${n.attrs?.checked ? 'done' : 'todo'}"${A}><i aria-hidden="true"></i><div>${in_()}</div></li>`;
-        case 'blockquote': { if (!quran) return `<blockquote${A}>${in_()}</blockquote>`; const r = refOf(n); return `<blockquote class="ayq${plain(n).replace(/[^\u0621-\u064a]/g, '').length < 34 ? ' kam' : ''}"${r ? ` data-ref="${esc(r)}"` : ''}${A}>${inQ(in_)}</blockquote>`; }
+        case 'blockquote': { if (!quran) { const w = hadis(n); return `<blockquote${w ? ` class="hdq" data-ref="${esc(w)}"` : ''}${A}>${in_()}</blockquote>`; } const r = refOf(n); return `<blockquote class="ayq${plain(n).replace(/[^\u0621-\u064a]/g, '').length < 34 ? ' kam' : ''}"${r ? ` data-ref="${esc(r)}"` : ''}${A}>${inQ(in_)}</blockquote>`; }
         case 'horizontalRule': return '<hr>';
         case 'table': return `<div class="tw"><table${A}><tbody>${in_()}</tbody></table></div>`;
         case 'tableRow': return `<tr>${in_()}</tr>`;

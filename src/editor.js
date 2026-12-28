@@ -18,6 +18,7 @@ export function dirOf(text) { for (const c of text || '') if (STRONG.test(c)) re
 
 // কুরআনের আয়াত চেনা: উদ্ধৃতির ভেতরে ﴿১﴾ চিহ্ন থাকলে। ঠিক পরের "অর্থ:" অনুচ্ছেদটি তার অনুবাদ।
 const AYAH = /﴿\s*[٠-٩]+\s*﴾/, MEAN = /^\s*(অর্থ|Meaning|المعنى)\s*[:：]/, brief = s => s.replace(/[^\u0621-\u064a]/g, '').length < 34;
+const HADIS = /^(হাদিস|Hadith|حديث)/; // উদ্ধৃতির ভেতরে হাদিসের উৎস থাকলে সেটি হাদিসের ঘর (hadis.js বসায়)
 export function dirDecos(doc) {
   const out = [];
   const walk = (parent, base, inherit) => {
@@ -30,6 +31,8 @@ export function dirDecos(doc) {
         quran = true; at.class = 'ayq' + (brief(n.textContent) ? ' kam' : '');
         n.descendants((x, p) => { if (x.type.name === 'cite') at['data-ref'] ||= x.attrs.note; if (x.isText) for (const m of x.text.matchAll(/[﴿﴾]/g)) out.push(Decoration.inline(pos + 1 + p + m.index, pos + 2 + p + m.index, { class: 'ab' })); });
         if (!at['data-ref']) delete at['data-ref'];
+      } else if (n.type.name === 'blockquote') {
+        n.descendants(x => { if (x.type.name === 'cite' && HADIS.test(x.attrs.note)) { at.class = 'hdq'; at['data-ref'] = `${x.attrs.book}, ${x.attrs.note}`; } });
       } else if (was && n.type.name === 'paragraph' && MEAN.test(n.textContent)) at.class = 'aym';
       if (d || at.class) out.push(Decoration.node(pos, pos + n.nodeSize, at));
       if (!n.isTextblock) walk(n, pos + 1, d);
@@ -193,6 +196,8 @@ export async function assetUrl(src) {
   if (!urls.has(src)) { const a = await loadAsset(src.slice(6)).catch(() => null); if (!a) return ''; urls.set(src, URL.createObjectURL(a.blob)); }
   return urls.get(src);
 }
+// ছবির নিজের ফাইল (পাঠে ছবি ভেতরেই পাঠাতে লাগে)
+export const assetBlob = async src => src?.startsWith('asset:') ? (await loadAsset(src.slice(6)).catch(() => null))?.blob || null : null;
 const Img = Image.extend({
   addNodeView: () => ({ node }) => {
     const dom = document.createElement('img'); dom.alt = node.attrs.alt || '';
@@ -249,6 +254,7 @@ export async function render(doc) {
     const w = document.createTreeWalker(q, NodeFilter.SHOW_TEXT), ts = []; while (w.nextNode()) ts.push(w.currentNode);
     for (const x of ts) if (/[﴿﴾]/.test(x.data)) x.replaceWith(...x.data.split(/([﴿﴾])/).filter(Boolean).map(s => { if (!/[﴿﴾]/.test(s)) return s; const e = document.createElement('span'); e.className = 'ab'; e.textContent = s; return e; }));
   }
+  for (const q of box.querySelectorAll('blockquote:not(.ayq)')) { const c = [...q.querySelectorAll('.cite')].find(c => HADIS.test(c.dataset.note || '')); if (c) { q.classList.add('hdq'); q.dataset.ref = `${c.dataset.book}, ${c.dataset.note}`; } }
   await Promise.all([...box.querySelectorAll('img')].map(async i => { const s = i.getAttribute('src'); i.removeAttribute('src'); const u = await assetUrl(s); if (u) { i.src = u; await i.decode().catch(() => {}); } }));
   return box;
 }

@@ -171,7 +171,7 @@ public class MainActivity extends Activity {
         }, new PrintAttributes.Builder().build());
     }
 
-    private void take(Intent i) { Uri u = i == null ? null : i.getData(); if (u != null && "ilmdaftar".equals(u.getScheme()) && "login".equals(u.getHost())) { String c = u.getQueryParameter("c"); if (c != null && c.matches("[\\w-]{4,64}")) login = c; i.setData(null); } if (u != null && HOST.equals(u.getHost()) && u.getPath() != null && u.getPath().matches("/(\\d{1,3}[.:]\\d{1,3}(-\\d{1,3})?|p-[\\w-]{16,64})/?")) { aya = u.getPath(); i.setData(null); } }
+    private void take(Intent i) { Uri u = i == null ? null : i.getData(); if (u != null && "ilmdaftar".equals(u.getScheme()) && "login".equals(u.getHost())) { String c = u.getQueryParameter("c"); if (c != null && c.matches("[\\w-]{4,64}")) login = c; i.setData(null); } if (u != null && HOST.equals(u.getHost()) && u.getPath() != null && u.getPath().matches("/(\\d{1,3}[.:]\\d{1,3}(-\\d{1,3})?|p-[\\w-]{16,64}|ilm-\\d{1,9})/?")) { aya = u.getPath(); i.setData(null); } }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); if (BuildConfig.PEEK && i.hasExtra("up")) Update.start(this); /* শুধু এমুলেটরের পরীক্ষায় */ if (login != null) tell("login", "true"); if (aya != null) tell("aya", "true"); }
     @Override protected void onResume() { super.onResume(); front = this; if (web != null) { web.onResume(); tell("resume", "true"); } Salat.arm(this, Salat.store(this).getString("plan", "{}")); }
     @Override protected void onPause() { super.onPause(); if (front == this) front = null; CookieManager.getInstance().flush(); if (web != null) web.onPause(); }

@@ -2,6 +2,7 @@
 import * as N from './native.js';
 import * as db from './db.js';
 import * as Y from './sync.js';
+import * as Ilm from './ilm.js';
 import { api } from './sync.js';
 import { t, num, when, lang } from './i18n.js';
 import { mine } from './share.js';
@@ -152,7 +153,7 @@ function news() {
 }
 // অ্যাডমিন দল: শুধু প্রধান দেখেন। যোগ, ক্ষমতা বদল, বাদ, আর কে কখন কী করেছেন
 const ROLE = { full: 'পূর্ণ অ্যাডমিন', help: 'সহকারী' }, CAN = { full: 'সদস্য, সীমা, দাম, খবর, পেমেন্ট, অভিযোগ: সব পারবেন। শুধু অ্যাডমিন দল বদলাতে পারবেন না।', help: 'শুধু পেমেন্ট মেলানো আর অভিযোগ দেখা।' };
-const DID = { payok: 'পেমেন্ট অনুমোদন', payno: 'পেমেন্ট বাতিল', plan: 'মেয়াদ বদল', room: 'সীমা বদল', block: 'অ্যাকাউন্ট বন্ধ', unblock: 'অ্যাকাউন্ট চালু', settings: 'দাম ও নম্বর সেভ', news: 'সবাইকে খবর', msg: 'একজনকে বার্তা', newsoff: 'খবর তুলে নেওয়া', share: 'শেয়ার করা পাতা বন্ধ', shareok: 'শেয়ার করা পাতা ঠিক আছে', paka: 'পাকা নোটের লিঙ্ক বন্ধ', pakaok: 'পাকা নোটের লিঙ্ক চালু', team: 'অ্যাডমিন যোগ বা বদল', teamoff: 'অ্যাডমিন বাদ' };
+const DID = { payok: 'পেমেন্ট অনুমোদন', payno: 'পেমেন্ট বাতিল', plan: 'মেয়াদ বদল', room: 'সীমা বদল', block: 'অ্যাকাউন্ট বন্ধ', unblock: 'অ্যাকাউন্ট চালু', settings: 'দাম ও নম্বর সেভ', news: 'সবাইকে খবর', ilm: 'ইলমের বাক্সে পাঠ', ilmedit: 'পাঠ বদলানো', ilmoff: 'পাঠ তুলে নেওয়া', msg: 'একজনকে বার্তা', newsoff: 'খবর তুলে নেওয়া', share: 'শেয়ার করা পাতা বন্ধ', shareok: 'শেয়ার করা পাতা ঠিক আছে', paka: 'পাকা নোটের লিঙ্ক বন্ধ', pakaok: 'পাকা নোটের লিঙ্ক চালু', team: 'অ্যাডমিন যোগ বা বদল', teamoff: 'অ্যাডমিন বাদ' };
 const about = x => x.about.replace(/ (full|help)$/, (_, k) => ', ' + ROLE[k]).replace(/, (m1|m6|y1|y2|life)(?=,|$)/, (_, k) => ', ' + TB[k]).replace(/, off$/, ', পেইড বন্ধ');
 function team() {
   const list = h('div', { class: 'devs' }), log = h('div', { class: 'devs' }), err = h('p', { class: 'err', role: 'alert' }), mail = h('input', { type: 'checkbox', id: 'tm-mail' }), can = h('p', {}); let role = 'help';
@@ -190,6 +191,7 @@ async function admin(at) {
   // শুরুর পর্দায় কাজের ঘর, চাপলে শুধু সেই কাজ। নতুন কিছু অপেক্ষায় থাকলে ঘরেই লাল সংখ্যা
   const PAGE = [
     ['pay', 'wallet', 'পেমেন্ট', () => pend.length ? `${num(pend.length)}টি অপেক্ষায়` : 'অপেক্ষায় কিছু নেই', () => pend.length, () => [h('section', {}, h('h3', {}, 'অপেক্ষমাণ পেমেন্ট'), pend.length ? pend.map(p => h('div', { class: 'pay' }, h('p', {}, h('strong', {}, who(p)), `, ${TB[p.plan] || p.plan}, ${money(p.price)}, ${t(p.method)}`), h('p', {}, 'TrxID: ', h('b', { dir: 'ltr' }, p.trx), ', প্রেরক: ', h('b', { dir: 'ltr' }, p.sender)), h('small', {}, when(p.created, true)), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => act(p.id, false) }, 'বাতিল'), h('button', { type: 'button', class: 'main', onclick: () => act(p.id, true) }, 'টাকা পেয়েছি, চালু করো')))) : h('p', {}, 'কোনো পেমেন্ট অপেক্ষায় নেই।')), paid()]],
+    ['ilm', 'ilm', 'ইলমের বাক্স', () => 'লম্বা, সাজানো পাঠ', 0, () => Ilm.desk(() => d.close()), 'full'],
     ['news', 'megaphone', 'খবর পাঠান', () => 'সবার ফোনে নোটিফিকেশন', 0, () => news(), 'full'],
     ['users', 'users', 'সদস্য', () => `মোট ${num(r.stats.users)} জন`, 0, () => { find(''); return h('section', {}, h('h3', {}, 'ব্যবহারকারী'), h('div', { class: 'fields' }, h('label', { class: 'full' }, h('span', {}, 'ইউজারনেম বা ইমেইলের শুরু'), h('input', { id: 'ad-q', dir: 'ltr', oninput: e => { clearTimeout(find.t); find.t = setTimeout(() => find(e.target.value.trim()), 300); } }))), users); }, 'full'],
     ['reports', 'flag', 'অভিযোগ', () => bad ? `${num(bad)}টি দেখা বাকি` : 'কোনো অভিযোগ নেই', () => bad, () => h('section', {}, h('h3', {}, 'শেয়ার করা নোটে অভিযোগ'), rep, h('div', { class: 'fields' }, h('label', { class: 'full' }, h('span', {}, 'লিংক দিয়ে পাতা বন্ধ বা চালু'), kill)), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: one(false) }, 'আবার চালু'), h('button', { type: 'button', class: 'danger', onclick: one(true) }, 'বন্ধ করো')))],

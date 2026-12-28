@@ -10,7 +10,7 @@
   "d1_databases": [{ "binding": "DB", "database_name": "az-notes-db", "database_id": "LOCAL", "migrations_dir": "migrations" }],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "az-notes-files" }],
   "send_email": [{ "name": "EMAIL" }],
-  "triggers": { "crons": ["17 1 * * *"] },
+  "triggers": { "crons": ["7,17,27,37,47,57 * * * *"] },
   "vars": { "ADMIN_EMAIL": "azharmea@gmail.com", "MAIL_FROM": "notes@ilmchat.com", "SHARE_HOST": "", "APP_URL": "https://notes.ilmchat.com" },
   "observability": { "enabled": true }
 }

@@ -8,6 +8,7 @@ import { routes as paka } from './paka.js';
 import { invited, INVITE } from './ayat.js';
 import { routes as khobor } from './khobor.js';
 import { routes as dak, remind } from './dak.js';
+import { routes as ilm, lesson, LESSON, tick } from './ilm.js';
 import { routes as team } from './admins.js';
 import { admin } from './pay.js';
 import { ayat, AYAH } from './ayat.js';
@@ -16,7 +17,7 @@ import { tilawat, shobdo } from './tilawat.js';
 import { mushaf } from './mushaf.js';
 import { wbw, weekly } from './qf.js';
 import { tafsir, nightly as tafsirs } from './tafsir.js';
-const routes = { ...auth, ...sync, ...pay, ...share, ...khobor, ...paka, ...dak, ...team(admin) };
+const routes = { ...auth, ...sync, ...pay, ...share, ...khobor, ...paka, ...dak, ...ilm, ...team(admin) };
 
 export default {
   async fetch(req, env, ctx) {
@@ -28,6 +29,7 @@ export default {
     if (/^\/admin\/?$/.test(url.pathname)) return new Response(null, { status: 302, headers: { location: '/?admin=1', 'cache-control': 'no-store' } }); // সহজ ঠিকানা; ঢোকার অনুমতি দেখে /api/admin
     if (AYAH.test(url.pathname) && /^(GET|HEAD)$/.test(req.method)) return ayat(env, req, url);
     if (INVITE.test(url.pathname) && /^(GET|HEAD)$/.test(req.method)) return invited(env, url);
+    if (LESSON.test(url.pathname) && /^(GET|HEAD)$/.test(req.method)) return lesson(env, url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
       const path = url.pathname.slice(5);
@@ -53,8 +55,8 @@ export default {
       console.error(url.pathname, e.stack || e.message); return json({ error: 'server' }, 500);
     }
   },
-  async scheduled(_, env) { // রোজকার পরিষ্কার ও ব্যাকআপ
-    const now = Date.now();
+  async scheduled(e, env) { // প্রতি ১০ মিনিটে ইলমের বাক্সের ঘড়ি; রাত ১:১৭-তে (UTC) রোজকার পরিষ্কার ও ব্যাকআপ। একটিই ঘড়ি, কারণ ফ্রি প্ল্যানে ঘড়ির সংখ্যা সীমিত
+    const now = Date.now(), at = new Date(e.scheduledTime || now); await tick(env).catch(x => console.error('ilm', x.stack || x.message)); if (e.cron !== '17 1 * * *' && !(at.getUTCHours() === 1 && at.getUTCMinutes() === 17)) return;
     await env.DB.batch([env.DB.prepare('DELETE FROM limits WHERE until<?').bind(now), env.DB.prepare('DELETE FROM codes WHERE expires<?').bind(now), env.DB.prepare('DELETE FROM sessions WHERE seen<?').bind(now - 400 * 864e5)]);
     await nightly(env); await remind(env).catch(e => console.error('remind', e.message)); await weekly(env); await tafsirs(env);
   },

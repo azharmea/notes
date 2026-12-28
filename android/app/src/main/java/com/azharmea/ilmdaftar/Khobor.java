@@ -12,6 +12,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Build;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -58,9 +59,11 @@ public class Khobor extends JobService {
         NotificationManager m = c.getSystemService(NotificationManager.class); if (Build.VERSION.SDK_INT >= 24 && !m.areNotificationsEnabled()) return false;
         if (Build.VERSION.SDK_INT >= 26) { m.createNotificationChannel(new NotificationChannel(CH, lang.equals("ar") ? "الأخبار" : lang.equals("en") ? "News" : "খবর", NotificationManager.IMPORTANCE_DEFAULT)); if (m.getNotificationChannel(CH).getImportance() == NotificationManager.IMPORTANCE_NONE) return false; }
         String a = word(x.getJSONObject("t"), lang), b = word(x.getJSONObject("b"), lang);
+        // ইলমের বাক্সের পাঠ হলে চাপ দিলে সোজা সেই পাঠ খোলে, অন্য খবরে শুধু অ্যাপ
+        Intent go = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); String k = x.optString("link", ""); if (k.matches("https://[\\w.-]+/ilm-\\d{1,9}")) go.setAction(Intent.ACTION_VIEW).setData(Uri.parse(MainActivity.HOME + k.substring(k.lastIndexOf('/') + 1)));
         Notification.Builder n = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH) : new Notification.Builder(c).setDefaults(Notification.DEFAULT_ALL);
         n.setSmallIcon(R.drawable.ic_news).setColor(0xFF1F2F8A).setContentTitle(a).setContentText(b).setStyle(new Notification.BigTextStyle().bigText(b)).setAutoCancel(true).setShowWhen(true).setWhen(x.optLong("at", System.currentTimeMillis()))
-            .setContentIntent(PendingIntent.getActivity(c, 3, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            .setContentIntent(PendingIntent.getActivity(c, 1000 + x.getInt("id"), go, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         m.notify(1000 + x.getInt("id"), n.build()); return true;
     }
 

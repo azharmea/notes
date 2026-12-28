@@ -10,7 +10,7 @@ export async function ayat(env, req, url) {
 // পাকা নোটের আমন্ত্রণ বা খাতার লিঙ্ক: notes.ilmchat.com/p-…; কার খাতা বা কত টাকা, তা প্রিভিউতে কখনো দেখানো হয় না
 export const INVITE = /^\/p-[\w-]{16,64}$/;
 export const invited = (env, url) => dress(env, url, 'পাকা নোট', 'দুজনের লেনদেনের খাতা, যা চুপচাপ মোছা যায় না। খুলতে লগইন করুন।', url.origin + '/', true);
-async function dress(env, url, name, desc, here, hush) {
+export async function dress(env, url, name, desc, here, hush) {
   const page = await env.ASSETS.fetch(new Request(url.origin + '/', { headers: { accept: 'text/html' } })), meta = { 'og:type': 'article', 'og:site_name': 'ইলম দফতর', 'og:title': name, 'og:description': desc, 'og:url': here, 'og:image': url.origin + '/og.png', 'og:image:width': '1200', 'og:image:height': '630', 'og:locale': 'bn_BD' };
   const out = new HTMLRewriter().on('title', { element(e) { e.setInnerContent(name + ' · ইলম দফতর'); } }).on('meta[name=description]', { element(e) { e.setAttribute('content', desc); } })
     .on('head', { element(e) { const q = v => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); e.append(Object.entries(meta).map(([k, v]) => `<meta property="${k}" content="${q(v)}">`).join('') + `<meta name="twitter:card" content="summary_large_image"><link rel="canonical" href="${here}">`, { html: true }); } }).transform(page);

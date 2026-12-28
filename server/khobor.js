@@ -44,16 +44,20 @@ export const routes = {
   },
   // এক ডাকে ৪০টি ব্রাউজার; অ্যাডমিন পাতা শেষ না হওয়া পর্যন্ত বারবার ডাকে, মাঝে থামলে পরে সেখান থেকেই চলে
   async 'POST admin/khobor/push'(env, req, b) {
-    await admin(env, req); const k = Number.isInteger(b.id) && await env.DB.prepare('SELECT * FROM khobor WHERE id=? AND gone=0').bind(b.id).first(); if (!k) throw new Bad('none', 404); if (k.done) return { done: true, sent: k.sent };
-    const l = (await env.DB.prepare('SELECT n,url FROM pushes WHERE n>? ORDER BY n LIMIT ?').bind(k.pos, BATCH).all()).results, done = l.length < BATCH ? 1 : 0;
-    // আগে জায়গাটুকু দাগ দিয়ে তারপর পাঠানো, যাতে দুবার চাপলেও কেউ দুবার না পান
-    if (!(await env.DB.prepare('UPDATE khobor SET pos=?, done=? WHERE id=? AND pos=? AND done=0').bind(l.at(-1)?.n ?? k.pos, done, k.id, k.pos).run()).meta.changes) return { done: false, sent: k.sent };
-    // Android অ্যাপ: ভাষা ধরে একটিই ডাক, সবার ফোনে একসাথে পৌঁছায়। না গেলে অ্যাপ আগের মতো নিজেই এসে দেখে
-    let app = false; if (!k.pos) { const x = open(k); app = (await Promise.all(LANGS.map(g => send(env, { topic: 'khobor-' + g }, { k: 'khobor', x: JSON.stringify({ id: x.id, at: x.at, t: { bn: x.t[g] || x.t.bn }, b: { bn: x.b[g] || x.b.bn }, link: x.link }) }).catch(e => (console.error(e.message), 'no'))))).includes('ok'); }
-    const sign = l.length && await signer(env), dead = []; let sent = 0;
-    await Promise.all(l.map(async p => { try { const r = await fetch(p.url, { method: 'POST', headers: { authorization: await sign(p.url), ttl: '259200', urgency: 'high' }, signal: AbortSignal.timeout(15000) }); if (r.ok) sent++; else if (r.status === 404 || r.status === 410) dead.push(p.n); else console.error('push', new URL(p.url).host, r.status); await r.body?.cancel(); } catch (e) { console.error('push', e.message); } }));
-    await env.DB.batch([env.DB.prepare('UPDATE khobor SET sent=sent+? WHERE id=?').bind(sent, k.id), ...dead.map(n => env.DB.prepare('DELETE FROM pushes WHERE n=?').bind(n))]);
-    return { done: !!done, sent: k.sent + sent, app };
+    await admin(env, req); if (!Number.isInteger(b.id)) throw new Bad('none', 404); return push(env, b.id);
   },
   async 'POST admin/khobor/del'(env, req, b) { const a = await admin(env, req); if (!Number.isInteger(b.id)) throw new Bad('input'); await env.DB.prepare('UPDATE khobor SET gone=1 WHERE id=?').bind(b.id).run(); await logged(env, a, 'newsoff', b.id); return {}; },
 };
+// এক ধাপ পাঠানো: অ্যাডমিনের পাতা বারবার ডাকে, আর ঘড়ি (ilm.js tick) থেমে থাকাগুলো এগিয়ে নেয়
+export async function push(env, id) {
+  const k = await env.DB.prepare('SELECT * FROM khobor WHERE id=? AND gone=0').bind(id).first(); if (!k) throw new Bad('none', 404); if (k.done) return { done: true, sent: k.sent };
+  const l = (await env.DB.prepare('SELECT n,url FROM pushes WHERE n>? ORDER BY n LIMIT ?').bind(k.pos, BATCH).all()).results, done = l.length < BATCH ? 1 : 0;
+  // আগে জায়গাটুকু দাগ দিয়ে তারপর পাঠানো, যাতে দুবার চাপলেও কেউ দুবার না পান
+  if (!(await env.DB.prepare('UPDATE khobor SET pos=?, done=? WHERE id=? AND pos=? AND done=0').bind(l.at(-1)?.n ?? k.pos, done, k.id, k.pos).run()).meta.changes) return { done: false, sent: k.sent };
+  // Android অ্যাপ: ভাষা ধরে একটিই ডাক, সবার ফোনে একসাথে পৌঁছায়। না গেলে অ্যাপ আগের মতো নিজেই এসে দেখে
+  let app = false; if (!k.pos) { const x = open(k); app = (await Promise.all(LANGS.map(g => send(env, { topic: 'khobor-' + g }, { k: 'khobor', x: JSON.stringify({ id: x.id, at: x.at, t: { bn: x.t[g] || x.t.bn }, b: { bn: x.b[g] || x.b.bn }, link: x.link }) }).catch(e => (console.error(e.message), 'no'))))).includes('ok'); }
+  const sign = l.length && await signer(env), dead = []; let sent = 0;
+  await Promise.all(l.map(async p => { try { const r = await fetch(p.url, { method: 'POST', headers: { authorization: await sign(p.url), ttl: '259200', urgency: 'high' }, signal: AbortSignal.timeout(15000) }); if (r.ok) sent++; else if (r.status === 404 || r.status === 410) dead.push(p.n); else console.error('push', new URL(p.url).host, r.status); await r.body?.cancel(); } catch (e) { console.error('push', e.message); } }));
+  await env.DB.batch([env.DB.prepare('UPDATE khobor SET sent=sent+? WHERE id=?').bind(sent, k.id), ...dead.map(n => env.DB.prepare('DELETE FROM pushes WHERE n=?').bind(n))]);
+  return { done: !!done, sent: k.sent + sent, app };
+}

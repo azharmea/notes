@@ -47,6 +47,7 @@
                 <data android:scheme="https" />
                 <data android:host="notes.ilmchat.com" />
                 <data android:pathPrefix="/p-" />
+                <data android:pathPrefix="/ilm-" />
                 <data android:pathPrefix="/1" />
                 <data android:pathPrefix="/2" />
                 <data android:pathPrefix="/3" />

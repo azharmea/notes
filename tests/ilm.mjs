@@ -1,0 +1,47 @@
+// ইলমের বাক্স: লেখা, সময় বাঁধা, পাঠানো, সংশোধন, তুলে নেওয়া। tests/dev.sh চলা অবস্থায়
+import http from 'node:http';
+import fs from 'node:fs'; import path from 'node:path'; import { DatabaseSync } from 'node:sqlite'; import { createHash, randomUUID } from 'node:crypto';
+const B = 'http://localhost:8788', V = 'http://localhost:8791'; let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', m); };
+const find = d => fs.readdirSync(d, { recursive: true }).filter(f => f.endsWith('.sqlite') && !f.includes('metadata')).map(f => path.join(d, f)).find(f => { try { return new DatabaseSync(f).prepare("SELECT 1 FROM sqlite_master WHERE name='users'").get(); } catch { return 0; } });
+const db = () => new DatabaseSync(find('.wrangler/test')), sql = (q, ...a) => { const d = db(); try { return d.prepare(q).all(...a); } finally { d.close(); } }, tries = (q, ...a) => { try { sql(q, ...a); return ''; } catch (e) { return e.message; } };
+const mail = to => JSON.parse(sql('SELECT v FROM settings WHERE k=?', 'mail:' + to)[0]?.v || '{}'), sha = async s => createHash('sha256').update(s).digest('hex');
+class Dev { jar = ''; async call(p, body, o = {}) { const r = await fetch(B + '/api/' + p, { method: body ? 'POST' : 'GET', headers: { cookie: this.jar, ...(body && { 'content-type': 'application/json', 'x-app': '1' }), ...o }, body: body && JSON.stringify(body) }); const c = r.headers.getSetCookie()[0]; if (c) this.jar = c.split(';')[0]; return { s: r.status, ...await r.json() }; }
+  async join(username, email) { await this.call('signup', { username, password: 'password12', email }); if (email) await this.call('verify', { code: /\d{6}/.exec(mail(email).subject)[0] }); return this; } }
+
+const G = [], WB = []; let auth = 0, die = '', slow = 0; const body = q => new Promise(k => { let b = ''; q.on('data', d => b += d); q.on('end', () => k(b)); });
+const g = http.createServer(async (q, r) => { const b = await body(q); if (q.url === '/token') { auth++; r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ access_token: 'tok', expires_in: 3600 })); } const m = JSON.parse(b).message; if (slow) { slow--; r.writeHead(503); return r.end(); } if (m.token && m.token === die) { r.writeHead(404); return r.end('{"error":{"details":[{"errorCode":"UNREGISTERED"}]}}'); } G.push({ ...m, h: q.headers.authorization, u: q.url }); r.end('{}'); }).listen(8795);
+const w_ = http.createServer(async (q, r) => { await body(q); WB.push(q.url); r.writeHead(201); r.end(); }).listen(8794);
+const zz = ms => new Promise(k => setTimeout(k, ms)), wait = async n => { for (let i = 0; i < 60 && G.length < n; i++) await zz(50); await zz(150); return G.length; }, T = c => (c + ':APA91b').padEnd(60, c);
+
+sql('DELETE FROM limits'); const boss = await new Dev().join('malik', 'boss@test.dev'), x = await new Dev().join('onno', 'onno@test.dev'), anon = new Dev;
+const P = (s, m) => ({ type: 'paragraph', content: [{ type: 'text', text: s, ...(m && { marks: m }) }] }), doc = (...k) => ({ type: 'doc', content: k }), D = doc(P('যিক্‌র অন্তরকে জীবিত রাখে।'), { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'ফযীলত' }] }, P('আল্লাহ বলেন, তোমরা আমাকে স্মরণ করো।'));
+const L = (o = {}) => ({ title: 'যিক্‌রের ফযীলত', excerpt: 'যিক্‌র অন্তরকে জীবিত রাখে।', mins: 3, doc: D, ...o }), cron = async (c = '7,17,27,37,47,57+*+*+*+*') => (await fetch(B + '/__scheduled?cron=' + c)).ok;
+// কে পারেন
+await boss.call('admin/team', { email: 'onno@test.dev', role: 'help', mail: false });
+ok((await anon.call('admin/ilm', L())).s === 401 && (await x.call('admin/ilm', L())).s === 404 && (await x.call('admin/ilm')).s === 404 && (await x.call('admin/ilm/del', { id: 1 })).s === 404, 'লগইন ছাড়া বা সহকারী পাঠ পাঠাতে, দেখতে বা তুলতে পারে না');
+// ভুল জিনিস
+for (const [o, m] of [[{ title: '' }, 'শিরোনাম ছাড়া'], [{ excerpt: ' ' }, 'নোটিফিকেশনের লেখা ছাড়া'], [{ doc: 'x' }, 'নোট নয় এমন কিছু'], [{ doc: doc({ type: 'image', attrs: { src: 'asset:abc' } }) }, 'অন্য নোটের ছবি'], [{ doc: doc({ type: 'image', attrs: { src: 'https://x.y/z.png' } }) }, 'বাইরের ছবি'], [{ due: Date.now() + 6e4 }, 'পাঁচ মিনিটের কম সময়'], [{ due: Date.now() + 400 * 864e5 }, 'এক বছর পরের সময়'], [{ id: 999 }, 'নেই এমন পাঠ']]) { const r = await boss.call('admin/ilm', L(o)); ok(r.s >= 400 && r.s < 500, m + ' নেয় না'); }
+ok((await boss.call('admin/ilm', L({ doc: doc(P('ক'.repeat(120000))) }))).error === 'long', 'এক লাখ অক্ষরের বেশি নয়'); ok((await anon.call('ilm')).list.length === 0, 'ভুলগুলোর কিছুই জমা হয়নি');
+// এখনই পাঠানো
+await anon.call('khobor/on', { url: 'http://127.0.0.1:8794/p/1' }); let r = await boss.call('admin/ilm', L()); const a = r.id; ok(r.s === 200 && r.khobor && r.st === 'sent', 'পাঠ পাঠানো হলো');
+const p1 = await boss.call('admin/khobor/push', { id: r.khobor }); await wait(3); const n = G.filter(m => m.data?.k === 'khobor').map(m => JSON.parse(m.data.x)); ok(p1.done && n.length === 3 && n.every(q => q.link.endsWith('/ilm-' + a) && q.t.bn === 'যিক্‌রের ফযীলত'), 'তিন ভাষার ফোনেই একবার করে ডাক, সঙ্গে পাঠের লিঙ্ক'); ok(WB.length === 1, 'ব্রাউজারেও ডাক গেছে');
+r = await anon.call('ilm'); ok(r.list.length === 1 && r.list[0].t === 'যিক্‌রের ফযীলত' && !r.list[0].who, 'লগইন ছাড়াই তালিকা, লেখকের ইমেইল ছাড়া'); r = await anon.call('ilm/one?id=' + a); ok(r.doc.content.length === 3 && r.mins === 3, 'পুরো পাঠ খোলে'); ok((await anon.call('khobor')).list[0].link.endsWith('/ilm-' + a), 'পুরনো অ্যাপও খবর হিসেবে পায়');
+// লম্বা ও ছবিসহ
+const px = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', big = doc(...Array.from({ length: 900 }, () => P('ইলম অর্জন করা প্রত্যেক মুসলিমের উপর ফরয। '.repeat(2))), { type: 'image', attrs: { src: px } });
+const soon = Date.now() + 36e5; r = await boss.call('admin/ilm', L({ title: 'লম্বা পাঠ', doc: big, due: soon })); const w = r.id; ok(r.st === 'wait' && !r.khobor, 'প্রায় ৮০ হাজার অক্ষরের পাঠ, ছবিসহ, সময় বেঁধে রাখা'); ok((await anon.call('ilm/one?id=' + w)).s === 404 && (await anon.call('ilm')).list.length === 1, 'সময়ের আগে কেউ দেখতে পায় না'); const pg = await fetch(`${B}/ilm-${w}`, { redirect: 'manual' }); ok(pg.status === 302, 'লিঙ্ক আন্দাজ করলেও খোলে না');
+await cron(); ok((await anon.call('ilm')).list.length === 1, 'সময়ের আগে ঘড়ি পাঠায় না'); r = await boss.call('admin/ilm', L({ id: w, title: 'লম্বা পাঠ ২', doc: big, due: soon + 6e5 })); ok(r.st === 'wait' && (await boss.call('admin/ilm')).list[0].due === soon + 6e5, 'সময় বদলানো যায়');
+sql('UPDATE ilm SET due=? WHERE id=?', Date.now() - 1000, w); const g0 = G.length, b0 = WB.length; await Promise.all([cron(), cron()]); await wait(g0 + 3); await cron(); await zz(300); ok(G.length === g0 + 3 && WB.length === b0 + 1, 'সময় হলে ঘড়ি নিজে পাঠায়; একসাথে দুবার চললেও একবারই যায়'); r = await anon.call('ilm'); ok(r.list[0].t === 'লম্বা পাঠ ২' && (await anon.call('ilm/one?id=' + w)).doc.content.length === 901, 'পাঠটি এখন সবার কাছে, পুরোটাই');
+// ঘড়ির সাধারণ ডাকে রাতের কাজ চলে না, রাতেরটিতে চলে
+const bk = () => sql("SELECT v FROM settings WHERE k='backup'")[0]?.v; sql("DELETE FROM settings WHERE k='backup'"); await cron(); ok(!bk(), 'দশ মিনিটের ঘড়িতে ব্যাকআপ চলে না'); await cron('17+1+*+*+*'); ok(!!bk(), 'রাতের ঘড়িতে ব্যাকআপ চলে');
+// মাঝপথে থামা ডাক
+r = await boss.call('admin/khobor', { t: { bn: 'থামা' }, b: { bn: 'ক' } }); await cron(); ok(!sql('SELECT done FROM khobor WHERE id=?', r.id)[0].done, 'সদ্য লেখা খবরে ঘড়ি হাত দেয় না'); sql('UPDATE khobor SET created=created-300000 WHERE id=?', r.id); await cron(); ok(sql('SELECT done FROM khobor WHERE id=?', r.id)[0].done === 1, 'থেমে থাকা ডাক ঘড়ি শেষ করে'); await boss.call('admin/khobor/del', { id: r.id });
+// সংশোধন
+const g1 = G.length; r = await boss.call('admin/ilm', L({ id: a, title: 'যিক্‌রের মর্যাদা', doc: doc(P('সংশোধিত লেখা')) })); await zz(200); ok(r.st === 'sent' && !r.khobor && G.length === g1, 'সংশোধনে নতুন ডাক যায় না'); r = await anon.call('ilm/one?id=' + a); ok(r.t === 'যিক্‌রের মর্যাদা' && r.edited && r.doc.content.length === 1, 'সবাই সংশোধিত লেখা দেখে'); ok((await anon.call('khobor/all')).list.some(q => q.t.bn === 'যিক্‌রের মর্যাদা'), 'ঘণ্টার তালিকাতেও নতুন নাম');
+// শেয়ার লিঙ্ক
+const h = await (await fetch(`${B}/ilm-${a}`)).text(); ok(h.includes('property="og:title" content="যিক্‌রের মর্যাদা"') && h.includes('app-'), 'লিঙ্কে পাঠের নাম, আর অ্যাপ খোলে');
+await boss.call('admin/ilm', L({ title: '<b>"x"</b>' })); const z = (await anon.call('ilm')).list[0]; ok(!(await (await fetch(`${B}/ilm-${z.id}`)).text()).includes('content="<b>'), 'নামে HTML দিলেও পাতায় ঢোকে না');
+// তোলা
+await boss.call('admin/ilm/del', { id: a }); ok((await anon.call('ilm/one?id=' + a)).s === 404 && !(await anon.call('khobor/all')).list.some(q => q.link.endsWith('/ilm-' + a)) && (await fetch(`${B}/ilm-${a}`, { redirect: 'manual' })).status === 302, 'তুলে নিলে তালিকা, লিঙ্ক ও ঘণ্টা, সব জায়গা থেকে সরে'); ok((await boss.call('admin/team')).log.some(q => q.what === 'ilmoff'), 'কে তুলেছেন তা খাতায় থাকে');
+// দিনে সীমা
+let s = 200; for (let i = 0; i < 12 && s === 200; i++) s = (await boss.call('admin/ilm', L({ title: 'পাঠ ' + i, due: Date.now() + 864e5 }))).s; ok(s === 429, 'দিনে দশটির বেশি নয়'); r = await anon.call('ilm?before=' + (await anon.call('ilm')).list[0].at); ok(r.list.length === 1 && !r.more, 'আগের পাঠ ধাপে ধাপে আসে');
+g.close(); w_.close(); console.log(bad ? `RESULT ${bad} FAIL` : 'RESULT 0'); process.exit(bad ? 1 : 0);
