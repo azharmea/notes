@@ -1,5 +1,6 @@
 // অ্যাকাউন্ট: ইউজারনেম+পাসওয়ার্ড, Google, ইমেইল কোড, ডিভাইসের তালিকা
-import { Bad, token, sha, sixDigits, hashPassword, checkPassword, limit, text, settings, isAdmin, quota } from './util.js';
+import { Bad, token, sha, sixDigits, hashPassword, checkPassword, limit, text, settings, quota } from './util.js';
+import { roleOf } from './admins.js';
 import { sendCode } from './mail.js';
 import { forget } from './paka.js';
 
@@ -29,7 +30,7 @@ export async function who(env, req, optional) {
 }
 export async function profile(env, u) {
   const s = await settings(env);
-  return { id: u.id, username: u.username, name: u.name, email: u.email, emailOk: !!u.email_ok, google: !!u.google, hasPw: !!u.pw, used: u.used, quota: quota(u, s), paidUntil: u.paid_until, admin: isAdmin(env, u) };
+  return { id: u.id, username: u.username, name: u.name, email: u.email, emailOk: !!u.email_ok, google: !!u.google, hasPw: !!u.pw, used: u.used, quota: quota(u, s), paidUntil: u.paid_until, admin: await roleOf(env, u) || false };
 }
 const byId = (env, id) => env.DB.prepare('SELECT * FROM users WHERE id=?').bind(id).first();
 const KEPT = new Set(['admin', 'support', 'official', 'help', 'ilm', 'ilmdaftar', 'ilm-daftar', 'ilm.daftar', 'azgroup', 'az-group', 'az.group']); // কেউ যেন কর্তৃপক্ষ সেজে না বসে

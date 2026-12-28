@@ -3,7 +3,7 @@ import { randomInt } from 'node:crypto';
 import { Bad, text, limit, sha } from './util.js';
 import { who, cleanUser } from './auth.js';
 import { admin } from './pay.js';
-import { notice } from './mail.js';
+import { logged, tell } from './admins.js';
 import { load } from './sync.js';
 import { page as paka } from './paka.js';
 import { esc, dirOf, plain, images, render, citeText } from './html.js';
@@ -67,12 +67,12 @@ export const routes = {
   async 'POST share/off'(env, req, b) { const u = await who(env, req); await drop(env, u.id, okNote(b.note)); return {}; },
   async 'POST author'(env, req, b) { const u = await who(env, req); await env.DB.prepare('UPDATE users SET name=?, bio=? WHERE id=?').bind(text(b.name, 60, 1), text(b.bio ?? '', 200), u.id).run(); return {}; },
   async 'GET admin/reports'(env, req) {
-    await admin(env, req);
+    await admin(env, req, 'help');
     return { host: env.SHARE_HOST || '', list: (await env.DB.prepare('SELECT r.share, MAX(r.created) AS created, COUNT(*) AS n, GROUP_CONCAT(DISTINCT r.reason) AS reasons, SUBSTR(GROUP_CONCAT(r.words, \' | \'),1,600) AS words, s.title, s.blocked, u.username, u.name, u.id AS user FROM reports r JOIN shares s ON s.id=r.share LEFT JOIN users u ON u.id=s.user WHERE r.done=0 GROUP BY r.share ORDER BY n DESC, created DESC LIMIT 100').all()).results };
   },
   async 'POST admin/share'(env, req, b) { // {id, block}: আটকাও বা ছেড়ে দাও; দুই ক্ষেত্রেই রিপোর্টগুলো মীমাংসিত
-    await admin(env, req); const id = /[\w]{10}$/.exec(text(b.id, 300, 10))?.[0]; if (!id || typeof b.block !== 'boolean') throw new Bad('input');
-    const r = await env.DB.batch([env.DB.prepare('UPDATE shares SET blocked=? WHERE id=?').bind(b.block ? 1 : 0, id), env.DB.prepare('UPDATE reports SET done=1 WHERE share=?').bind(id)]); if (!r[0].meta.changes) throw new Bad('none', 404); return {};
+    const a = await admin(env, req, 'help'), id = /[\w]{10}$/.exec(text(b.id, 300, 10))?.[0]; if (!id || typeof b.block !== 'boolean') throw new Bad('input');
+    const r = await env.DB.batch([env.DB.prepare('UPDATE shares SET blocked=? WHERE id=?').bind(b.block ? 1 : 0, id), env.DB.prepare('UPDATE reports SET done=1 WHERE share=?').bind(id)]); if (!r[0].meta.changes) throw new Bad('none', 404); await logged(env, a, b.block ? 'share' : 'shareok', id); return {};
   },
 };
 const cite = (n, deep = 0) => { if (deep > 40) return ''; if (n?.type === 'cite') return n.attrs?.book; for (const x of Array.isArray(n?.content) ? n.content : []) { const r = cite(x, deep + 1); if (r) return r; } return ''; };
@@ -120,7 +120,7 @@ async function report(env, req, ctx, s) {
   try { await limit(env, 'rep:' + ip, 5, 3600); await limit(env, 'rep:' + s.id, 50, 86400); } catch { return frame(`<p>${t.slow}</p>`, 429); }
   await env.DB.prepare('INSERT INTO reports (id,share,reason,words,created) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(), s.id, reason, words, Date.now()).run();
   const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM reports WHERE share=? AND done=0').bind(s.id).first()).n;
-  if (n === 1 || n === 5) ctx.waitUntil(notice(env, env.ADMIN_EMAIL, `শেয়ার করা নোটে অভিযোগ: ${T.bn.r[reason]}`, `লেখা: ${s.title || s.excerpt.slice(0, 70)}\nলেখক: ${s.uname || s.username}\nলিংক: https://${env.SHARE_HOST}/${s.id}\nকথা: ${words || 'নেই'}\n\nঅ্যাপের অ্যাডমিন পাতা থেকে দেখে আটকান বা ছেড়ে দিন।`).catch(e => console.error('mail', e.code || e.message)));
+  if (n === 1 || n === 5) ctx.waitUntil(tell(env, `শেয়ার করা নোটে অভিযোগ: ${T.bn.r[reason]}`, `লেখা: ${s.title || s.excerpt.slice(0, 70)}\nলেখক: ${s.uname || s.username}\nলিংক: https://${env.SHARE_HOST}/${s.id}\nকথা: ${words || 'নেই'}\n\nঅ্যাপের অ্যাডমিন পাতা থেকে দেখে আটকান বা ছেড়ে দিন।`).catch(e => console.error('mail', e.code || e.message)));
   return frame(`<p class="ok">${t.repOk}</p>`);
 }
 export async function view(env, req, ctx, raw) {

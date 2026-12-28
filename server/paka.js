@@ -4,6 +4,7 @@ import { randomInt } from 'node:crypto';
 import { Bad, text, limit, sha, token } from './util.js';
 import { who } from './auth.js';
 import { admin } from './pay.js';
+import { logged } from './admins.js';
 import { shell, lost } from './share.js';
 import { esc, dirOf } from './html.js';
 import { zoneOf, landName, lands, keepZone } from './zone.js';
@@ -83,7 +84,7 @@ export const routes = {
     const B = await adds(env, id, S => x = side(u, S.book), b.refs.map(ref => ({ kind: 'ok', ref, data: null, k: `${k}-${ref}` }))); if (B.fresh) ctx.waitUntil(told(env, B, x, 'ok', null, b.refs.length)); return give(B, x);
   },
   async 'POST paka/hide'(env, req, b) { const u = await who(env, req), p = await env.DB.prepare('SELECT a,b FROM paka WHERE id=?').bind(key(b.id)).first(); if (!p) throw new Bad('none', 404); await env.DB.prepare(`UPDATE paka SET hid_${side(u, p)}=? WHERE id=?`).bind(b.on === true ? 1 : 0, b.id).run(); return {}; },
-  async 'POST admin/paka'(env, req, b) { await admin(env, req); if (typeof b.block !== 'boolean') throw new Bad('input'); if (!(await env.DB.prepare('UPDATE paka SET blocked=? WHERE link=?').bind(b.block ? 1 : 0, text(b.link, 16, 16)).run()).meta.changes) throw new Bad('none', 404); return {}; },
+  async 'POST admin/paka'(env, req, b) { const a = await admin(env, req, 'help'); if (typeof b.block !== 'boolean') throw new Bad('input'); if (!(await env.DB.prepare('UPDATE paka SET blocked=? WHERE link=?').bind(b.block ? 1 : 0, text(b.link, 16, 16)).run()).meta.changes) throw new Bad('none', 404); await logged(env, a, b.block ? 'paka' : 'pakaok', b.link); return {}; },
 };
 // খাতা খোলার প্রথম সারি; মাঝপথে নেট গেলে আবার চাপলে এখান থেকেই শেষ হয়
 async function add2(env, id, d) {

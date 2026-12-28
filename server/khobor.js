@@ -2,6 +2,7 @@
 // ব্রাউজারে: Web Push, লেখা ছাড়া শুধু "খবর আছে" ডাক; লেখা অ্যাপ নিজে এসে নেয়। Android অ্যাপ নিজেই কিছুক্ষণ পরপর GET khobor দেখে।
 import { Bad, text, limit, sha } from './util.js';
 import { admin } from './pay.js';
+import { logged } from './admins.js';
 import { send } from './fcm.js';
 const LANGS = ['bn', 'en', 'ar'], EVERY = 30, BATCH = 40, DAY = 864e5; // EVERY: Android কত মিনিট পরপর দেখবে; ব্যবহারকারী খুব বাড়লে এখানেই বাড়ানো যায়
 const ip = req => req.headers.get('cf-connecting-ip') || 'x';
@@ -34,10 +35,10 @@ export const routes = {
     return { list: l.results.map(r => ({ ...open(r), done: !!r.done, sent: r.sent, shown: r.shown })), browsers: c.results[0].n };
   },
   async 'POST admin/khobor'(env, req, b) {
-    await admin(env, req); const pick = (o, max) => Object.fromEntries(LANGS.map(l => [l, text(o?.[l] ?? '', max)])), w = { t: pick(b.t, 60), b: pick(b.b, 400) }; if (!w.t.bn || !w.b.bn) throw new Bad('input');
+    const a = await admin(env, req), pick = (o, max) => Object.fromEntries(LANGS.map(l => [l, text(o?.[l] ?? '', max)])), w = { t: pick(b.t, 60), b: pick(b.b, 400) }; if (!w.t.bn || !w.b.bn) throw new Bad('input');
     const link = text(b.link ?? '', 300); if (link) { let u; try { u = new URL(link); } catch { throw new Bad('input'); } if (u.protocol !== 'https:' || u.username) throw new Bad('input'); }
     await limit(env, 'khobor', 6, 86400); // অ্যাকাউন্ট বেহাত হলেও দিনে ছয়টির বেশি নয়
-    return { id: (await env.DB.prepare('INSERT INTO khobor (words,link,created) VALUES (?,?,?) RETURNING id').bind(JSON.stringify(w), link, Date.now()).first()).id };
+    const { id } = await env.DB.prepare('INSERT INTO khobor (words,link,created) VALUES (?,?,?) RETURNING id').bind(JSON.stringify(w), link, Date.now()).first(); await logged(env, a, 'news', w.t.bn); return { id };
   },
   // এক ডাকে ৪০টি ব্রাউজার; অ্যাডমিন পাতা শেষ না হওয়া পর্যন্ত বারবার ডাকে, মাঝে থামলে পরে সেখান থেকেই চলে
   async 'POST admin/khobor/push'(env, req, b) {
@@ -52,5 +53,5 @@ export const routes = {
     await env.DB.batch([env.DB.prepare('UPDATE khobor SET sent=sent+? WHERE id=?').bind(sent, k.id), ...dead.map(n => env.DB.prepare('DELETE FROM pushes WHERE n=?').bind(n))]);
     return { done: !!done, sent: k.sent + sent, app };
   },
-  async 'POST admin/khobor/del'(env, req, b) { await admin(env, req); if (!Number.isInteger(b.id)) throw new Bad('input'); await env.DB.prepare('UPDATE khobor SET gone=1 WHERE id=?').bind(b.id).run(); return {}; },
+  async 'POST admin/khobor/del'(env, req, b) { const a = await admin(env, req); if (!Number.isInteger(b.id)) throw new Bad('input'); await env.DB.prepare('UPDATE khobor SET gone=1 WHERE id=?').bind(b.id).run(); await logged(env, a, 'newsoff', b.id); return {}; },
 };

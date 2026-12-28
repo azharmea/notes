@@ -8,13 +8,15 @@ import { routes as paka } from './paka.js';
 import { invited, INVITE } from './ayat.js';
 import { routes as khobor } from './khobor.js';
 import { routes as dak, remind } from './dak.js';
+import { routes as team } from './admins.js';
+import { admin } from './pay.js';
 import { ayat, AYAH } from './ayat.js';
 import { nightly } from './backup.js';
 import { tilawat, shobdo } from './tilawat.js';
 import { mushaf } from './mushaf.js';
 import { wbw, weekly } from './qf.js';
 import { tafsir, nightly as tafsirs } from './tafsir.js';
-const routes = { ...auth, ...sync, ...pay, ...share, ...khobor, ...paka, ...dak };
+const routes = { ...auth, ...sync, ...pay, ...share, ...khobor, ...paka, ...dak, ...team(admin) };
 
 export default {
   async fetch(req, env, ctx) {
