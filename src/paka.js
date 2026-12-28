@@ -12,8 +12,8 @@ const api = Y.api, w = (k, a, b) => say(lang(), k, a, b), HOME = 'https://notes.
 const bell = redo => Kh.askable() ? h('section', { class: 'pkcta pkbell' }, h('i', {}, icon('bell')), h('div', {}, h('strong', {}, w('bellT')), h('p', {}, w('bellW'))), h('button', { type: 'button', class: 'main', onclick: async () => { await Kh.turn(true); redo(); X.list?.(); } }, w('bellGo'))) : null;
 let showing = null; // এখন যে খাতা খোলা
 // ডাক এল, অ্যাপ খোলা: ওই খাতাই খোলা থাকলে চুপচাপ নতুন হয়, নইলে উপরে জানানো হয়
-export function came(p) { if (showing?.id === p.book) return showing.load(true); look().then(() => X.list?.()); toast(`${p.t}: ${p.b}`, p.book ? w('bellOpen') : null, () => open_(p.book), 9000); }
-const open_ = async id => { if (!document.querySelector('.pks')) await open(); book(id); };
+export function came(p) { if (p.book && showing?.id === p.book) { Kh.pulse(); return showing.load(true); } look().then(() => X.list?.()); toast(`${p.t}: ${p.b}`, w('bellOpen'), () => p.book ? show(p.book) : Kh.open(), 9000); Kh.pulse(); }
+export const show = async id => { if (!document.querySelector('.pks')) await open(); book(id); };
 let X = { ayah() {} }, S = { list: [], host: '', books: {} }, seals = {}, at = 0, owner = '';
 const hex = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 const why = e => { const k = 'e_' + e.code, m = w(k); return m !== k ? m : e.code === 'none' ? w('badLink') : A.why(e); };

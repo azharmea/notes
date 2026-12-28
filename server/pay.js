@@ -31,6 +31,11 @@ export const routes = {
     const b = await env.DB.prepare("SELECT v FROM settings WHERE k='backup'").first();
     return { role: a.role, payments: p.results, stats: c.results[0], settings: await settings(env), backup: b ? JSON.parse(b.v) : null };
   },
+  // মেটানো পেমেন্ট: TrxID, প্রেরকের নম্বর বা ইউজারনেমের শুরু দিয়ে খোঁজা যায়
+  async 'GET admin/pays'(env, req) {
+    await admin(env, req, 'help'); const q = (new URL(req.url).searchParams.get('q') || '').trim().slice(0, 60).replace(/[\\%_]/g, '\\$&') + '%';
+    return { list: (await env.DB.prepare("SELECT p.id,p.plan,p.price,p.method,p.trx,p.sender,p.status,p.note,p.created,p.decided,u.username,u.name,u.email FROM payments p LEFT JOIN users u ON u.id=p.user WHERE p.status!='pending' AND (p.trx LIKE ?1 ESCAPE '\\' OR p.sender LIKE ?1 ESCAPE '\\' OR u.username LIKE ?1 ESCAPE '\\') ORDER BY p.decided DESC LIMIT 60").bind(q).all()).results };
+  },
   async 'GET admin/users'(env, req) { // শুধু অ্যাকাউন্টের তথ্য; নোটের লেখা অ্যাডমিনও দেখতে পান না
     await admin(env, req); const q = (new URL(req.url).searchParams.get('q') || '').toLowerCase().slice(0, 100).replace(/[\\%_]/g, '\\$&') + '%';
     return { list: (await env.DB.prepare("SELECT id,username,name,email,email_ok,used,paid_until,room,blocked,created,seen FROM users WHERE username LIKE ?1 ESCAPE '\\' OR email LIKE ?1 ESCAPE '\\' ORDER BY created DESC LIMIT 50").bind(q).all()).results };

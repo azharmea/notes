@@ -26,6 +26,8 @@ export const routes = {
     const l = (await env.DB.prepare('SELECT id,words,link,created FROM khobor WHERE gone=0 AND created>? ORDER BY id DESC LIMIT 10').bind(Date.now() - 45 * DAY).all()).results;
     return { every: EVERY, list: l.map(open) };
   },
+  // ঘণ্টার তালিকা: এক বছরের ঘোষণা। ফোন আধা ঘণ্টা পরপর যেটি দেখে (উপরেরটি), সেটি ছোটই থাকে
+  async 'GET khobor/all'(env) { return { list: (await env.DB.prepare('SELECT id,words,link,created FROM khobor WHERE gone=0 AND created>? ORDER BY id DESC LIMIT 60').bind(Date.now() - 365 * DAY).all()).results.map(open) }; },
   async 'GET khobor/key'(env) { return { key: (await keys(env)).pub }; },
   async 'POST khobor/on'(env, req, b) { await limit(env, 'kh:' + ip(req), 60, 3600); const u = box(env, b.url); await env.DB.prepare('INSERT INTO pushes (id,url,at) VALUES (?1,?2,?3) ON CONFLICT(id) DO UPDATE SET at=?3').bind(sha(u), u, Date.now()).run(); return {}; },
   async 'POST khobor/off'(env, req, b) { await limit(env, 'kh:' + ip(req), 60, 3600); await env.DB.prepare('DELETE FROM pushes WHERE id=?').bind(sha(box(env, b.url))).run(); return {}; },

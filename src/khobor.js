@@ -2,9 +2,9 @@
 import * as db from './db.js';
 import * as N from './native.js';
 import { api, account } from './sync.js';
-import { t, lang, when } from './i18n.js';
-import { h, icon, sheet, toast } from './ui.js';
-const C = { on: null, seen: 0, opens: 0, no: false, first: false, sub: 0, dak: null }; let list = [], draw = () => {}, last = 0;
+import { t, num, lang, when } from './i18n.js';
+import { h, icon, btn, sheet, toast } from './ui.js';
+const C = { on: null, seen: 0, opens: 0, no: false, first: false, sub: 0, dak: null }; let list = [], draw = () => {}, last = 0, mine = { me: null, rung: 0, list: [] }, go = { book() {}, login() {} };
 const web = () => !N.app && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const can = () => N.app ? typeof N.app.news === 'function' : web();
 const word = o => o[lang()] || o.bn;
@@ -32,7 +32,7 @@ export async function turn(on) {
   else { if (await Notification.requestPermission() !== 'granted') { toast(t('khNo'), null, null, 8000); C.no = true; await keep(); draw(); return false; } try { await subscribe(); } catch (e) { console.error(e); toast(t('khFail'), null, null, 8000); return false; } }
   C.on = true; await keep(); draw(); toast(t('khOn')); join(true).catch(console.error); return true;
 }
-const seen = async () => { C.seen = Math.max(C.seen, top()); await keep(); draw(); };
+const seen = async () => { C.seen = Math.max(C.seen, top()); await keep(); draw(); ring(); };
 const link = x => x.link ? h('a', { class: 'klink', href: x.link, target: '_blank', rel: 'noopener noreferrer', onclick: e => { if (N.app) { e.preventDefault(); N.call('openUrl', x.link); } } }, t('khMore')) : null;
 // তালিকার মাথার কার্ড: নতুন খবর, নইলে (কয়েকবার খোলার পর) একবার অনুমতির কথা
 export function card() {
@@ -41,8 +41,33 @@ export function card() {
   if (can() && C.on == null && !C.no && C.opens >= 3 && !active() && !(web() && Notification.permission === 'denied')) return box(t('khAsk'), t('khWhy'), h('button', { type: 'button', class: 'go', onclick: () => turn(true) }, t('khYes')), h('button', { type: 'button', onclick: async () => { C.no = true; await keep(); draw(); } }, t('khLater')));
   return null;
 }
-export const fresh = () => list.some(x => x.id > C.seen);
-export function open() { sheet(t('khobor'), h('div', { class: 'klist' }, list.length ? list.map(x => h('article', {}, h('strong', { dir: 'auto' }, word(x.t)), h('p', { dir: 'auto' }, word(x.b)), link(x), h('small', {}, when(x.at, true)))) : h('p', { class: 'none' }, t('khNone')))); seen(); }
+/* ---------- ঘণ্টা: কী কী নোটিফিকেশন এসেছিল ---------- */
+const own = () => { const me = account()?.id; return me && mine.me === me ? mine : { me, rung: 0, list: [] }; }; // লগআউট বা অন্য অ্যাকাউন্টে আগেরজনের তালিকা দেখা যায় না
+export const fresh = () => count() > 0;
+const count = () => list.filter(x => x.id > C.seen).length + own().list.filter(x => x.n > own().rung).length;
+export function ring() { const b = document.getElementById('bell'); if (!b) return; const n = count(), e = b.querySelector('b'); if (n && !e?.textContent) b.classList.add('shake'); if (!n) b.classList.remove('shake'); e.textContent = n ? n > 9 ? num(9) + '+' : num(n) : ''; b.setAttribute('aria-label', n ? `${t('bell')}, ${t('bUnread', num(n))}` : t('bell')); }
+export const button = () => { const b = btn('bell', t('bell'), open, { class: 'ib bellb', id: 'bell' }); b.append(h('b')); setTimeout(ring); return b; };
+export async function pulse() { const me = account()?.id; if (!me) return ring(); try { const r = await api('dak/box?lang=' + lang()); mine = { me, rung: r.rung, list: r.list }; await db.put('kv', mine, 'dakbox'); } catch (e) { if (e.code !== 'offline') console.error(e); } ring(); }
+const FACE = { news: ['megaphone', 'n'], msg: ['mail', 'n'], word: ['mail', 'n'], ot: ['clock', 'n'], del: ['truck', 'n'], pay: ['wallet', 'n'], money: ['wallet', 'n'], fix: ['pencil', 'n'], rate: ['calc', 'n'], join: ['users', 'g'], ok: ['tick', 'g'], oks: ['tick', 'g'], month_ok: ['tick', 'g'], close_ok: ['tick', 'g'], wipe_ok: ['tick', 'g'], no: ['x', 'r'], month_no: ['x', 'r'], close_no: ['x', 'r'], wipe_no: ['x', 'r'], month_ask: ['calendar', 'a'], close_ask: ['lock', 'a'], wipe_ask: ['trash', 'a'] };
+const dayOf = at => { const d = new Date(at), n = new Date(), gap = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); return gap <= 0 ? t('today') : gap === 1 ? t('yesterday') : new Intl.DateTimeFormat({ bn: 'bn-BD', en: 'en-GB', ar: 'ar-u-ca-gregory-nu-arab' }[lang()], { day: 'numeric', month: 'long', ...(d.getFullYear() !== n.getFullYear() && { year: 'numeric' }) }).format(d); };
+const clock = at => new Intl.DateTimeFormat({ bn: 'bn-BD', en: 'en-GB', ar: 'ar-u-nu-arab' }[lang()], { hour: 'numeric', minute: '2-digit', hour12: true }).format(at);
+export function open() {
+  let tab = 'all', news = list; const was = { news: C.seen, mine: own().rung }, box = h('div', { class: 'ghlist' }), seg = h('div', { class: 'seg ghseg', role: 'group' }), top_ = h('div', {}), on = () => account()?.id;
+  const one = x => { const [ic, tone] = FACE[x.kind] || FACE.word, a = [h('i', { class: 'gh-' + tone }, icon(ic)), h('span', {}, h('strong', { dir: 'auto' }, x.t), h('span', { class: 'ghb', dir: 'auto' }, x.b), x.link ? link(x) : null, h('small', {}, clock(x.at))), x.fresh ? h('u', { 'aria-label': t('bNew') }) : null];
+    return x.book ? h('button', { type: 'button', class: 'gh' + (x.fresh ? ' new' : ''), onclick: () => go.book(x.book) }, a) : h('div', { class: 'gh' + (x.fresh ? ' new' : '') }, a); };
+  const paint = () => {
+    const A = news.map(x => ({ kind: 'news', at: x.at, t: word(x.t), b: word(x.b), link: x.link, fresh: x.id > was.news })), M = own().list.map(x => ({ ...x, fresh: x.n > was.mine })), L = (tab === 'news' ? A : tab === 'mine' ? M : [...A, ...M]).sort((a, b) => b.at - a.at);
+    seg.replaceChildren(...[['all', 'bAll', [...A, ...M]], ['news', 'bNews', A], ['mine', 'bMine', M]].map(([k, l, z]) => h('button', { type: 'button', 'aria-pressed': String(k === tab), onclick: () => { tab = k; paint(); d.scrollTop = 0; } }, t(l), z.some(x => x.fresh) ? h('u') : null)));
+    top_.replaceChildren(...[askable() || can() && !active() && !(web() && Notification.permission === 'denied') ? h('div', { class: 'ghask' }, h('p', {}, t('bOff')), h('button', { type: 'button', class: 'main', onclick: async () => { await turn(true); paint(); } }, t('khYes'))) : null].filter(Boolean));
+    let g = ''; const out = []; for (const x of L) { const y = dayOf(x.at); if (y !== g) out.push(h('h4', {}, g = y)); out.push(one(x)); }
+    if (!L.length || tab === 'mine' && !on()) out.push(h('div', { class: 'ghnone' }, h('i', {}, icon(tab === 'mine' && !on() ? 'user' : 'bell')), h('p', {}, t(tab === 'mine' ? on() ? 'bNoMine' : 'bLogin' : 'bNone')), tab === 'mine' && !on() ? h('button', { type: 'button', class: 'main', onclick: () => { d.close(); go.login(); } }, t('signIn')) : null));
+    else out.push(h('p', { class: 'ghend' }, t('bEnd'))); box.replaceChildren(...out);
+  };
+  const d = sheet(t('bell'), [seg, top_, box], { class: 'big ghsheet', onclose: () => { ring(); draw(); } }); paint();
+  // খোলামাত্রই দেখা ধরা হয়; নতুনগুলোর দাগ এই পাতা বন্ধ করা পর্যন্ত থাকে
+  const ack = () => { const n = own().list[0]?.n || 0; if (n > own().rung) { mine.rung = n; db.put('kv', mine, 'dakbox').catch(() => {}); api('dak/seen', { n }).catch(() => {}); } seen(); }; ack();
+  Promise.all([fetch('/api/khobor/all').then(r => r.ok ? r.json() : null).then(r => { if (r) news = r.list; }).catch(() => {}), pulse()]).then(() => { if (d.open) { paint(); ack(); } });
+}
 export function section(redo) { // সেটিংসের ঘর
   if (!can()) return N.app ? h('section', {}, h('h3', {}, t('khobor')), h('p', {}, t('khOld'))) : null; const on = active();
   return h('section', {}, h('div', { class: 'nbell' }, h('div', {}, h('h3', {}, t('khobor')), h('p', {}, t('khWhy'))), h('button', { type: 'button', class: 'sw', role: 'switch', 'aria-checked': String(on), 'aria-label': t('khobor'), onclick: async () => { await turn(!on); redo(); } })), on && canDak() && account() ? h('div', { class: 'acts' }, N.app ? h('button', { type: 'button', class: 'plain', onclick: help }, t('dkHelp')) : null, h('button', { type: 'button', class: 'plain', onclick: tryIt }, t('dkTest'))) : null);
@@ -52,11 +77,12 @@ async function tryIt() { try { await join(true); const r = await api('dak/test',
 function help() {
   const b = N.info().battery; sheet(t('dkHelp'), [h('p', {}, t('dkWhy')), h('ol', { class: 'steps' }, h('li', {}, t('dk1'), b ? ' ✓' : ''), h('li', {}, t('dk2')), h('li', {}, t('dk3'))), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => N.call('autostart') }, t('dkAuto')), h('button', { type: 'button', class: 'main', onclick: () => N.call('askBattery') }, t('dkBat')))]);
 }
-async function look() { last = Date.now(); try { const r = await fetch('/api/khobor'); if (!r.ok) return; list = (await r.json()).list || []; } catch { return; } if (C.first) { C.first = false; C.seen = top(); await keep(); } if (list.length) draw(); }
-export async function begin(redraw) {
-  draw = redraw; const k = await db.get('kv', 'khobor'); if (k) Object.assign(C, k); else C.first = true; // নতুন মানুষকে পুরনো খবর দেখানো হয় না
+async function look() { last = Date.now(); pulse(); try { const r = await fetch('/api/khobor'); if (!r.ok) return; list = (await r.json()).list || []; } catch { return; } if (C.first) { C.first = false; C.seen = top(); await keep(); } if (list.length) draw(); ring(); }
+export async function begin(redraw, x) {
+  draw = redraw; go = { ...go, ...x }; mine = await db.get('kv', 'dakbox') || mine; const k = await db.get('kv', 'khobor'); if (k) Object.assign(C, k); else C.first = true; // নতুন মানুষকে পুরনো খবর দেখানো হয় না
   C.opens++; await keep(); if (card()) draw(); join().catch(e => e.code !== 'offline' && console.error(e)); await look();
   if (web() && C.on === true && Notification.permission === 'granted' && Date.now() - C.sub > 7 * 864e5) subscribe().then(keep).catch(() => {}); // ব্রাউজার মাঝে মাঝে ঠিকানা বদলায়
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 6e5) look(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 6e4) look(); });
+  setInterval(() => { if (!document.hidden) pulse(); }, 18e4);
 }
 export const tongue = () => { if (C.opens) keep().then(() => join()).catch(() => {}); };

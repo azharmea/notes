@@ -51,6 +51,9 @@ jobs:
           pkill -f 'wrangler.*dev' || true; pkill workerd || true; sleep 2; (tests/dev.sh > dev.log 2>&1 &)
           sleep 3; for i in $(seq 60); do curl -s -o /dev/null localhost:8788/api/me && break; sleep 1; done
           node tests/admins.mjs || { tail -50 dev.log; exit 1; }
+          pkill -f 'wrangler.*dev' || true; pkill workerd || true; sleep 2; (tests/dev.sh > dev.log 2>&1 &)
+          sleep 3; for i in $(seq 60); do curl -s -o /dev/null localhost:8788/api/me && break; sleep 1; done
+          node tests/ghonta.mjs || { tail -50 dev.log; exit 1; }
       - name: live
         if: env.CLOUDFLARE_API_TOKEN != ''
         run: scripts/deploy.sh
