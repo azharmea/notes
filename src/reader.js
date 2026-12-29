@@ -8,7 +8,7 @@ const KEY = 'ilm-reader', P = { fs: 19, tone: 'white' }; let box = null, own = f
 try { const x = JSON.parse(localStorage.getItem(KEY) || '{}'); if (x.fs >= 15 && x.fs <= 34) P.fs = x.fs; if (['white', 'cream', 'dark'].includes(x.tone)) P.tone = x.tone; } catch {}
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch {} };
 export const isOpen = () => !!box;
-export function close() { if (!box) return; const f = over; over = null; if (f) setTimeout(f); box.remove(); box = null; document.body.classList.remove('rdon'); removeEventListener('keydown', esc, true); if (own && document.fullscreenElement) document.exitFullscreen().catch(() => {}); own = false; }
+export function close() { if (!box) return; const f = over; over = null; if (box.querySelector('#tilabox')) Tila.close(); if (f) setTimeout(f); box.remove(); box = null; document.body.classList.remove('rdon'); removeEventListener('keydown', esc, true); if (own && document.fullscreenElement) document.exitFullscreen().catch(() => {}); own = false; }
 let over = null;
 const shut = () => history.state?.rd ? history.back() : close();
 const esc = e => { if (e.key === 'Escape' && box && !Tila.isOpen() && !document.querySelector('dialog')) { e.preventDefault(); e.stopPropagation(); shut(); } };
@@ -21,7 +21,7 @@ export async function open({ title, doc, sub, tags }, { onSave, onShare, onKeep,
   const page = h('article', { class: 'rdpage', lang: lang() }, lesson ? h('header', { class: 'ilhead' }, h('b', {}, label), h('h1', { dir: dirOf(title) || 'ltr' }, title), h('p', {}, (o.sub || []).filter(Boolean).map(x => h('span', {}, x)))) : [title ? h('h1', { dir: dirOf(title) || 'ltr' }, title) : null, h('p', { class: 'rds' }, h('span', {}, sub), (tags || []).map(x => h('span', { dir: 'auto' }, '#' + x)))], body, cites.length ? h('section', { class: 'rdc' }, h('h2', {}, t('refs')), cites.map((c, i) => h('p', { dir: dirOf(citeText(c)) || 'ltr' }, h('b', {}, num(i + 1)), h('span', {}, citeText(c))))) : null, h('div', { class: 'rde', 'aria-hidden': 'true' }), foot || null);
   let last = 0; const scr = h('div', { class: 'rdscr', tabindex: '-1', onscroll: () => { const y = scr.scrollTop, max = scr.scrollHeight - scr.clientHeight; line.style.transform = `scaleX(${max > 0 ? Math.min(1, y / max) : 1})`; if (y > last + 8 && y > 90) box.classList.add('hid'); else if (y < last - 8 || y < 40) box.classList.remove('hid'); last = y; } }, page);
   over = onEnd || null; box = h('section', { id: 'reader', class: lesson ? 'lesson' : '', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('read') }, top, line, scr); face(); document.body.append(box); document.body.classList.add('rdon');
-  Tila.listenPage(body); scr.addEventListener('click', e => { if (!e.target.closest('a,.ayq,button')) box.classList.toggle('hid'); }); addEventListener('keydown', esc, true); scr.focus({ preventScroll: true });
+  Tila.listenPage(body); scr.addEventListener('click', e => { if (!e.target.closest('a,.ayq,button,#tilabox')) box.classList.toggle('hid'); }); addEventListener('keydown', esc, true); scr.focus({ preventScroll: true });
   try { if (!back || !history.state?.rd) history.pushState({ rd: 1 }, ''); } catch {}
   if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => { own = true; if (!box) document.exitFullscreen().catch(() => {}); }, () => {});
 }

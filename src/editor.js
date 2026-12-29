@@ -54,6 +54,9 @@ const AutoDir = Extension.create({
 // অক্ষরের ঠিক আগে হসন্ত লিখলে Chrome কার্সরকে পরের অক্ষরের ওপারে সরিয়ে দেয় ("বন্ধ" হয়ে যায় "বন্আধ")।
 // তাই হসন্তের পর সাময়িক একটি অদৃশ্য চিহ্ন (ZWNJ) রাখা হয়, আর পরের অক্ষর এলেই সেটি সরে যায়।
 export const HAS = '\u09cd', GAP = '\u200c', BN = /[\u0980-\u09ff]/;
+// আয়াতের ঠিক নিচে তিলাওয়াতের সারি (tilawat.js): নোটের লেখার অংশ নয়, শুধু দেখায়; সেভ, শেয়ার বা কপিতে যায় না
+export const underKey = new PluginKey('under');
+const Under = Extension.create({ name: 'under', addProseMirrorPlugins: () => [new Plugin({ key: underKey, props: { decorations: s => underKey.getState(s) }, state: { init: () => DecorationSet.empty, apply: (tr, set) => { const m = tr.getMeta(underKey); return m === undefined ? set.map(tr.mapping, tr.doc) : m ? DecorationSet.create(tr.doc, [Decoration.widget(m.pos, m.dom, { side: -1, key: m.key, ignoreSelection: true, stopEvent: () => true, destroy: m.gone })]) : DecorationSet.empty; } } })] });
 const gapKey = new PluginKey('conjunct');
 const Conjunct = Extension.create({
   name: 'conjunct', priority: 1000,
@@ -217,7 +220,7 @@ export const emptyDoc = () => ({ type: 'doc', content: [{ type: 'paragraph' }] }
 export function makeEditor({ el, doc, editable, placeholder, onChange, onSelect, onFiles, onCite, onSlash, say }) {
   return new Editor({
     element: el, editable, content: doc || emptyDoc(),
-    extensions: [...base, Conjunct, Calc.configure(say ? { say } : {}), AutoDir, Placeholder.configure({ placeholder })],
+    extensions: [...base, Conjunct, Under, Calc.configure(say ? { say } : {}), AutoDir, Placeholder.configure({ placeholder })],
     editorProps: {
       attributes: { class: 'prose', spellcheck: 'false', 'aria-label': placeholder },
       handleTextInput: (v, from, to, text) => { const p = v.state.selection.$from; if (text !== '/' || !onSlash || p.parent.type.name !== 'paragraph' || p.parent.content.size || v.composing) return false; onSlash(v.coordsAtPos(from)); return true; },

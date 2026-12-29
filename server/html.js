@@ -17,7 +17,8 @@ const small = (v, max) => { v = Math.trunc(+v); return v > 1 && v <= max ? v : 0
 export const citeText = (c, t) => [c.book, c.author, c.vol && `${t.vol} ${c.vol}`, c.page && `${t.page} ${c.page}`, c.pub].filter(Boolean).join(', ') + (c.note ? ` (${c.note})` : '');
 
 // img(id): ছবির ঠিকানা, না থাকলে ''. ফেরত: {html, cites, allSide}
-export function render(doc, { img, t, num }) {
+// voice(লেখা, উৎস): আয়াতের অডিওর ঠিকানাগুলো; আয়াতের ঘর (ও ঠিক নিচের অর্থ) শেষ হলে সেখানে প্লে বোতাম
+export function render(doc, { img, t, num, voice }) {
   const cites = []; let allSide = true, deepQ = 0;
   const inQ = f => { deepQ++; try { return f(); } finally { deepQ--; } };
   function inline(n, top) {
@@ -42,10 +43,11 @@ export function render(doc, { img, t, num }) {
   }
   const attr = d => d ? ` dir="${d}"` : '';
   function blocks(parent, inherit, top, deep) {
-    if (deep > 40) return ''; let prev = inherit, quran = false;
-    return kids(parent).map(n => {
-      const d = dirOf(plain(n).slice(0, 400)) || prev, in_ = () => blocks(n, d, false, deep + 1); prev = d; const A = attr(d), was = quran; quran = n?.type === 'blockquote' && AYAH.test(plain(n));
-      switch (n?.type) {
+    if (deep > 40) return ''; let prev = inherit, quran = false, wait = ''; const L = kids(parent);
+    return L.map((n, i) => {
+      const d = dirOf(plain(n).slice(0, 400)) || prev, in_ = () => blocks(n, d, false, deep + 1); prev = d; const A = attr(d), was = quran; quran = n?.type === 'blockquote' && AYAH.test(plain(n)); if (quran && voice) wait = voice(plain(n), refOf(n)).map(u => `<audio class="awaz" controls controlslist="nodownload noplaybackrate" preload="none" src="${esc(u)}" aria-label="${esc(t.hear)}"></audio>`).join('');
+      const out = one(); if (!wait || quran && L[i + 1]?.type === 'paragraph' && MEAN.test(plain(L[i + 1]))) return out; const w = wait; wait = ''; return out + w;
+      function one() { switch (n?.type) {
         case 'paragraph': return `<p${was && MEAN.test(plain(n)) ? ' class="aym"' : ''}${A}>${inline(n, top) || '<br>'}</p>`;
         case 'heading': { const l = 1 + Math.min(3, Math.max(1, n.attrs?.level | 0)); return `<h${l}${A}>${inline(n, top)}</h${l}>`; }
         case 'bulletList': return `<ul${A}>${in_()}</ul>`;
@@ -60,7 +62,7 @@ export function render(doc, { img, t, num }) {
         case 'tableHeader': case 'tableCell': { const g = n.type === 'tableCell' ? 'td' : 'th', c = small(n.attrs?.colspan, 50), r = small(n.attrs?.rowspan, 500); return `<${g}${A}${c ? ` colspan="${c}"` : ''}${r ? ` rowspan="${r}"` : ''}>${in_()}</${g}>`; }
         case 'image': { const s = String(n.attrs?.src || ''), u = s.startsWith('asset:') ? img(s.slice(6)) : /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : ''; return u ? `<img src="${esc(u)}" alt="${esc(n.attrs?.alt)}" loading="lazy">` : ''; }
         default: return '';
-      }
+      } }
     }).join('');
   }
   const html = blocks(doc, null, true, 0);

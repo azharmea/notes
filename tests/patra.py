@@ -38,7 +38,7 @@ try:
         if mode=='phone':
             for i in range(6): g.locator('.row').nth(i%3+1).click(); g.wait_for_selector('.reading #title'); g.go_back(); g.wait_for_selector('.row.hasno',state='visible')
             W(700); ok(g.locator('.row').count()==4 and g.locator('#title').count()==0 or not g.locator('#page').is_visible(),'দ্রুত খোলা-বন্ধে আটকায় না')
-            for k in ('কিতাব','কুরআন','গোপন','নোট'): g.click(f'#dock >> text={k}')
+            for k in ('হিসাব','কুরআন','সেটিংস','নোট'): g.click(f'#dock >> text={k}')
             W(700); ok(g.locator('.row.hasno').count()==3,'দ্রুত ভাগ বদলে শেষেরটিই থাকে')
             g.click('.only-drawer >> visible=true'); W(500); cd=c.new_cdp_session(g)
             def drag(x,y,dx,dy):
@@ -46,7 +46,7 @@ try:
                 for i in range(1,9): cd.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+dx*i/8,'y':y+dy*i/8}]}); W(16)
                 cd.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]}); W(500)
             drag(250,300,-190,4); ok('drawer' not in (g.get_attribute('body','class') or ''),'মেনু টেনে বন্ধ')
-            g.click('header [aria-label="মেনু"]'); W(500); ok(g.locator('#side').bounding_box()['x']==0,'আবার খুললে ঠিক জায়গায়'); g.click('.setb:not(.who)'); W(500); r=g.locator('dialog header').bounding_box(); drag(r['x']+90,r['y']+20,3,240); ok(g.locator('dialog[open]').count()==0 and g.locator('.bye').count()==0,'ঘর নিচে টেনে বন্ধ')
+            g.click('header [aria-label="মেনু"]'); W(500); ok(g.locator('#side').bounding_box()['x']==0,'আবার খুললে ঠিক জায়গায়'); g.click('.drawer .veil',position={'x':380,'y':400},force=True); W(400); g.click('#who button'); W(500); r=g.locator('dialog header').bounding_box(); drag(r['x']+90,r['y']+20,3,240); ok(g.locator('dialog[open]').count()==0 and g.locator('.bye').count()==0,'ঘর নিচে টেনে বন্ধ')
         c.close()
     c,g=dev(True); W=g.wait_for_timeout; g.goto(U+'2.255'); g.wait_for_selector('#tilabox .avx'); ok(g.url==U and '২৫৫' in g.inner_text('#tilawat header'),'লিঙ্কে আয়াত খোলে')
     g.click('#tilabox [aria-label="শেয়ার"]'); g.wait_for_selector('.csend:not([disabled])',timeout=20000); ok(g.inner_text('.clink')=='notes.ilmchat.com/2.255','কার্ডের ঘরে লিঙ্ক'); g.click('.clink'); W(200); ok(g.evaluate('navigator.clipboard.readText()')=='https://notes.ilmchat.com/2.255','লিঙ্ক কপি')

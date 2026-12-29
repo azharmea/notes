@@ -32,9 +32,14 @@ const side = v => v > 0 ? 'get' : v < 0 ? 'owe' : '', dueText = d => { const n =
 const chips = (list, on, pick) => { const box = h('div', { class: 'hschips' }, list.map(([v, l]) => h('button', { type: 'button', 'data-v': v, 'aria-pressed': String(v === on), onclick: e => { pick(v); for (const b of box.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } }, l))); return box; };
 
 /* ---------- মূল পর্দা ---------- */
-export function open(at) {
+// asPage: ফোনে নিচের মেনুর পাতা (app.js তালিকার জায়গায় বসায়); নইলে জানালা
+let toPage = null; export const setup = o => { toPage = o.page; };
+export function open(at) { if (toPage?.(at)) return; panel(at, body => { const d = sheet(w('name'), body, { class: 'full pks hsheet', onclose: () => { redraw = () => {}; } }); return () => d.querySelector('.dbody'); }); }
+export const page = at => { let el; panel(at, body => { el = h('div', { class: 'pks hsheet hspage' }, body); return () => el.closest('#list'); }); return el; };
+export const leavePage = () => { redraw = () => {}; };
+function panel(at, mount) {
   let tab = at || 'p', mo = today().slice(0, 7), q = ''; const body = h('div', { class: 'pk hs' }), foot = h('footer', { class: 'pkbar' });
-  const tabs = h('div', { class: 'seg hstab', role: 'group', 'aria-label': w('name') }, [['p', 'tP'], ['d', 'tD'], ['k', 'tK']].map(([k, l]) => h('button', { type: 'button', 'data-k': k, onclick: () => { tab = k; draw(); d.querySelector('.dbody').scrollTop = 0; } }, w(l), k === 'k' && Pk.waiting() ? h('b', { class: 'pkdot' }, num(Pk.waiting())) : null)));
+  const tabs = h('div', { class: 'seg hstab', role: 'group', 'aria-label': w('name') }, [['p', 'tP'], ['d', 'tD'], ['k', 'tK']].map(([k, l]) => h('button', { type: 'button', 'data-k': k, onclick: () => { tab = k; draw(); const x = scr(); if (x) x.scrollTop = 0; } }, w(l), k === 'k' && Pk.waiting() ? h('b', { class: 'pkdot' }, num(Pk.waiting())) : null)));
   const list = h('div', { class: 'pkl' }), rows = () => {
     const f = q.trim().toLowerCase(), l = people().filter(b => !b.del && (!f || b.name.toLowerCase().includes(f))).sort((a, b) => b.last - a.last);
     list.replaceChildren(...l.map(b => h('button', { type: 'button', class: 'pkb', 'data-id': b.id, onclick: () => person(b.id) }, h('i', { class: 'pkav' }, [...b.name][0]), h('span', { class: 'pkn' }, h('strong', { dir: 'auto' }, b.name), h('small', { class: b.due && b.bal > 0 && gap(b.due) <= 0 ? 'hslate' : '' }, b.due && b.bal > 0 ? dueText(b.due) : urlOf(b.id) ? w('linkOn') : dayT(iso(new Date(b.last))))), h('span', { class: 'pkv ' + side(b.bal) }, h('b', {}, b.bal ? money(b.bal, b.cur) : w('bEven')), b.bal ? h('small', {}, w(b.bal > 0 ? 'get' : 'owe')) : null))));
@@ -60,7 +65,7 @@ export function open(at) {
     for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.dataset.k === tab)); body.replaceChildren(tabs, ...(tab === 'p' ? pList() : tab === 'd' ? daily() : seal()).flat().filter(Boolean));
     foot.hidden = tab === 'k'; foot.replaceChildren(...tab === 'p' ? [fb('new', 'plus', 'addP', () => who())] : [fb('gave', 'moneyout', 'out', () => write('d', null, -1)), fb('got', 'moneyin', 'inn', () => write('d', null, 1))]);
   };
-  redraw = draw; const d = sheet(w('name'), [body, foot], { class: 'full pks hsheet', onclose: () => { redraw = () => {}; } }); draw(); look(); prune();
+  redraw = draw; const scr = mount([body, foot]); draw(); look(); prune();
 }
 // ৩০ দিন আগে মোছা খাতা চিরতরে যায়
 async function prune() { const old = Object.entries(B).filter(([, b]) => b.del && Date.now() - b.del > 30 * DAY).map(x => x[0]); if (!old.length) return; for (const id of old) { await db.edit('kv', 'hisab', all => { const o = { ...all }; delete o[id]; return o; }); const s = await db.get('sync', 'hisab:' + id); if (s && !s.gone) await db.put('sync', { ...s, gone: 1, done: 0 }); } await load(); Y.schedule(); }

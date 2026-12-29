@@ -15,6 +15,7 @@ import { admin } from './pay.js';
 import { ayat, AYAH } from './ayat.js';
 import { nightly } from './backup.js';
 import { tilawat, shobdo } from './tilawat.js';
+import { jor, JOR } from './awaz.js';
 import { mushaf } from './mushaf.js';
 import { wbw, weekly } from './qf.js';
 import { tafsir, nightly as tafsirs } from './tafsir.js';
@@ -43,7 +44,7 @@ export default {
       if (path === 'wbw' && req.method === 'GET') return await wbw(env, req);
       if (path.startsWith('tafsir/') && req.method === 'GET') return await tafsir(env, req, path.slice(7));
       if (path.startsWith('shobdo/') && req.method === 'GET') return await shobdo(env, req, ctx, path.slice(7));
-      if (path.startsWith('tilawat/') && req.method === 'GET') return await tilawat(env, req, ctx, path.slice(8));
+      if (path.startsWith('tilawat/') && req.method === 'GET') return await (JOR.test(path.slice(8)) ? jor : tilawat)(env, req, ctx, path.slice(8));
       if (path.startsWith('asset/') && /^(GET|POST)$/.test(req.method)) r = await asset(env, req, path.slice(6));
       else {
         const f = Object.hasOwn(routes, `${req.method} ${path}`) && routes[`${req.method} ${path}`]; if (!f) throw new Bad('none', 404);

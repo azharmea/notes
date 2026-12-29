@@ -14,8 +14,11 @@ export function hitOf(el, xs, e) { const R = xs.length > 1 && ranges(el, xs); if
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth';
 const roll = el => { for (let e = el.parentElement; e; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e; return document.scrollingElement; };
 // যা চলছে তা নিচের ঘরের আড়ালে পড়লে নোটটি ততটুকু সরে
-function show(r, low) { const b = r.getBoundingClientRect(), top = Math.max(0, N.box === document.scrollingElement ? 0 : N.box.getBoundingClientRect().top) + 70; if (!b.height || low - top < 60) return; if (b.bottom > low - 14 || b.top < top) N.box.scrollBy({ top: b.top - top - Math.min(40, (low - top) / 4), behavior: calm() }); }
-export function trace(el, xs, low) { wipe(); const R = ranges(el, xs); N = R && { xs, R, low, box: roll(el) }; if (N) requestAnimationFrame(() => N && N.R[0][0] && show(el, low() ?? innerHeight)); }
+function show(r, low) { if (N.off) return; const b = r.getBoundingClientRect(), top = Math.max(0, N.box === document.scrollingElement ? 0 : N.box.getBoundingClientRect().top) + 70; if (!b.height || low - top < 60) return; if (b.bottom > low - 14 || b.top < top) N.box.scrollBy({ top: b.top - top - Math.min(40, (low - top) / 4), behavior: calm() }); }
+const rest = () => { if (N) N.off = true; }; // নিজে সরিয়ে অন্য জায়গা পড়লে আর টানাটানি নয়; আবার আয়াতে চাপলে সঙ্গে চলে
+export const along = () => { if (N) N.off = false; };
+export const bottom = () => N && N.box !== document.scrollingElement ? N.box.getBoundingClientRect().bottom : innerHeight;
+export function trace(el, xs, low) { wipe(); const R = ranges(el, xs); N = R && { xs, R, low, box: roll(el) }; if (N) for (const e of ['wheel', 'touchmove']) N.box.addEventListener(e, rest, { passive: true }); if (N) requestAnimationFrame(() => N && N.R[0][0] && show(el, low() ?? innerHeight)); }
 export function ink(x) { if (!N || !can) return; const R = x && N.R[N.xs.indexOf(x)]; if (!R) { CSS.highlights.delete('ilm-aya'); return; } const r = new Range(); r.setStart(R[0].startContainer, R[0].startOffset); r.setEnd(R.at(-1).endContainer, R.at(-1).endOffset); CSS.highlights.set('ilm-aya', new Highlight(r)); if (N.last !== x) { N.last = x; show(R[0], N.low() ?? innerHeight); } }
 export function glow(x, a, b, low) { if (!N || !can) return; const R = x && N.R[N.xs.indexOf(x)]?.slice(a, b + 1); if (!R?.length) { CSS.highlights.delete('ilm-word'); return; } const H = new Highlight(...R); H.priority = 1; CSS.highlights.set('ilm-word', H); show(R[0], low); }
-export function wipe() { N = null; if (can) for (const k of ['ilm-aya', 'ilm-word']) CSS.highlights.delete(k); }
+export function wipe() { if (N) for (const e of ['wheel', 'touchmove']) N.box.removeEventListener(e, rest); N = null; if (can) for (const k of ['ilm-aya', 'ilm-word']) CSS.highlights.delete(k); }

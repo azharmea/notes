@@ -69,16 +69,16 @@ try:
     # restore on a clean phone
     m=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True,is_mobile=True); h=m.new_page(); watch(h); h.goto('http://localhost:8123/'); h.wait_for_selector('.row'); h.wait_for_timeout(500)
     h.click('[aria-label="মেনু"]'); h.wait_for_timeout(300); h.screenshot(path='/tmp/s/m1.png'); h.click('.setb:not(.who)')
-    with h.expect_file_chooser() as fc: h.click('dialog >> text=ব্যাকআপ থেকে ফেরাও')
+    with h.expect_file_chooser() as fc: h.click('.sets >> text=ব্যাকআপ থেকে ফেরাও')
     fc.value.set_files('/tmp/s/b.json'); h.wait_for_timeout(1200); ok(h.locator('.row').count()==2,'restore on clean device, no duplicate welcome'); h.screenshot(path='/tmp/s/m2.png')
     h.click('.row >> text=গোপন নোট'); h.fill('dialog input','sonar-bangla-1'); h.click('dialog .main'); h.wait_for_timeout(1500); ok('গুপ্তকথা' in h.locator('.prose').inner_text(),'restored secret opens with its password'); h.screenshot(path='/tmp/s/m3.png')
     ok(h.evaluate('document.documentElement.scrollWidth')<=390,'no sideways overflow'); h.go_back(); h.wait_for_timeout(500); ok(h.locator('#list').is_visible(),'phone back button closes note')
     # pin
-    h.click('[aria-label="মেনু"]'); h.click('.setb:not(.who)'); h.click('dialog >> text=পিন চালু করো'); f=h.locator('dialog input'); f.nth(0).fill('১২৩৪'); f.nth(1).fill('১২৩৪'); h.click('dialog .main'); h.wait_for_selector('.code'); pc=h.inner_text('.code'); h.click('dialog .main'); h.wait_for_timeout(500); h.reload(); h.wait_for_selector('dialog'); ok(h.locator('.row').count()==0,'pin gate hides notes'); h.fill('dialog input','9999'); h.click('dialog .main'); h.wait_for_timeout(900); ok(h.locator('dialog .err').inner_text()!='','bad pin'); h.fill('dialog input','1234'); h.click('dialog .main'); h.wait_for_selector('.row'); ok(True,'pin opens (either digits)')
+    h.click('[aria-label="মেনু"]'); h.click('.setb:not(.who)'); h.click('.sets >> text=পিন চালু করো'); f=h.locator('dialog input'); f.nth(0).fill('১২৩৪'); f.nth(1).fill('১২৩৪'); h.click('dialog .main'); h.wait_for_selector('.code'); pc=h.inner_text('.code'); h.click('dialog .main'); h.wait_for_timeout(500); h.reload(); h.wait_for_selector('dialog'); ok(h.locator('.row').count()==0,'pin gate hides notes'); h.fill('dialog input','9999'); h.click('dialog .main'); h.wait_for_timeout(900); ok(h.locator('dialog .err').inner_text()!='','bad pin'); h.fill('dialog input','1234'); h.click('dialog .main'); h.wait_for_selector('.row'); ok(True,'pin opens (either digits)')
     # bad backup, xss
     evil={'app':'qalam','format':1,'notes':[{'id':'e1','title':'<img src=x onerror=alert(1)>','doc':{'type':'doc','content':[{'type':'paragraph','content':[{'type':'text','text':'x','marks':[{'type':'link','attrs':{'href':'javascript:alert(1)'}}]}]},{'type':'image','attrs':{'src':'https://evil.test/a.png'}}]},'updated':9e12,'rev':1},{'id':'e2','doc':{'type':'nope'}}]}
     json.dump(evil,open('/tmp/s/e.json','w')); h.on('dialog',lambda d:(bad.append('XSS'),d.dismiss())); h.click('[aria-label="মেনু"]'); h.click('.setb:not(.who)')
-    with h.expect_file_chooser() as fc: h.click('dialog >> text=ব্যাকআপ থেকে ফেরাও')
+    with h.expect_file_chooser() as fc: h.click('.sets >> text=ব্যাকআপ থেকে ফেরাও')
     fc.value.set_files('/tmp/s/e.json'); h.wait_for_timeout(900); h.click('.row >> text=onerror'); h.wait_for_timeout(700); ok(not (h.locator('.prose a').count() and (h.locator('.prose a').get_attribute('href') or '').startswith('javascript')),'hostile backup is inert')
     print('ERRS',[e for e in errs if 'Failed to load' not in e][:8]); b.close()
 finally: srv.kill()

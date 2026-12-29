@@ -310,3 +310,18 @@ a.main{display:inline-flex;align-items:center;justify-content:center;min-height:
 #side>.setb{border-radius:13px}#side>.who{margin-top:6px;box-shadow:0 -1px 0 var(--line)}#side>.who{border-radius:0;padding-top:8px}#side .av{margin-inline-start:-4px;width:32px;height:32px;background:var(--neel);color:#fff}#side .av::after{box-shadow:0 0 0 2px var(--paper)}
 .dro{display:flex}.drec{display:block}.drec .nav{min-height:42px!important}#inst{display:block;padding:10px 4px}#inst:empty{display:none}#side .instb{width:100%;justify-content:center;height:46px}
 }
+/* নোটের ভেতরে, আয়াতের ঠিক নিচে তিলাওয়াতের সারি। বন্ধ অবস্থায় (শুধু সারি) লম্বা আয়াতেও পর্দার নিচে হাতের কাছে থাকে */
+#tilabox.inl{position:static;inset:auto;z-index:2;pointer-events:auto;margin:-.55em 0 1.35em;text-align:start;user-select:none;-webkit-user-select:none}
+#tilabox.inl:not(:has(.avx,.ta,.mrp:not([hidden]),.tset:not([hidden]))){position:sticky;bottom:8px}
+#tilabox.inl #tilawat{position:static;width:100%;max-height:none;margin:0;padding:6px;border-radius:16px;border:1px solid color-mix(in srgb,#178a69 26%,transparent);background:color-mix(in srgb,#178a69 5%,var(--paper));box-shadow:0 6px 18px -12px rgb(12 40 30/.45);overflow:visible;animation:inl .22s ease-out;font:400 16px/1.6 var(--ui)}
+@keyframes inl{from{opacity:0;transform:translateY(-6px)}}@media(prefers-reduced-motion:reduce){#tilabox.inl #tilawat{animation:none}}
+#tilabox.inl .ntb{border:0;padding:0;box-shadow:none}.inl .ntb::after{display:none}.inl .avn,.inl .avx header>:first-child{white-space:nowrap}@media(min-width:760px){#tilabox.inl:not(:has(.avx,.ta,.mrp:not([hidden]),.tset:not([hidden]))){bottom:76px}}
+.inl .ntb{display:grid;grid-template-columns:52px repeat(5,minmax(0,1fr));gap:2px;align-items:center;margin:0}
+.inl .ntc{display:grid;place-content:center;justify-items:center;gap:4px;min-height:50px;width:auto;height:auto;padding:4px 0;border-radius:12px;background:none;color:var(--dim);font:500 12px/1.25 var(--ui)}
+.inl .ntc.ntc:is([aria-pressed=true],[aria-expanded=true]){color:#0f6b52;background:color-mix(in srgb,#178a69 14%,transparent)}[data-theme=dark] .inl .ntc.ntc:is([aria-pressed=true],[aria-expanded=true]){color:#79d3b7}
+.inl .ntc svg{width:20px;height:20px}.inl .tplay.tplay{width:46px;height:46px;justify-self:center;background:#0f6b52;color:#fff;box-shadow:none}.inl .tplay svg{width:20px;height:20px}
+.inl .tsay{display:block;text-align:center;font:500 13.5px/1.5 var(--ui);color:var(--dim);padding:2px 0}.inl .tsay:empty{display:none}.inl .mlp{margin:4px auto}
+#tilabox.inl .nty.nty{min-height:0;padding:0;overflow:visible;max-height:none;background:none}#tilabox.inl .nty:empty{display:none}#tilabox.inl .avx{padding:8px 6px;border:0;border-top:1px solid color-mix(in srgb,#178a69 18%,transparent);border-radius:0;margin:6px 0 0}
+.inl .avx:not(.on,.cur,:only-child){display:none}#tilabox.inl :is(.mrp,.tset){max-height:none;overflow:visible;margin-top:6px;padding:10px 6px}#tilabox.inl .ttxt{max-height:none;padding:8px 6px}
+@media print{#tilabox.inl{display:none}}
+

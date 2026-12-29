@@ -105,9 +105,9 @@ function status(k) { const e = $('status'), n = S.notes.get(S.cur); if (e && sma
 /* ---------- বাম পাশ ---------- */
 let came = 0; // তালিকার কার্ড একে একে ওঠে শুধু পাতা বদলালে; মাঝে তালিকা নতুন করে আঁকলেও নড়াচড়া যেখানে ছিল সেখান থেকেই চলে
 const enter = () => { came = performance.now(); setTimeout(() => $('list')?.classList.remove('enter'), 1000); };
-const ORDER = { all: 0, kitab: 1, book: 1, quran: 2, secret: 3 };
+const ORDER = { all: 0, hisab: 1, quran: 2, settings: 3 };
 function go(v) { const a = ORDER[S.view.type] ?? 0, b = ORDER[v.type] ?? 0; if (!small() || a === b || S.q || document.body.classList.contains('drawer')) return into(v); document.documentElement.dataset.way = (b > a) === (document.dir !== 'rtl') ? 'on' : 'back'; morph('tab', null, () => into(v)).catch(console.error); }
-function into(v) { S.view = v; S.q = ''; S.limit = 80; enter(); $('pane').classList.remove('seek'); document.body.classList.remove('drawer'); draw(); $('list').scrollTop = 0; }
+function into(v) { if (S.view.type === 'hisab') Hsb.leavePage(); S.pageEl = v.type === 'hisab' ? Hsb.page(v.key) : null; S.view = v; if (v.type === 'settings') setsPage(); S.q = ''; S.limit = 80; enter(); $('pane').classList.remove('seek'); document.body.classList.remove('drawer'); draw(); $('list').scrollTop = 0; }
 const books = () => {
   const m = new Map();
   for (const n of live()) if (!n.enc) for (const c of n.cites || []) { if (!c.book) continue; const k = fold(c.book).out.trim(); const b = m.get(k) || m.set(k, { key: k, book: c.book, author: '', ids: new Set() }).get(k); b.author ||= c.author; b.ids.add(n.id); }
@@ -125,7 +125,7 @@ function drawSide() {
   const ns = live(), v = S.view, tags = new Map();
   for (const n of ns) for (const x of n.tags) tags.set(x, (tags.get(x) || 0) + 1);
   const item = (type, ic, label, count, key) => h('button', { type: 'button', class: 'nav', 'aria-current': v.type === type && v.key === key ? 'page' : null, onclick: () => go({ type, key }) }, h('i', { class: 'tile t-' + type }, icon(ic)), h('span', { dir: 'auto' }, label), count ? h('b', {}, num(count)) : null);
-  $('who').replaceChildren(framed() ? '' : A.badge()); const at = { all: 0, kitab: 1, book: 1, quran: 2, secret: 3 }[v.type] ?? 0; $('dock').dataset.at = at; $('dock').querySelectorAll('button').forEach(b => b.dataset.k === String(at) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  $('who').replaceChildren(framed() ? '' : A.badge()); const at = ORDER[v.type] ?? 0; $('dock').dataset.at = at; $('dock').querySelectorAll('button').forEach(b => b.dataset.k === String(at) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('side').replaceChildren(
     h('div', { class: 'brand' }, h('span', { class: 'mark' }, icon('logo')), h('strong', {}, t('app'), h('small', {}, t('tagline'))), btn('x', t('close'), () => document.body.classList.remove('drawer'), { class: 'ib only-drawer' })),
     h('nav', {}, Salat.strip('nside'),
@@ -164,7 +164,7 @@ function picked() {
   if (type === 'book') l = l.filter(n => !n.enc && n.cites?.some(c => fold(c.book).out.trim() === key));
   return l.sort((a, b) => b.pin - a.pin || b.updated - a.updated);
 }
-const viewName = () => { const { type, key } = S.view; return type === 'folder' ? S.folders.find(f => f.id === key)?.name || '' : type === 'tag' ? '#' + key : type === 'book' ? books().find(b => b.key === key)?.book || '' : t(type); };
+const viewName = () => { const { type, key } = S.view; return type === 'folder' ? S.folders.find(f => f.id === key)?.name || '' : type === 'tag' ? '#' + key : type === 'book' ? books().find(b => b.key === key)?.book || '' : t(type === 'hisab' ? 'hsN' : type); };
 const lit = parts => parts.map(([s, on]) => on ? h('mark', {}, s) : s);
 // তালিকার সারাংশ: হিসাব বা ছকের নোটে শুধু ভরা লাইনগুলো ("kinder 3*5=15"); "পণ্য", "বাকি=" এমন খালি ঘরের নাম বাদ
 function gist(P) {
@@ -199,7 +199,7 @@ function grouped(l, type) {
 function phoneTop() {
   const q = (k, ic, l) => h('button', { type: 'button', class: 'mq q-' + k, onclick: () => quick(k) }, h('i', {}, icon(ic)), h('span', {}, t(l)));
   return h('div', { class: 'mtop' }, Tila.resume(),
-    h('div', { class: 'mqs', role: 'group', 'aria-label': t('quick') }, q('ayah', 'book', 'sAyah'), q('tpl', 'tpl', 'tpls'), q('list', 'check', 'qList'), q('file', 'scan', 'sFile'), q('hisab', 'wallet', 'hsN')));
+    h('div', { class: 'mqs', role: 'group', 'aria-label': t('quick') }, q('ayah', 'book', 'sAyah'), q('tpl', 'tpl', 'tpls'), q('list', 'check', 'qList'), q('file', 'scan', 'sFile'), q('kitab', 'quoteBook', 'kitab')));
 }
 let chipAt = 0;
 function chips() {
@@ -212,6 +212,7 @@ function chips() {
 function drawList() {
   const box = $('list'), { type } = S.view, q = S.q.trim();
   $('ltitle').textContent = q && type !== 'quran' ? t('search') : small() && type === 'all' ? t('app') : viewName(); $('ltitle').dir = 'auto'; $('q').placeholder = t(type === 'quran' ? 'qSearch' : 'search');
+  if (!q && S.pageEl && box.children.length === 1 && box.firstChild === S.pageEl) return; // হিসাব ও সেটিংস নিজেরাই নিজেকে আঁকে; মাঝে তালিকা এলে লেখার ঘর ছুটে যেত
   const out = [], age = performance.now() - came; box.classList.toggle('enter', !q && age < 900); box.style.setProperty('--el', -Math.round(age) + 'ms');
   if (!q && small()) { if (type === 'all') out.push(phoneTop()); if (['all', 'folder', 'tag'].includes(type)) { const c = chips(); if (c) out.push(c); } }
   if (!q && type === 'all') { const k = Kh.card(), g = A.nag(), pk = Pk.card(), up = upCard(); if (up) out.push(up); if (pk) out.push(pk); const hs = Hsb.card(); if (hs) out.push(hs); if (k) out.push(k); if (g) out.push(g); }
@@ -222,6 +223,7 @@ function drawList() {
     const r = search(live(), q), k = Nos.asked(q), one = k && live().find(n => Nos.no(n.id) === k); if (one) { const i = r.findIndex(x => x.note === one); r.unshift(i < 0 ? { note: one, hits: [] } : r.splice(i, 1)[0]); }
     if (!r.length) out.push(h('p', { class: 'none' }, t('noHit'))); out.push(...r.slice(0, S.limit).map(x => row(x.note, x.hits)));
     S.more = r.length > S.limit;
+  } else if (type === 'hisab' || type === 'settings') { S.more = false; if (S.pageEl) out.push(S.pageEl);
   } else if (type === 'kitab') {
     const b = books(); S.more = false;
     out.push(...(b.length ? b.map(x => cover(x, num(x.ids.size), () => go({ type: 'book', key: x.key }), 'row')) : [h('p', { class: 'none' }, t('emptyKitab'))]));
@@ -321,12 +323,12 @@ async function makeMold() {
   try { await db.saveNote(m, 0, null); } catch (e) { return fail(e); } S.notes.set(m.id, m); tell({ note: m.id }); toast(t('tplMade'), t('tplSee'), templates, 8000);
 }
 async function quick(k) {
-  if (k === 'tpl') return templates(); if (k === 'hisab') return Hsb.open(); await newNote(); if (!S.ed) return;
+  if (k === 'tpl') return templates(); if (k === 'hisab') return Hsb.open(); if (k === 'kitab') return go({ type: 'kitab' }); await newNote(); if (!S.ed) return;
   if (k === 'ayah') return putAyah(); if (k === 'file') return putScan();
   if (TPL[k]) { S.ed.commands.setContent(TPL[k](), { emitUpdate: true }); S.ed.commands.focus('end'); }
 }
 async function newNote() {
-  if (['trash', 'kitab', 'book', 'pinned', 'quran'].includes(S.view.type)) S.view = { type: 'all' };
+  if (['trash', 'kitab', 'book', 'pinned', 'quran', 'hisab', 'settings'].includes(S.view.type)) S.view = { type: 'all' };
   const sec = S.view.type === 'secret'; if (sec && !await needKey(true)) return;
   S.q = ''; const n = blank();
   if (sec) { n.enc = await C.encrypt(S.key, { title: '', doc: n.doc }); S.dec.set(n.id, { title: '', doc: n.doc }); n.doc = null; }
@@ -536,7 +538,8 @@ async function backup() {
   if (framed()) return toast(t('noDl')); await commit();
   try { const d = new Date(), p = x => String(x).padStart(2, '0'); download(await makeBackup(), `qalam-backup-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`); S.lastBackup = Date.now(); await db.put('kv', S.lastBackup, 'lastBackup'); drawList(); } catch (e) { fail(e); }
 }
-function restore() { const f = h('input', { type: 'file', accept: '.json,application/json', onchange: async () => { if (!f.files[0]) return; await commit(); try { const r = await readBackup(await f.files[0].text()); const cur = S.cur; await load(); if (cur && S.notes.has(cur)) await openNote(cur, { stay: true }); draw(); tell({ all: 1 }); document.querySelector('dialog')?.close(); toast(`${t('backOk')} ${num(r.done)}` + (r.skipped ? `. ${t('backSkip')} ${num(r.skipped)}` : ''), null, null, 9000); } catch (e) { if (e.message === 'bad') toast(t('badBack')); else fail(e); } } }); f.click(); }
+const toNotes = () => { if (S.view.type === 'settings') into({ type: 'all' }); }; // সেটিংসের পাতা থেকে নোট এলে সেগুলোই দেখায়
+function restore() { const f = h('input', { type: 'file', accept: '.json,application/json', onchange: async () => { if (!f.files[0]) return; await commit(); try { const r = await readBackup(await f.files[0].text()); const cur = S.cur; await load(); if (cur && S.notes.has(cur)) await openNote(cur, { stay: true }); toNotes(); draw(); tell({ all: 1 }); document.querySelector('dialog')?.close(); toast(`${t('backOk')} ${num(r.done)}` + (r.skipped ? `. ${t('backSkip')} ${num(r.skipped)}` : ''), null, null, 9000); } catch (e) { if (e.message === 'bad') toast(t('badBack')); else fail(e); } } }); f.click(); }
 
 // Google Keep ও অন্য ফাইল থেকে নোট আনা
 function bring() {
@@ -546,7 +549,7 @@ function bring() {
       const { importFiles } = await import('./import.js'), r = await importFiles(files, (a, b) => { say.textContent = `${num(a)} / ${num(b)}`; });
       await load(); warm(live()); tell({ all: 1 }); draw(); go.disabled = false;
       if (!r.added && !r.had) { say.textContent = t('bringNone'); return; }
-      d.close(); toast([`${t('bringOk')} ${num(r.added)}`, r.had && `${t('bringHad')} ${num(r.had)}`, r.failed && `${t('bringBad')} ${num(r.failed)}`].filter(Boolean).join('. '), null, null, 10000);
+      d.close(); toNotes(); toast([`${t('bringOk')} ${num(r.added)}`, r.had && `${t('bringHad')} ${num(r.had)}`, r.failed && `${t('bringBad')} ${num(r.failed)}`].filter(Boolean).join('. '), null, null, 10000);
     } catch (e) { go.disabled = false; say.textContent = ''; fail(e); }
   } }), go = h('button', { type: 'button', class: 'main', onclick: () => f.click() }, t('bringPick'));
   const d = sheet(t('bring'), [h('ol', { class: 'steps' }, [1, 2, 3].map(i => h('li', {}, i === 1 ? [h('a', { href: 'https://takeout.google.com', target: '_blank', rel: 'noopener', dir: 'ltr' }, 'takeout.google.com'), ' ', t('bring1')] : t('bring' + i)))), h('p', {}, t('bringTxt')), say, f, h('div', { class: 'acts' }, go)]);
@@ -574,17 +577,23 @@ async function install() {
   if (installer) { const x = installer; installer = null; x.prompt(); const r = await x.userChoice.catch(() => null); if (r?.outcome === 'accepted') installed = true; drawInst(); return; }
   sheet(t('install'), [phoneOS === 'A' ? apk() : null, h('ol', { class: 'steps' }, (phoneOS === 'I' ? ['instI1', 'instI2', 'instI3'] : ['instA1', 'instA2', 'instA3']).map(k => h('li', {}, t(k)))), h('p', {}, t('instWhy'))].filter(Boolean));
 }
+// ফোনে নিচের মেনুর পাতা, বড় পর্দায় পাশের জানালা
 async function settings() {
-  document.body.classList.remove('drawer'); const pin = await db.get('kv', 'pin');
+  document.body.classList.remove('drawer'); if (small()) return S.view.type === 'settings' ? setsPage() : go({ type: 'settings' });
+  let d = null; const body = await setsBody(() => d.close()); d = sheet(t('settings'), body, { class: 'side-sheet' });
+}
+async function setsPage() { const el = await setsBody(() => {}); if (S.view.type !== 'settings') return; S.pageEl = el; drawList(); }
+async function setsBody(shut) {
+  const d = { close: shut }, pin = await db.get('kv', 'pin');
   const seg = (k, opts) => h('div', { class: 'seg', role: 'group', 'aria-label': t(k === 'lang' ? 'language' : k) }, opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(S.prefs[k] === v), onclick: async () => { d.close(); await pref(k, v); settings(); } }, l)));
-  const d = sheet(t('settings'), h('div', { class: 'sets' },
+  return h('div', { class: 'sets' },
     h('section', {}, h('h3', {}, t('language')), seg('lang', Object.entries(LANGS))), h('section', {}, h('h3', {}, t('theme')), seg('theme', ['auto', 'light', 'dark'].map(x => [x, t(x)]))), h('section', {}, h('h3', {}, t('size')), seg('size', ['small', 'medium', 'large'].map(x => [x, t(x)]))),
     h('section', {}, h('h3', {}, t('backup')), h('p', {}, t(Y.account() ? 'backWhy2' : 'backWhy')), h('p', {}, t('last') + ' ' + (S.lastBackup ? when(S.lastBackup, true) : t('never'))), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: restore }, t('backPut')), h('button', { type: 'button', class: 'main', onclick: () => { d.close(); backup(); } }, t('backGet')))),
     h('section', {}, h('h3', {}, t('bring')), h('p', {}, t('bringWhy')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); bring(); } }, t('bringOpen')))),
     h('section', {}, h('h3', {}, t('nmz')), h('p', {}, t(N.app ? 'nmzWhy' : 'nmzShow')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); Salat.open(); } }, t('nmz')))),
     Kh.section(() => { d.close(); settings(); }),
     h('section', {}, h('h3', {}, t('appLock')), h('p', {}, t('lockWhy')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); pin ? pinOff() : pinOn(); } }, t(pin ? 'offPin' : 'setPin')))),
-    installer ? h('section', {}, h('button', { type: 'button', class: 'main', onclick: () => { d.close(); installer.prompt(); installer = null; } }, t('install'))) : null, phoneOS !== 'I' && !matchMedia('(display-mode:standalone)').matches ? apk() : null, h('p', { class: 'by' }, t('by'))), { class: 'side-sheet' });
+    installer ? h('section', {}, h('button', { type: 'button', class: 'main', onclick: () => { d.close(); installer.prompt(); installer = null; } }, t('install'))) : null, phoneOS !== 'I' && !matchMedia('(display-mode:standalone)').matches ? apk() : null, h('p', { class: 'by' }, t('by')));
 }
 const latin = s => fold(s).out;
 const pinField = (k, l) => ({ k, label: l, type: 'password', inputmode: 'numeric', autocomplete: 'off', w: 'full' });
@@ -647,7 +656,7 @@ A.setup({ draw, flush: commit, wiped: () => location.reload(), closeAll: async (
 /* ---------- শুরু ---------- */
 function dock() { // ফোনের নিচের সারি: মূল ভাগগুলো সবসময় হাতের কাছে
   const d = (k, ic, l, f) => h('button', { type: 'button', 'data-k': k, onclick: f }, icon(ic), h('span', {}, t(l)));
-  return h('nav', { id: 'dock', 'aria-label': t('sections') }, h('i', { class: 'dk' }), d(0, 'notebook', 'dockAll', () => go({ type: 'all' })), d(1, 'quoteBook', 'kitab', () => go({ type: 'kitab' })), h('b'), d(2, 'mushaf', 'quran', () => go({ type: 'quran' })), d(3, 'lock', 'secret', () => go({ type: 'secret' })));
+  return h('nav', { id: 'dock', 'aria-label': t('sections') }, h('i', { class: 'dk' }), d(0, 'notebook', 'dockAll', () => go({ type: 'all' })), d(1, 'wallet', 'hsN', () => go({ type: 'hisab' })), h('b'), d(2, 'mushaf', 'quran', () => go({ type: 'quran' })), d(3, 'settings', 'settings', () => go({ type: 'settings' })));
 }
 function shell() {
   $('app').replaceChildren(h('aside', { id: 'side' }), h('div', { class: 'veil', onclick: () => document.body.classList.remove('drawer') }),
@@ -712,7 +721,7 @@ async function boot() {
     addEventListener('pointerdown', Y.poke, true); addEventListener('keydown', Y.poke, true);
   }
   if (aya) enterBy(aya); if (new URLSearchParams(location.search).get('ilm') === '0') { history.replaceState(null, '', '/'); toast(t('ilGone')); }
-  if (!framed()) { Pk.setup({ ayah: p => Tila.fromLink(p) }); Pk.begin(redraw).catch(console.error); Hsb.begin(redraw).catch(console.error); }
+  if (!framed()) { Pk.setup({ ayah: p => Tila.fromLink(p) }); Hsb.setup({ page: at => { if (!small()) return false; if (S.view.type !== 'hisab' || at) { document.body.classList.remove('drawer'); into({ type: 'hisab', key: at }); } return true; } }); Pk.begin(redraw).catch(console.error); Hsb.begin(redraw).catch(console.error); }
   if (!framed()) Kh.begin(redraw, { book: id => Pk.show(id), login: () => A.signIn() }).catch(console.error);
   Salat.begin(p => fetch('/api/' + p).then(r => { if (!r.ok) throw 0; return r.json(); }));
   if (!framed()) setTimeout(() => { if (!navigator.connection?.saveData) Quran.load().then(() => Mushaf.load()).catch(() => {}); }, 8000); // আয়াতের ভাণ্ডার চুপচাপ নামিয়ে রাখা, যাতে নেট ছাড়াও চলে
