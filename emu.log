@@ -1,0 +1,279 @@
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.azharmea.ilmdaftar/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.azharmea.ilmdaftar/.MainActivity
+TotalTime: 4264
+WaitTime: 4276
+Complete
+Row: 0 data1=Salman Bhai
+Row: 1 data1=0501234567
+Row: 2 data1=Karim
+Row: 3 data1=+8801711000000
+perm READ_CONTACTS (0): 0
+Starting: Intent { cmp=com.azharmea.ilmdaftar/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.azharmea.ilmdaftar/.MainActivity
+TotalTime: 2533
+WaitTime: 2550
+Complete
+JS: 1
+xy 349 581 992 643 
+debug PICK: 
+JS: "[{\"name\":\"Salman Bhai\",\"tel\":\"0501234567\"}]"
+JS: 1
+debug BACK: 
+JS: "[{\"name\":\"Salman Bhai\",\"tel\":\"0501234567\"},null]"
+--- why 1
+12-29 12:08:48.887   480   518 I am_proc_start: [0,2833,10174,com.azharmea.ilmdaftar,next-top-activity,{com.azharmea.ilmdaftar/com.azharmea.ilmdaftar.MainActivity}]
+12-29 12:08:50.545   480   517 I am_wtf  : [0,480,system_server,-1,JobScheduler.JobStatus,App com.azharmea.ilmdaftar became active but still in NEVER bucket]
+12-29 12:08:51.233   480   518 I am_proc_start: [0,3028,10123,com.google.android.webview:webview_service,service,{com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}]
+12-29 12:08:51.275   480   518 I am_proc_start: [0,3044,99000,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,,{com.azharmea.ilmdaftar/org.chromium.content.app.SandboxedProcessService0:0}]
+12-29 12:08:55.642   480   517 I am_wtf  : [0,480,system_server,-1,JobScheduler.JobStatus,App com.azharmea.ilmdaftar became active but still in NEVER bucket]
+12-29 12:08:56.742   480   518 I am_proc_start: [0,3309,10123,com.google.android.webview:webview_apk,service,{com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}]
+12-29 12:09:27.442   480  1069 I am_kill : [0,2833,com.azharmea.ilmdaftar,0,stop com.azharmea.ilmdaftar due to from pid 4740]
+12-29 12:09:27.445   480  1069 I am_kill : [0,3044,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,0,isolated not needed]
+12-29 12:09:27.685   480   751 I am_proc_died: [0,3044,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,0,10]
+12-29 12:09:27.805   480   518 I am_proc_start: [0,4763,10174,com.azharmea.ilmdaftar,next-top-activity,{com.azharmea.ilmdaftar/com.azharmea.ilmdaftar.MainActivity}]
+12-29 12:09:29.400   480   518 I am_proc_start: [0,4828,99001,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,,{com.azharmea.ilmdaftar/org.chromium.content.app.SandboxedProcessService0:0}]
+12-29 12:09:17.690  4171  4171 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-29 12:09:17.776  4171  4171 D AndroidRuntime: Shutting down VM
+12-29 12:09:18.747  4296  4296 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 12:09:18.751  4296  4296 I AndroidRuntime: Using default boot image
+12-29 12:09:18.751  4296  4296 I AndroidRuntime: Leaving lock profiling enabled
+12-29 12:09:18.859  4296  4296 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-29 12:09:19.130  4296  4296 D AndroidRuntime: Shutting down VM
+12-29 12:09:20.072  4394  4394 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 12:09:20.076  4394  4394 I AndroidRuntime: Using default boot image
+12-29 12:09:20.076  4394  4394 I AndroidRuntime: Leaving lock profiling enabled
+12-29 12:09:20.186  4394  4394 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-29 12:09:20.245  4394  4394 D AndroidRuntime: Shutting down VM
+12-29 12:09:21.387  4469  4469 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 12:09:21.393  4469  4469 I AndroidRuntime: Using default boot image
+12-29 12:09:21.393  4469  4469 I AndroidRuntime: Leaving lock profiling enabled
+12-29 12:09:21.679  4469  4469 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-29 12:09:21.749  4469  4469 D AndroidRuntime: Shutting down VM
+12-29 12:09:22.702  4522  4522 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 12:09:22.711  4522  4522 I AndroidRuntime: Using default boot image
+12-29 12:09:22.711  4522  4522 I AndroidRuntime: Leaving lock profiling enabled
+12-29 12:09:22.882  4522  4522 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-29 12:09:23.429  4522  4522 D AndroidRuntime: Shutting down VM
+12-29 12:09:24.355  4622  4622 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 12:09:24.358  4622  4622 I AndroidRuntime: Using default boot image
+12-29 12:09:24.358  4622  4622 I AndroidRuntime: Leaving lock profiling enabled
+12-29 12:09:24.472  4622  4622 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-29 12:09:24.573  4622  4622 D AndroidRuntime: Shutting down VM
+12-29 12:09:25.560  4668  4668 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 12:09:25.571  4668  4668 I AndroidRuntime: Using default boot image
+12-29 12:09:25.571  4668  4668 I AndroidRuntime: Leaving lock profiling enabled
+12-29 12:09:25.732  4668  4668 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-29 12:09:26.116  4668  4668 D AndroidRuntime: Shutting down VM
+12-29 12:09:27.442   480  1069 I ActivityManager: Killing 2833:com.azharmea.ilmdaftar/u0a174 (adj 0): stop com.azharmea.ilmdaftar due to from pid 4740
+12-29 12:09:50.622  5559  5559 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 12:09:50.651  5559  5559 I AndroidRuntime: Using default boot image
+12-29 12:09:50.651  5559  5559 I AndroidRuntime: Leaving lock profiling enabled
+12-29 12:09:51.010  5559  5559 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-29 12:09:52.414  5559  5559 D AndroidRuntime: Shutting down VM
+12-29 12:10:01.132  4493  4493 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:01.558  5748  5748 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 1970-01-01 00:00:00.000
+  package: com.azharmea.ilmdaftar
+    Historical Process Exit for uid=10174
+        ApplicationExitInfo #0:
+          timestamp=2026-12-29 12:09:27.445 pid=3044 realUid=99000 packageUid=10174 definingUid=10123 user=0
+          process=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 reason=13 (OTHER KILLS BY SYSTEM) subreason=17 (ISOLATED NOT NEEDED) status=0
+          importance=300 pss=71MB rss=155MB description=isolated not needed state=empty trace=null
+        ApplicationExitInfo #1:
+          timestamp=2026-12-29 12:09:27.442 pid=2833 realUid=10174 packageUid=10174 definingUid=10174 user=0
+          process=com.azharmea.ilmdaftar reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) status=0
+          importance=100 pss=62MB rss=107MB description=stop com.azharmea.ilmdaftar due to from pid 4740 state=empty trace=null
+webview:     versionName=109.0.5414.123     lastUpdateTime=2024-09-09 22:59:58     versionName=109.0.5414.123     lastUpdateTime=2024-09-09 22:59:58 
+Starting: Intent { cmp=com.azharmea.ilmdaftar/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.azharmea.ilmdaftar/.MainActivity
+TotalTime: 3089
+WaitTime: 3249
+Complete
+JS: 1
+xy 349 375 992 437 
+again PICK: 
+JS: "[{\"name\":\"Karim\",\"tel\":\"+8801711000000\"}]"
+JS: 1
+again BACK: 
+JS: "[{\"name\":\"Karim\",\"tel\":\"+8801711000000\"},null]"
+--- why 2
+12-29 12:08:56.742   480   518 I am_proc_start: [0,3309,10123,com.google.android.webview:webview_apk,service,{com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}]
+12-29 12:09:27.442   480  1069 I am_kill : [0,2833,com.azharmea.ilmdaftar,0,stop com.azharmea.ilmdaftar due to from pid 4740]
+12-29 12:09:27.445   480  1069 I am_kill : [0,3044,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,0,isolated not needed]
+12-29 12:09:27.685   480   751 I am_proc_died: [0,3044,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,0,10]
+12-29 12:09:27.805   480   518 I am_proc_start: [0,4763,10174,com.azharmea.ilmdaftar,next-top-activity,{com.azharmea.ilmdaftar/com.azharmea.ilmdaftar.MainActivity}]
+12-29 12:09:29.400   480   518 I am_proc_start: [0,4828,99001,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,,{com.azharmea.ilmdaftar/org.chromium.content.app.SandboxedProcessService0:0}]
+12-29 12:10:10.085   480  1603 I am_kill : [0,4763,com.azharmea.ilmdaftar,0,stop com.azharmea.ilmdaftar due to from pid 5873]
+12-29 12:10:10.103   480  1603 I am_kill : [0,4828,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,0,isolated not needed]
+12-29 12:10:10.221   480  1552 I am_proc_died: [0,4828,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,0,10]
+12-29 12:10:10.834   480   518 I am_proc_start: [0,5888,10174,com.azharmea.ilmdaftar,next-top-activity,{com.azharmea.ilmdaftar/com.azharmea.ilmdaftar.MainActivity}]
+12-29 12:10:12.505   480   518 I am_proc_start: [0,5961,99002,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,,{com.azharmea.ilmdaftar/org.chromium.content.app.SandboxedProcessService0:0}]
+12-29 12:10:29.249   480   518 I am_proc_start: [0,6218,10123,com.google.android.webview,broadcast,{com.google.android.webview/com.google.android.libraries.phenotype.client.stable.PhenotypeUpdateBackgroundBroadcastReceiver}]
+12-29 12:09:25.732  4668  4668 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-29 12:09:26.116  4668  4668 D AndroidRuntime: Shutting down VM
+12-29 12:09:27.442   480  1069 I ActivityManager: Killing 2833:com.azharmea.ilmdaftar/u0a174 (adj 0): stop com.azharmea.ilmdaftar due to from pid 4740
+12-29 12:09:50.622  5559  5559 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 12:09:50.651  5559  5559 I AndroidRuntime: Using default boot image
+12-29 12:09:50.651  5559  5559 I AndroidRuntime: Leaving lock profiling enabled
+12-29 12:09:51.010  5559  5559 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-29 12:09:52.414  5559  5559 D AndroidRuntime: Shutting down VM
+12-29 12:10:01.132  4493  4493 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:01.558  5748  5748 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:10.085   480  1603 I ActivityManager: Killing 4763:com.azharmea.ilmdaftar/u0a174 (adj 0): stop com.azharmea.ilmdaftar due to from pid 5873
+12-29 12:10:27.402  6147  6147 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:30.690  6333  6333 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:32.441  6380  6380 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:34.021  6414  6414 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 12:10:34.059  6414  6414 I AndroidRuntime: Using default boot image
+12-29 12:10:34.059  6414  6414 I AndroidRuntime: Leaving lock profiling enabled
+12-29 12:10:34.072  6418  6418 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:34.429  6414  6414 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-29 12:10:35.122  6453  6453 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:35.576  6414  6414 D AndroidRuntime: Shutting down VM
+12-29 12:10:36.077  6475  6475 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:36.732  6501  6501 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:37.649  6521  6521 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:37.935  6542  6542 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:38.295  6563  6563 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:38.393  6581  6581 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:38.522  6599  6599 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:38.614  6617  6617 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:38.894  6635  6635 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:39.041  6653  6653 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:39.165  6670  6670 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:39.305  6688  6688 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:39.412  6706  6706 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:40.799  6779  6779 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:40.945  6803  6803 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:41.110  6821  6821 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:46.891  6882  6882 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:47.092  6900  6900 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:47.239  6920  6920 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 1970-01-01 00:00:00.000
+  package: com.azharmea.ilmdaftar
+    Historical Process Exit for uid=10174
+        ApplicationExitInfo #0:
+          timestamp=2026-12-29 12:10:10.103 pid=4828 realUid=99001 packageUid=10174 definingUid=10123 user=0
+          process=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 reason=13 (OTHER KILLS BY SYSTEM) subreason=17 (ISOLATED NOT NEEDED) status=0
+          importance=300 pss=0.00 rss=0.00 description=isolated not needed state=empty trace=null
+        ApplicationExitInfo #1:
+          timestamp=2026-12-29 12:10:10.085 pid=4763 realUid=10174 packageUid=10174 definingUid=10174 user=0
+          process=com.azharmea.ilmdaftar reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) status=0
+          importance=100 pss=69MB rss=143MB description=stop com.azharmea.ilmdaftar due to from pid 5873 state=empty trace=null
+        ApplicationExitInfo #2:
+          timestamp=2026-12-29 12:09:27.445 pid=3044 realUid=99000 packageUid=10174 definingUid=10123 user=0
+          process=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 reason=13 (OTHER KILLS BY SYSTEM) subreason=17 (ISOLATED NOT NEEDED) status=0
+          importance=300 pss=71MB rss=155MB description=isolated not needed state=empty trace=null
+        ApplicationExitInfo #3:
+          timestamp=2026-12-29 12:09:27.442 pid=2833 realUid=10174 packageUid=10174 definingUid=10174 user=0
+          process=com.azharmea.ilmdaftar reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) status=0
+          importance=100 pss=62MB rss=107MB description=stop com.azharmea.ilmdaftar due to from pid 4740 state=empty trace=null
+webview:     versionName=109.0.5414.123     lastUpdateTime=2024-09-09 22:59:58     versionName=109.0.5414.123     lastUpdateTime=2024-09-09 22:59:58 
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.azharmea.ilmdaftar/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.azharmea.ilmdaftar/.MainActivity
+TotalTime: 1799
+WaitTime: 1861
+Complete
+JS: 1
+xy 349 375 992 437 
+rel PICK: 
+JS: "[{\"name\":\"Karim\",\"tel\":\"+8801711000000\"}]"
+JS: 1
+rel BACK: 
+JS: "[{\"name\":\"Karim\",\"tel\":\"+8801711000000\"},null]"
+--- why 3
+12-29 12:09:29.400   480   518 I am_proc_start: [0,4828,99001,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,,{com.azharmea.ilmdaftar/org.chromium.content.app.SandboxedProcessService0:0}]
+12-29 12:10:10.085   480  1603 I am_kill : [0,4763,com.azharmea.ilmdaftar,0,stop com.azharmea.ilmdaftar due to from pid 5873]
+12-29 12:10:10.103   480  1603 I am_kill : [0,4828,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,0,isolated not needed]
+12-29 12:10:10.221   480  1552 I am_proc_died: [0,4828,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,0,10]
+12-29 12:10:10.834   480   518 I am_proc_start: [0,5888,10174,com.azharmea.ilmdaftar,next-top-activity,{com.azharmea.ilmdaftar/com.azharmea.ilmdaftar.MainActivity}]
+12-29 12:10:12.505   480   518 I am_proc_start: [0,5961,99002,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,,{com.azharmea.ilmdaftar/org.chromium.content.app.SandboxedProcessService0:0}]
+12-29 12:10:29.249   480   518 I am_proc_start: [0,6218,10123,com.google.android.webview,broadcast,{com.google.android.webview/com.google.android.libraries.phenotype.client.stable.PhenotypeUpdateBackgroundBroadcastReceiver}]
+12-29 12:10:54.056   480   517 I am_kill : [0,5888,com.azharmea.ilmdaftar,0,stop com.azharmea.ilmdaftar due to installPackageLI]
+12-29 12:10:54.066   480   517 I am_kill : [0,5961,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,0,isolated not needed]
+12-29 12:10:54.315   480  1600 I am_proc_died: [0,5961,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,0,10]
+12-29 12:10:56.071   480   518 I am_proc_start: [0,7199,10174,com.azharmea.ilmdaftar,next-top-activity,{com.azharmea.ilmdaftar/com.azharmea.ilmdaftar.MainActivity}]
+12-29 12:10:56.953   480   518 I am_proc_start: [0,7247,99003,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,,{com.azharmea.ilmdaftar/org.chromium.content.app.SandboxedProcessService0:0}]
+12-29 12:10:32.441  6380  6380 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:34.021  6414  6414 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 12:10:34.059  6414  6414 I AndroidRuntime: Using default boot image
+12-29 12:10:34.059  6414  6414 I AndroidRuntime: Leaving lock profiling enabled
+12-29 12:10:34.072  6418  6418 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:34.429  6414  6414 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-29 12:10:35.122  6453  6453 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:35.576  6414  6414 D AndroidRuntime: Shutting down VM
+12-29 12:10:36.077  6475  6475 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:36.732  6501  6501 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:37.649  6521  6521 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:37.935  6542  6542 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:38.295  6563  6563 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:38.393  6581  6581 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:38.522  6599  6599 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:38.614  6617  6617 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:38.894  6635  6635 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:39.041  6653  6653 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:39.165  6670  6670 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:39.305  6688  6688 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:39.412  6706  6706 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:40.799  6779  6779 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:40.945  6803  6803 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:41.110  6821  6821 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:46.891  6882  6882 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:47.092  6900  6900 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:47.239  6920  6920 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:10:54.056   480   517 I ActivityManager: Killing 5888:com.azharmea.ilmdaftar/u0a174 (adj 0): stop com.azharmea.ilmdaftar due to installPackageLI
+12-29 12:11:17.989  7755  7755 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 12:11:18.022  7755  7755 I AndroidRuntime: Using default boot image
+12-29 12:11:18.022  7755  7755 I AndroidRuntime: Leaving lock profiling enabled
+12-29 12:11:18.384  7755  7755 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-29 12:11:19.490  7755  7755 D AndroidRuntime: Shutting down VM
+12-29 12:11:21.894  7786  7786 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:11:22.193  7819  7819 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:11:22.442  7837  7837 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:11:25.020  7861  7861 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:11:30.937  7949  7949 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:11:31.060  7968  7968 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 12:11:31.137  7984  7984 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 1970-01-01 00:00:00.000
+  package: com.azharmea.ilmdaftar
+    Historical Process Exit for uid=10174
+        ApplicationExitInfo #0:
+          timestamp=2026-12-29 12:10:54.066 pid=5961 realUid=99002 packageUid=10174 definingUid=10123 user=0
+          process=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 reason=13 (OTHER KILLS BY SYSTEM) subreason=17 (ISOLATED NOT NEEDED) status=0
+          importance=300 pss=0.00 rss=0.00 description=isolated not needed state=empty trace=null
+        ApplicationExitInfo #1:
+          timestamp=2026-12-29 12:10:54.056 pid=5888 realUid=10174 packageUid=10174 definingUid=10174 user=0
+          process=com.azharmea.ilmdaftar reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) status=0
+          importance=100 pss=76MB rss=137MB description=stop com.azharmea.ilmdaftar due to installPackageLI state=empty trace=null
+        ApplicationExitInfo #2:
+          timestamp=2026-12-29 12:10:10.103 pid=4828 realUid=99001 packageUid=10174 definingUid=10123 user=0
+          process=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 reason=13 (OTHER KILLS BY SYSTEM) subreason=17 (ISOLATED NOT NEEDED) status=0
+          importance=300 pss=0.00 rss=0.00 description=isolated not needed state=empty trace=null
+        ApplicationExitInfo #3:
+          timestamp=2026-12-29 12:10:10.085 pid=4763 realUid=10174 packageUid=10174 definingUid=10174 user=0
+          process=com.azharmea.ilmdaftar reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) status=0
+          importance=100 pss=69MB rss=143MB description=stop com.azharmea.ilmdaftar due to from pid 5873 state=empty trace=null
+        ApplicationExitInfo #4:
+          timestamp=2026-12-29 12:09:27.445 pid=3044 realUid=99000 packageUid=10174 definingUid=10123 user=0
+          process=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 reason=13 (OTHER KILLS BY SYSTEM) subreason=17 (ISOLATED NOT NEEDED) status=0
+          importance=300 pss=71MB rss=155MB description=isolated not needed state=empty trace=null
+        ApplicationExitInfo #5:
+          timestamp=2026-12-29 12:09:27.442 pid=2833 realUid=10174 packageUid=10174 definingUid=10174 user=0
+          process=com.azharmea.ilmdaftar reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) status=0
+          importance=100 pss=62MB rss=107MB description=stop com.azharmea.ilmdaftar due to from pid 4740 state=empty trace=null
+webview:     versionName=109.0.5414.123     lastUpdateTime=2024-09-09 22:59:58     versionName=109.0.5414.123     lastUpdateTime=2024-09-09 22:59:58 
