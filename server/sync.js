@@ -3,6 +3,7 @@
 import { Bad, settings, quota, text, limit } from './util.js';
 import { who } from './auth.js';
 import { drop } from './share.js';
+import { keep } from '../src/hisab-rules.js';
 
 const KINDS = new Set(['note', 'folder', 'vault', 'quran', 'nos', 'hisab']), BIG = 800e3, MAX = 24e6;
 const okId = v => { if (typeof v !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(v)) throw new Bad('input'); return v; };
@@ -11,10 +12,11 @@ export const load = async (env, r) => { if (!r.file) return r.data; const o = aw
 
 async function pushOne(env, u, room, it) {
   if (!KINDS.has(it?.kind) || !Number.isInteger(it.base) || it.base < 0) throw new Bad('input');
-  const id = okId(it.id), gone = it.gone ? 1 : 0, data = gone ? null : JSON.stringify(it.data); if (!gone && (!it.data || typeof it.data !== 'object')) throw new Bad('input');
-  const size = gone ? 0 : bytes(data); if (size > MAX) return { id, kind: it.kind, status: 'big' };
+  const id = okId(it.id), gone = it.gone ? 1 : 0; let data = gone ? null : JSON.stringify(it.data); if (!gone && (!it.data || typeof it.data !== 'object')) throw new Bad('input');
   const cur = await env.DB.prepare('SELECT rev,size,gone,file,data FROM items WHERE user=? AND kind=? AND id=?').bind(u.id, it.kind, id).first();
   if ((cur?.rev || 0) !== it.base) return { id, kind: it.kind, status: 'conflict', rev: cur?.rev || 0, gone: cur ? cur.gone : 1, data: cur && !cur.gone ? JSON.parse(await load(env, cur)) : null };
+  if (it.kind === 'hisab' && cur && !cur.gone && !gone && it.data.hisab?.k === 'p' && !it.data.hisab.tu) { const was = JSON.parse(await load(env, cur) || '{}').hisab, h = keep(it.data.hisab, was); if (h !== it.data.hisab) data = JSON.stringify({ ...it.data, hisab: h }); } // পুরনো অ্যাপ প্রতিষ্ঠান চেনে না
+  const size = gone ? 0 : bytes(data); if (size > MAX) return { id, kind: it.kind, status: 'big' };
   const grow = size - (cur?.size || 0); if (grow > 0 && grow > room.left) return { id, kind: it.kind, status: 'full' };
   const rev = it.base + 1; let file = null;
   if (size > BIG) { file = `u/${u.id}/n/${id}/${rev}-${crypto.randomUUID().slice(0, 8)}`; await env.FILES.put(file, data); }

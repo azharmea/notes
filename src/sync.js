@@ -39,8 +39,8 @@ const pack = n => ({ title: n.title, doc: n.doc, enc: n.enc, folder: n.folder, t
 const strip = q => { const { b, c, cu, k, m } = q, line = o => Object.fromEntries(Object.entries(o).sort(([x], [y]) => x - y)); return { b: line(b), c, cu, k, ...(m && { m: line(m) }) }; };
 const alike = (a, b) => JSON.stringify({ ...pack(a), updated: 0 }) === JSON.stringify({ ...pack(b), updated: 0 });
 
-async function applyRemote(it) {
-  const key = kindKey(it.kind, it.id), s = await db.get('sync', key); if (s && s.srev >= it.rev) return;
+async function applyRemote(it, redo = false) { // redo: একই সংস্করণ আবার মেলানো, যখন আগের অ্যাপ তার কিছু অংশ ফেলে দিয়েছিল
+  const key = kindKey(it.kind, it.id), s = await db.get('sync', key); if (s && s.srev >= it.rev && !(redo && it.kind === 'hisab' && !it.gone && s.srev === it.rev && !s.gone)) return;
   if (it.kind === 'folder') {
     const cur = await db.get('folders', it.id), d = cur && dirty(cur, s);
     if (d) return db.put('sync', { key, srev: it.rev, lrev: -1 });
@@ -97,8 +97,8 @@ async function applyRemote(it) {
 }
 
 async function pull() {
-  // অ্যাপ হালনাগাদের আগে অন্য ফোনে লেখা হিসাব: seq ততক্ষণে পেরিয়ে গেছে, তাই একবার শুধু হিসাবগুলো আনা
-  for (let c = 0; !acct.hs;) { const r = await api('pull?v=3&only=hisab&since=' + c); for (const it of r.items) await applyRemote(it); c = r.seq; if (!r.more) { acct.hs = 1; await saveAcct(); } }
+  // অ্যাপ হালনাগাদের আগে অন্য ফোনে লেখা হিসাব: seq ততক্ষণে পেরিয়ে গেছে, তাই একবার শুধু হিসাবগুলো আনা (২: প্রতিষ্ঠান ও ধরন আসার পর আবার একবার, আগের অ্যাপ এ দুটি ফেলে দিয়েছিল)
+  for (let c = 0; acct.hs !== 2;) { const r = await api('pull?v=3&only=hisab&since=' + c); for (const it of r.items) await applyRemote(it, true); c = r.seq; if (!r.more) { acct.hs = 2; await saveAcct(); } }
   for (;;) {
     const r = await api('pull?v=3&since=' + acct.seq);
     if (r.items.length) news = true;

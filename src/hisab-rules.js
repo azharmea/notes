@@ -1,4 +1,6 @@
 // হিসাবের নিয়ম: অ্যাপ, সিঙ্ক আর বাইরের পাতা একই ফাইল ধরে গোনে, তাই অঙ্ক কখনো আলাদা হয় না।
+// প্রতিষ্ঠান: {k:'o', name, del, made, mu, lines:{}}। মানুষের খাতায় org = প্রতিষ্ঠানের পরিচয় ('' = ব্যক্তিগত), ty = 'c' কাস্টমার, 's' সাপ্লায়ার, '' পার্সন, tu = এ দুটি কখন বদলেছে।
+// tu আলাদা, কারণ পুরনো অ্যাপ এগুলো চেনে না: সেখান থেকে নাম বদলালেও প্রতিষ্ঠান ও ধরন মোছে না (keep, merge)। প্রতিষ্ঠানের দিনের খাতা: d-২০২৬-১২-<পরিচয়>
 // টাকা সবসময় পয়সায় (পূর্ণ সংখ্যা)। মানুষের খাতায় d=1 দিলাম (আমি পাব), d=-1 পেলাম। দিনের খাতায় d=1 আয়, d=-1 খরচ।
 // খাতা: {k:'p'|'d', name, tel, cur, note, due, del, made, mu, lines:{id:{d,a,n,day,at,u,e,c,cur} | {x:1,u}}}; মোছা লেখার চিহ্ন (x) থাকে, নইলে অন্য ফোন থেকে ফিরে আসত
 export const MAX = 1e13, CURS = ['৳', 'SR', '₹', 'Rs', '$', '€', '£', 'AED', 'RM', 'QR', 'KD', 'OMR', 'BD', 'S$'];
@@ -11,17 +13,22 @@ const line = (l, k) => {
   if (l.d !== 1 && l.d !== -1 || !Number.isSafeInteger(l.a) || l.a <= 0 || l.a > MAX || !okDay(l.day)) return null;
   return { d: l.d, a: l.a, n: s(l.n, 500), day: l.day, at: ts(l.at) || l.u, u: l.u, ...(ts(l.e) && { e: l.e }), ...(k === 'd' && { c: s(l.c, 12), cur: s(l.cur, 6) || '৳' }) };
 };
+const place = b => ts(b.tu) ? { org: okId(b.org) ? b.org : '', ty: b.ty === 'c' || b.ty === 's' ? b.ty : '', tu: b.tu } : {};
+// পুরনো অ্যাপ থেকে আসা খাতায় প্রতিষ্ঠান ও ধরন না থাকলে সার্ভার আগেরটাই রাখে
+export const keep = (now, was) => now?.k === 'p' && was?.k === 'p' && !ts(now.tu) && ts(was.tu) ? { ...now, ...place(was) } : now;
 // বাইরে থেকে আসা খাতা (সার্ভার, ব্যাকআপ) যাচাই; ক্রম সবসময় এক, তাই লেখা মিলিয়ে সমান কি না বোঝা যায়
 export function clean(b) {
-  if (!b || typeof b !== 'object' || b.k !== 'p' && b.k !== 'd' || !b.lines || typeof b.lines !== 'object') return null;
+  if (!b || typeof b !== 'object' || !['p', 'd', 'o'].includes(b.k) || !b.lines || typeof b.lines !== 'object') return null;
   const lines = Object.fromEntries(Object.keys(b.lines).filter(okId).sort().map(i => [i, line(b.lines[i], b.k)]).filter(x => x[1]));
-  return b.k === 'd' ? { k: 'd', lines } : { k: 'p', name: s(b.name, 80) || '?', tel: s(b.tel, 30), cur: s(b.cur, 6) || '৳', note: s(b.note, 300), due: okDay(b.due) ? b.due : '', del: ts(b.del), made: ts(b.made), mu: ts(b.mu), lines };
+  if (b.k === 'o') return { k: 'o', name: s(b.name, 60) || '?', del: ts(b.del), made: ts(b.made), mu: ts(b.mu), lines: {} };
+  return b.k === 'd' ? { k: 'd', lines } : { k: 'p', name: s(b.name, 80) || '?', tel: s(b.tel, 30), cur: s(b.cur, 6) || '৳', note: s(b.note, 300), due: okDay(b.due) ? b.due : '', del: ts(b.del), made: ts(b.made), mu: ts(b.mu), ...place(b), lines };
 }
 const later = (a, b, k) => !a ? b : !b ? a : a[k] !== b[k] ? (a[k] > b[k] ? a : b) : JSON.stringify(a) >= JSON.stringify(b) ? a : b;
 // দুই ফোনের খাতা মেলানো: প্রতিটি লেনদেনের নতুনটি থাকে, কোনোটি চাপা পড়ে না। যে ফোনেই মেলানো হোক ফল এক
 export function merge(a, b) {
   a = clean(a); b = clean(b); if (!a || !b) return a || b; const lines = {}; for (const i of new Set([...Object.keys(a.lines), ...Object.keys(b.lines)])) lines[i] = later(a.lines[i], b.lines[i], 'u');
-  const head = ({ lines, ...m }) => m; return clean({ ...(a.k === 'p' ? later(head(a), head(b), 'mu') : a), lines });
+  const head = ({ lines, org, ty, tu, ...m }) => m, P = place(a), Q = place(b), spot = !P.tu ? Q : !Q.tu ? P : later(P, Q, 'tu');
+  if (a.k !== b.k) return JSON.stringify(a) >= JSON.stringify(b) ? a : b; return clean({ ...(a.k === 'd' ? a : later(head(a), head(b), 'mu')), ...(a.k === 'p' && spot), lines });
 }
 export const same = (a, b) => JSON.stringify(clean(a)) === JSON.stringify(clean(b));
 export const list = b => Object.entries(b.lines).filter(([, l]) => !l.x).map(([id, l]) => ({ id, ...l })).sort((x, y) => x.day < y.day ? -1 : x.day > y.day ? 1 : x.at - y.at || (x.id < y.id ? -1 : 1));
