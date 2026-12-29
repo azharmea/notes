@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -17,6 +18,7 @@ import android.print.PageRange;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
+import android.provider.ContactsContract;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.view.View;
@@ -44,10 +46,11 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     static final String HOST = "notes.ilmchat.com", HOME = "https://" + HOST + "/";
-    static final int NOTIF = 1, GEO = 2, FILES = 3;
+    static final int NOTIF = 1, GEO = 2, CONTACT = 77, FILES = 3;
     static volatile MainActivity front, last; // front: পর্দায় থাকলে; তখন নোটিফিকেশনের বদলে পাতাই জানায়
     String aya; // notes.ilmchat.com/2.255 থেকে আসা আয়াত
     String login; // ব্রাউজার থেকে আসা একবারের কোড, পাতা নিজে চেয়ে নেয়
@@ -129,7 +132,17 @@ public class MainActivity extends Activity {
         }
     }
 
+    // কন্ট্যাক্ট: ফোনের নিজের তালিকা খোলে, আর শুধু বাছা নম্বরটিই পড়া যায়। তাই READ_CONTACTS অনুমতি লাগে না, চাওয়াও হয় না
+    void contact() { try { startActivityForResult(new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), CONTACT); } catch (ActivityNotFoundException | SecurityException e) { tell("contact", "{\"no\":1}"); } }
+    private String person(Intent d) {
+        if (d == null || d.getData() == null) return "null";
+        try (Cursor c = getContentResolver().query(d.getData(), new String[] { ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER }, null, null, null)) {
+            if (c == null || !c.moveToFirst()) return "{\"no\":1}"; String n = c.getString(0), t = c.getString(1);
+            return new JSONObject().put("name", n == null ? "" : n).put("tel", t == null ? "" : t).toString().replace("\u2028", " ").replace("\u2029", " ");
+        } catch (Exception e) { return "{\"no\":1}"; }
+    }
     @Override protected void onActivityResult(int q, int r, Intent d) {
+        if (q == CONTACT) { tell("contact", r == RESULT_OK ? person(d) : "null"); return; }
         if (q != FILES || chosen == null) return; Uri[] u = null;
         if (r == RESULT_OK) { if (photo != null) u = new Uri[] { photo }; else if (d != null && d.getClipData() != null) { u = new Uri[d.getClipData().getItemCount()]; for (int i = 0; i < u.length; i++) u[i] = d.getClipData().getItemAt(i).getUri(); } else if (d != null && d.getData() != null) u = new Uri[] { d.getData() }; }
         chosen.onReceiveValue(u); chosen = null; photo = null;

@@ -41,6 +41,7 @@ class Bridge {
     @JavascriptInterface public void bars(int r, int g, int b, int r2, int g2, int b2) { m.runOnUiThread(() -> m.bars(0xFF000000 | r << 16 | g << 8 | b, 0xFF000000 | r2 << 16 | g2 << 8 | b2)); }
     @JavascriptInterface public void full(boolean on) { m.runOnUiThread(() -> m.full(on)); }
     @JavascriptInterface public void openUrl(String u) { m.runOnUiThread(() -> m.outside(Uri.parse(u))); }
+    @JavascriptInterface public void contact() { m.runOnUiThread(m::contact); }
     @JavascriptInterface public void print(String title) { m.runOnUiThread(() -> m.print(title)); }
 
     @JavascriptInterface public void askNotif() {

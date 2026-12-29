@@ -81,12 +81,18 @@ export function person(id) {
   const fb = (k, ic, dd) => h('button', { type: 'button', class: 'pk-' + k, onclick: () => write(id, null, dd) }, icon(ic), h('span', {}, w(k))); foot.replaceChildren(fb('gave', 'moneyout', 1), fb('got', 'moneyin', -1));
   const d = sheet('', [box, foot], { class: 'full pks pkone hsone', onclose: () => { redraw = was; } }), title = d.querySelector('header h2'); title.dir = 'auto'; redraw = draw; draw(); look();
 }
+// কন্ট্যাক্ট থেকে একজন: অ্যাপে ফোনের নিজের তালিকা (MainActivity.contact), Android-এর Chrome-এ ব্রাউজারেরটি; অন্য কোথাও বোতামই থাকে না
+const canPick = () => !!N.app || !!navigator.contacts?.select;
+async function pick() {
+  if (N.app) { if (typeof N.app.contact !== 'function') { toast(w('pickUp'), null, null, 8000); return null; } const c = await N.wait('contact', 'contact'); if (c?.no) toast(w('pickNo')); return c && !c.no ? c : null; }
+  try { const [c] = await navigator.contacts.select(['name', 'tel'], { multiple: false }); return c ? { name: c.name?.[0] || '', tel: c.tel?.[0] || '' } : null; } catch (e) { console.warn(e); toast(w('pickNo')); return null; }
+}
 function who(id) {
   const b = id && B[id], I = { name: h('input', { id: 'hs-name', dir: 'auto', autocomplete: 'off', maxlength: '80', value: b?.name || '' }), tel: h('input', { id: 'hs-tel', type: 'tel', inputmode: 'tel', dir: 'ltr', autocomplete: 'off', maxlength: '30', value: b?.tel || '' }), note: h('input', { id: 'hs-note', dir: 'auto', autocomplete: 'off', maxlength: '300', value: b?.note || '' }) }, cur = curs(b?.cur || curNow()), err = h('p', { class: 'err', role: 'alert' });
-  const d = sheet(w(id ? 'editP' : 'addP'), h('form', { onsubmit: async e => {
+  const d = sheet(w(id ? 'editP' : 'addP'), h('form', { class: 'hsform', onsubmit: async e => {
     e.preventDefault(); const v = k => I[k].value.trim(); if (!v('name')) { err.textContent = w('needName'); return I.name.focus(); } const n = id || uid(), now = Date.now(); keepCur(cur.value);
     if (await edit(n, x => ({ ...(x || { k: 'p', due: '', del: 0, made: now, lines: {} }), name: v('name'), tel: v('tel'), note: v('note'), cur: cur.value, mu: now }))) { d.close(); if (!id) person(n); }
-  } }, h('div', { class: 'fields' }, field(w('fName'), I.name), field(w('fTel'), I.tel), field(w('fCur'), cur), field(w('fNote'), I.note)), err, h('div', { class: 'acts' }, h('button', { class: 'main' }, w('save'))))); I.name.focus();
+  } }, canPick() ? h('button', { type: 'button', class: 'plain hspick', onclick: async () => { const c = await pick(); if (!c) return; if (c.name) I.name.value = c.name.trim().slice(0, 80); I.tel.value = c.tel.split(/[;,]/)[0].replace(/[^\d০-৯٠-٩+ -]/g, '').trim().slice(0, 30); err.textContent = ''; } }, icon('contact'), h('span', {}, w('pick'))) : null, h('div', { class: 'fields' }, field(w('fName'), I.name), field(w('fTel'), I.tel), field(w('fCur'), cur), field(w('fNote'), I.note)), err, h('div', { class: 'acts' }, h('button', { class: 'main' }, w('save'))))); (canPick() ? d.querySelector('.hspick') : I.name).focus(); // কিবোর্ড উঠে বোতামটি ঢেকে না দেয়
 }
 // লেখা: id মানুষের খাতা বা 'd' (দিনের খাতা); dd দিলাম/পেলাম বা আয়/খরচ; e থাকলে সংশোধন
 function write(id, e, dd) {
