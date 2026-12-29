@@ -23,5 +23,8 @@ taptext() { adb shell uiautomator dump /sdcard/u.xml >/dev/null; XY=$(adb shell 
 run() { K=$1; adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 12
 node js.mjs 'window.__c=[];addEventListener("ilm-app",e=>e.detail.k=="contact"&&__c.push(e.detail.v));IlmApp.contact();1'; sleep 7; S $K-list; taptext "$2"; sleep 5; S $K-back; echo "$K PICK: "; node js.mjs 'JSON.stringify(__c)'
 node js.mjs 'IlmApp.contact();1'; sleep 5; adb shell input keyevent BACK; sleep 1; [ "$(adb shell dumpsys window | grep -c "mCurrentFocus.*$P")" = 0 ] && adb shell input keyevent BACK; sleep 3; echo "$K BACK: "; node js.mjs 'JSON.stringify(__c)'; }
-run debug "Salman Bhai"
-adb logcat -d | grep -E "AndroidRuntime|FATAL|SecurityException" | grep -v "D AndroidRuntime" | tail
+why() { echo "--- why $1"; adb logcat -b events -d | grep -aE "am_proc_died|am_kill|am_crash|am_proc_start|am_wtf" | grep -aE "ilmdaftar|webview" | tail -12; adb logcat -d | grep -aE "Killing .*ilmdaftar|FATAL|F DEBUG|AndroidRuntime: |libc +: Fatal|has died.*ilm|update of|webview.*(updat|replac)" | tail -40; adb shell dumpsys activity exit-info com.azharmea.ilmdaftar 2>/dev/null | head -40; echo "webview: $(adb shell dumpsys package com.google.android.webview | grep -E 'versionName|lastUpdateTime' | tr '\n' ' ')"; }
+adb logcat -G 16M
+run debug "Salman Bhai"; why 1
+run again "Karim"; why 2
+adb install -r rel.apk; run rel "Karim" || true; S rel-end; why 3

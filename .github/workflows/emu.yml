@@ -5,7 +5,7 @@ jobs:
   emu:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { api: [28, 34] } }
+    strategy: { fail-fast: false, matrix: { api: [34, 35] } }
     env:
       PEEK: "1"
       NEWS: "http://10.0.2.2:8799/api/khobor"
