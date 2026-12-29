@@ -5,6 +5,7 @@ import { routes as sync, asset } from './sync.js';
 import { routes as pay } from './pay.js';
 import { routes as share, view } from './share.js';
 import { routes as paka } from './paka.js';
+import { routes as hisab } from './hisab.js';
 import { invited, INVITE } from './ayat.js';
 import { routes as khobor } from './khobor.js';
 import { routes as dak, remind } from './dak.js';
@@ -17,7 +18,7 @@ import { tilawat, shobdo } from './tilawat.js';
 import { mushaf } from './mushaf.js';
 import { wbw, weekly } from './qf.js';
 import { tafsir, nightly as tafsirs } from './tafsir.js';
-const routes = { ...auth, ...sync, ...pay, ...share, ...khobor, ...paka, ...dak, ...ilm, ...team(admin) };
+const routes = { ...auth, ...sync, ...pay, ...share, ...khobor, ...paka, ...hisab, ...dak, ...ilm, ...team(admin) };
 
 export default {
   async fetch(req, env, ctx) {

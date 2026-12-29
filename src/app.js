@@ -15,6 +15,7 @@ import { download, framed, toPrint, toDocx, toText, makeBackup, readBackup, cite
 import * as Y from './sync.js';
 import * as Nos from './nombor.js';
 import * as Kh from './khobor.js';
+import * as Hsb from './hisab.js';
 import * as Ilm from './ilm.js';
 import * as Hd from './hadis.js';
 import * as Pk from './paka.js';
@@ -131,7 +132,7 @@ function drawSide() {
       h('button', { type: 'button', class: 'nav dro', onclick: () => { shutSide(); newNote(); } }, h('i', { class: 'tile' }, icon('plus')), h('span', {}, t('newNote'))), h('button', { type: 'button', class: 'nav dro', onclick: () => { shutSide(); seek(true); } }, h('i', { class: 'tile' }, icon('search')), h('span', {}, t('seek'))),
       item('all', 'notebook', t('all'), ns.length), item('pinned', 'pin', t('pinned'), ns.filter(n => n.pin).length), item('kitab', 'book', t('kitab'), books().length),
       item('quran', 'mushaf', t('quran')),
-      item('secret', S.key ? 'unlock' : 'lock', t('secret'), ns.filter(n => n.enc).length), h('button', { type: 'button', class: 'nav', onclick: () => { document.body.classList.remove('drawer'); templates(); } }, h('i', { class: 'tile t-tpl' }, icon('tpl')), h('span', {}, t('tpls'))), h('button', { type: 'button', class: 'nav', onclick: () => { shutSide(); Pk.open(); } }, h('i', { class: 'tile t-tpl' }, icon('handshake')), h('span', {}, t('pkN')), Pk.waiting() ? h('b', { class: 'pkdot' }, num(Pk.waiting())) : null), item('trash', 'trash', t('trash'), [...S.notes.values()].filter(n => n.deleted).length), h('button', { type: 'button', class: 'nav' + (Kh.fresh() ? ' news' : ''), onclick: () => { shutSide(); Kh.open(); } }, h('i', { class: 'tile t-set' }, icon('bell')), h('span', {}, t('bell'))),
+      item('secret', S.key ? 'unlock' : 'lock', t('secret'), ns.filter(n => n.enc).length), h('button', { type: 'button', class: 'nav', onclick: () => { document.body.classList.remove('drawer'); templates(); } }, h('i', { class: 'tile t-tpl' }, icon('tpl')), h('span', {}, t('tpls'))), h('button', { type: 'button', class: 'nav', onclick: () => { shutSide(); Hsb.open(); } }, h('i', { class: 'tile t-tpl' }, icon('wallet')), h('span', {}, t('hsN'))), h('button', { type: 'button', class: 'nav', onclick: () => { shutSide(); Pk.open(); } }, h('i', { class: 'tile t-tpl' }, icon('handshake')), h('span', {}, t('pkN')), Pk.waiting() ? h('b', { class: 'pkdot' }, num(Pk.waiting())) : null), item('trash', 'trash', t('trash'), [...S.notes.values()].filter(n => n.deleted).length), h('button', { type: 'button', class: 'nav' + (Kh.fresh() ? ' news' : ''), onclick: () => { shutSide(); Kh.open(); } }, h('i', { class: 'tile t-set' }, icon('bell')), h('span', {}, t('bell'))),
       h('div', { class: 'navh' }, h('h2', {}, t('folders')), btn('folderplus', t('newFolder'), () => editFolder())),
       S.folders.map(f => h('div', { class: 'navrow' }, item('folder', 'folder', f.name, ns.filter(n => n.folder === f.id).length, f.id), btn('dots', t('more') + ': ' + f.name, e => menu(e.currentTarget, [{ icon: 'pencil', label: t('rename'), do: () => editFolder(f) }, { icon: 'trash', label: t('delFolder'), danger: true, do: () => dropFolder(f) }])))),
       tags.size ? h('div', { class: 'navh' }, h('h2', {}, t('tags'))) : null,
@@ -198,7 +199,7 @@ function grouped(l, type) {
 function phoneTop() {
   const q = (k, ic, l) => h('button', { type: 'button', class: 'mq q-' + k, onclick: () => quick(k) }, h('i', {}, icon(ic)), h('span', {}, t(l)));
   return h('div', { class: 'mtop' }, Tila.resume(),
-    h('div', { class: 'mqs', role: 'group', 'aria-label': t('quick') }, q('ayah', 'book', 'sAyah'), q('tpl', 'tpl', 'tpls'), q('list', 'check', 'qList'), q('file', 'scan', 'sFile'), q('paka', 'handshake', 'pkS')));
+    h('div', { class: 'mqs', role: 'group', 'aria-label': t('quick') }, q('ayah', 'book', 'sAyah'), q('tpl', 'tpl', 'tpls'), q('list', 'check', 'qList'), q('file', 'scan', 'sFile'), q('hisab', 'wallet', 'hsN')));
 }
 let chipAt = 0;
 function chips() {
@@ -213,7 +214,7 @@ function drawList() {
   $('ltitle').textContent = q && type !== 'quran' ? t('search') : small() && type === 'all' ? t('app') : viewName(); $('ltitle').dir = 'auto'; $('q').placeholder = t(type === 'quran' ? 'qSearch' : 'search');
   const out = [], age = performance.now() - came; box.classList.toggle('enter', !q && age < 900); box.style.setProperty('--el', -Math.round(age) + 'ms');
   if (!q && small()) { if (type === 'all') out.push(phoneTop()); if (['all', 'folder', 'tag'].includes(type)) { const c = chips(); if (c) out.push(c); } }
-  if (!q && type === 'all') { const k = Kh.card(), g = A.nag(), pk = Pk.card(), up = upCard(); if (up) out.push(up); if (pk) out.push(pk); if (k) out.push(k); if (g) out.push(g); }
+  if (!q && type === 'all') { const k = Kh.card(), g = A.nag(), pk = Pk.card(), up = upCard(); if (up) out.push(up); if (pk) out.push(pk); const hs = Hsb.card(); if (hs) out.push(hs); if (k) out.push(k); if (g) out.push(g); }
   if (!q && type === 'all' && !Y.account() && live().length > 1 && Date.now() - (S.lastBackup || S.firstRun) > 7 * DAY) out.push(h('div', { class: 'nag' }, h('span', {}, t('nag')), h('button', { type: 'button', onclick: backup }, t('backGet'))));
   if (type === 'quran') {
     out.push(...Sura.panel(q, () => { if (S.view.type === 'quran') drawList(); }, () => { enter(); drawList(); $('list').scrollTop = 0; })); S.more = false;
@@ -293,7 +294,7 @@ function blankPage() {
   const wall = h('div', { class: 'wall' }), rest = ns.filter(n => n !== last || ns.length === 1).sort((a, b) => b.pin - a.pin);
   const box = h('div', { class: 'home' }, h('div', { class: 'hin' + (homeSeen ? ' calm' : '') }, h('p', { class: 'hday' }, dayName()),
     h('button', { type: 'button', class: 'unwan', onclick: () => last ? openNote(last.id) : newNote() }, h('span', { class: 'uk' }, t(last ? 'resume' : 'begin')), h('strong', { dir: last ? dirOf(name(last)) : null }, last ? name(last) : t('newNote')), h('p', { dir: last ? dirOf(flat(last)) : null }, last ? cut(flat(last), 260) : t('pick')), seal),
-    h('div', { class: 'quicks', role: 'group', 'aria-label': t('quick') }, h('button', { type: 'button', class: 'qk q-mushaf', onclick: () => Tila.mushaf() }, h('i', {}, icon('mushaf')), h('span', {}, t('mushaf'))), q('ayah', 'book', 'qAyah'), q('tpl', 'tpl', 'tpls'), q('list', 'check', 'qList'), q('file', 'scan', 'qFile'), q('paka', 'handshake', 'pkN')),
+    h('div', { class: 'quicks', role: 'group', 'aria-label': t('quick') }, h('button', { type: 'button', class: 'qk q-mushaf', onclick: () => Tila.mushaf() }, h('i', {}, icon('mushaf')), h('span', {}, t('mushaf'))), q('ayah', 'book', 'qAyah'), q('tpl', 'tpl', 'tpls'), q('list', 'check', 'qList'), q('file', 'scan', 'qFile'), q('hisab', 'wallet', 'hsN')),
     bs.length ? [h('h2', {}, t('shelf')), h('div', { class: 'shelf' }, bs.map(b => cover(b, num(b.ids.size), () => go({ type: 'book', key: b.key })))), h('div', { class: 'plank' })] : null,
     rest.length ? [h('h2', {}, t('all')), wall] : null));
   layWall(box, wall, rest, name, flat, old ? Math.max(40, Math.ceil(at / 90)) : 40);
@@ -320,7 +321,7 @@ async function makeMold() {
   try { await db.saveNote(m, 0, null); } catch (e) { return fail(e); } S.notes.set(m.id, m); tell({ note: m.id }); toast(t('tplMade'), t('tplSee'), templates, 8000);
 }
 async function quick(k) {
-  if (k === 'tpl') return templates(); if (k === 'paka') return Pk.open(); await newNote(); if (!S.ed) return;
+  if (k === 'tpl') return templates(); if (k === 'hisab') return Hsb.open(); await newNote(); if (!S.ed) return;
   if (k === 'ayah') return putAyah(); if (k === 'file') return putScan();
   if (TPL[k]) { S.ed.commands.setContent(TPL[k](), { emitUpdate: true }); S.ed.commands.focus('end'); }
 }
@@ -711,7 +712,7 @@ async function boot() {
     addEventListener('pointerdown', Y.poke, true); addEventListener('keydown', Y.poke, true);
   }
   if (aya) enterBy(aya); if (new URLSearchParams(location.search).get('ilm') === '0') { history.replaceState(null, '', '/'); toast(t('ilGone')); }
-  if (!framed()) { Pk.setup({ ayah: p => Tila.fromLink(p) }); Pk.begin(redraw).catch(console.error); }
+  if (!framed()) { Pk.setup({ ayah: p => Tila.fromLink(p) }); Pk.begin(redraw).catch(console.error); Hsb.begin(redraw).catch(console.error); }
   if (!framed()) Kh.begin(redraw, { book: id => Pk.show(id), login: () => A.signIn() }).catch(console.error);
   Salat.begin(p => fetch('/api/' + p).then(r => { if (!r.ok) throw 0; return r.json(); }));
   if (!framed()) setTimeout(() => { if (!navigator.connection?.saveData) Quran.load().then(() => Mushaf.load()).catch(() => {}); }, 8000); // আয়াতের ভাণ্ডার চুপচাপ নামিয়ে রাখা, যাতে নেট ছাড়াও চলে

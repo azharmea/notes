@@ -4,7 +4,7 @@ import { Bad, settings, quota, text, limit } from './util.js';
 import { who } from './auth.js';
 import { drop } from './share.js';
 
-const KINDS = new Set(['note', 'folder', 'vault', 'quran', 'nos']), BIG = 800e3, MAX = 24e6;
+const KINDS = new Set(['note', 'folder', 'vault', 'quran', 'nos', 'hisab']), BIG = 800e3, MAX = 24e6;
 const okId = v => { if (typeof v !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(v)) throw new Bad('input'); return v; };
 const bytes = s => new TextEncoder().encode(s).length;
 export const load = async (env, r) => { if (!r.file) return r.data; const o = await env.FILES.get(r.file); return o ? o.text() : null; };
@@ -21,6 +21,7 @@ async function pushOne(env, u, room, it) {
   const secret = it.kind === 'note' && (gone || it.data.enc);
   if (cur && secret) await drop(env, u.id, id); // গোপন বা মোছা নোটের প্রকাশিত পাতা আগে নামে, তারপর বাকি কাজ
   else if (cur && it.kind === 'note') await env.DB.prepare('UPDATE shares SET hidden=?1 WHERE user=?2 AND note=?3 AND hidden!=?1').bind(it.data.deleted ? 1 : 0, u.id, id).run(); // ট্র্যাশে গেলে আড়াল, ফিরলে আবার দেখা যায়
+  if (gone && it.kind === 'hisab') await env.DB.prepare('DELETE FROM hlinks WHERE user=? AND book=? AND blocked=0').bind(u.id, id).run(); // খাতা চিরতরে মুছলে তার লিঙ্কও
   const shots = secret ? (await env.DB.prepare('SELECT id FROM assets WHERE user=? AND note=?').bind(u.id, id).all()).results : [];
   const r = await env.DB.batch([
     env.DB.prepare('UPDATE users SET seq=seq+1 WHERE id=?').bind(u.id),
@@ -42,7 +43,7 @@ export const routes = {
     return { out };
   },
   async 'GET pull'(env, req) {
-    const u = await who(env, req), Q = new URL(req.url).searchParams, since = Math.max(0, parseInt(Q.get('since')) || 0), old = Q.get('v') === '2' ? '' : " AND kind!='nos'"; // পুরনো অ্যাপ নম্বরের তালিকা চেনে না
+    const u = await who(env, req), Q = new URL(req.url).searchParams, since = Math.max(0, parseInt(Q.get('since')) || 0), v = Q.get('v'), old = Q.get('only') === 'hisab' ? " AND kind='hisab'" : v === '3' ? '' : v === '2' ? " AND kind!='hisab'" : " AND kind NOT IN ('nos','hisab')"; // পুরনো অ্যাপ নতুন জিনিস চেনে না; নতুন হলে only দিয়ে একবার পেছনেরগুলো নেয়
     if (since === u.seq) return { items: [], seq: since, more: false, top: u.seq };
     const heads = (await env.DB.prepare(`SELECT kind,id,seq,rev,gone,file,size FROM items WHERE user=? AND seq>?${old} ORDER BY seq LIMIT 101`).bind(u.id, since).all()).results, take = []; let sum = 0;
     for (const x of heads.slice(0, 100)) { if (take.length && sum + x.size > 3e6) break; take.push(x); sum += x.size; }

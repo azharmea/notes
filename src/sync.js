@@ -5,6 +5,7 @@ import * as db from './db.js';
 import * as C from './crypto.js';
 import * as Nos from './nombor.js';
 import { cleanNote } from './export.js';
+import * as Hs from './hisab-rules.js';
 import { t } from './i18n.js';
 
 export class ApiError extends Error { constructor(code, status, more) { super(code); this.code = code; this.status = status; this.more = more || {}; } }
@@ -64,6 +65,13 @@ async function applyRemote(it) {
     if (it.gone) return; let rev, m; await db.edit('kv', 'nos', cur => { m = Nos.merge(cur, it.data?.nos); rev = (cur?.rev || 0) + 1; return { ...m, rev }; });
     await db.put('sync', { key, srev: it.rev, lrev: Nos.same(m, it.data?.nos) ? rev : -1 }); return H.changed({ nos: 1 });
   }
+  if (it.kind === 'hisab') { // হিসাবের খাতা: লেনদেন ধরে ধরে মেলে, দুই ফোনে একসাথে লিখলেও কোনোটি হারায় না
+    const saw = () => dispatchEvent(new Event('ilm-hisab'));
+    if (it.gone) { let d; await db.edit('kv', 'hisab', all => { const c = all?.[it.id]; d = c && dirty(c, s); if (!c || d) return; const o = { ...all }; delete o[it.id]; return o; }); await db.put('sync', d ? { key, srev: it.rev, lrev: -1 } : { key, srev: it.rev, gone: 1, done: 1 }); return saw(); }
+    const got = Hs.clean(it.data?.hisab); if (!got) return; let rev, same;
+    await db.edit('kv', 'hisab', all => { const c = all?.[it.id], m = Hs.merge(c, got); same = Hs.same(m, got); rev = (c?.rev || 0) + 1; return { ...all, [it.id]: { ...m, rev } }; });
+    await db.put('sync', { key, srev: it.rev, lrev: same ? rev : -1 }); return saw();
+  }
   if (it.kind !== 'note') return;
   await H.flush();
   const cur = await db.get('notes', it.id), expect = cur?.rev || 0, d = cur && !untouched(cur) && dirty(cur, s);
@@ -89,8 +97,10 @@ async function applyRemote(it) {
 }
 
 async function pull() {
+  // অ্যাপ হালনাগাদের আগে অন্য ফোনে লেখা হিসাব: seq ততক্ষণে পেরিয়ে গেছে, তাই একবার শুধু হিসাবগুলো আনা
+  for (let c = 0; !acct.hs;) { const r = await api('pull?v=3&only=hisab&since=' + c); for (const it of r.items) await applyRemote(it); c = r.seq; if (!r.more) { acct.hs = 1; await saveAcct(); } }
   for (;;) {
-    const r = await api('pull?v=2&since=' + acct.seq);
+    const r = await api('pull?v=3&since=' + acct.seq);
     if (r.items.length) news = true;
     for (const it of r.items) { try { await applyRemote(it); } catch (e) { if (e instanceof ApiError) throw e; console.error('sync', it.kind, it.id, e); } if (again) return; }
     if (r.seq !== acct.seq) { acct.seq = r.seq; await saveAcct(); }
@@ -103,6 +113,7 @@ async function waiting() {
   const v = await db.get('kv', 'vault'), vs = S.get('vault:vault'); if (v && !join && dirty({ rev: v.rev || 0 }, vs)) out.push({ kind: 'vault', id: 'vault', base: vs?.srev || 0, lrev: v.rev || 0, data: { vault: v } });
   const q = await db.get('kv', 'quran'), qs = S.get('quran:me'); if (q && dirty({ rev: q.rev || 0 }, qs)) out.push({ kind: 'quran', id: 'me', base: qs?.srev || 0, lrev: q.rev || 0, data: { quran: strip(q) } });
   const nos = await db.get('kv', 'nos'), ns = S.get('nos:me'); if (nos && dirty({ rev: nos.rev || 0 }, ns)) out.push({ kind: 'nos', id: 'me', base: ns?.srev || 0, lrev: nos.rev || 0, data: { nos: Nos.clean(nos) } });
+  for (const [id, b] of Object.entries(await db.get('kv', 'hisab') || {})) { const s = S.get(kindKey('hisab', id)); if (dirty(b, s)) out.push({ kind: 'hisab', id, base: s?.srev || 0, lrev: b.rev, data: { hisab: Hs.clean(b) } }); }
   const have = new Set();
   for (const n of await db.all('notes')) { have.add(n.id); const s = S.get(kindKey('note', n.id)); if (!untouched(n) && !(n.enc && join) && dirty(n, s)) out.push({ kind: 'note', id: n.id, base: s?.srev || 0, lrev: n.rev, data: pack(n), shots: n.assets }); }
   for (const s of S.values()) if (s.gone && !s.done) { const [kind, id] = s.key.split(/:(.*)/s); if (kind !== 'note' || !have.has(id)) out.push({ kind, id, base: s.srev, gone: 1 }); }

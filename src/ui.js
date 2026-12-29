@@ -19,7 +19,10 @@ const parser = new DOMParser();
 export const icon = name => document.importNode(parser.parseFromString(icons[name], 'image/svg+xml').documentElement, true);
 export const btn = (ic, label, onclick, p = {}) => h('button', { type: 'button', class: 'ib', 'aria-label': label, title: label, onclick, ...p }, icon(ic));
 
+// খোলা ডায়ালগের বাইরের কিছুতে চাপ লাগে না, তাই বার্তা সবচেয়ে উপরের ডায়ালগের ভেতরে বসে
+const perch = () => { const b = document.getElementById('toasts'), host = [...document.querySelectorAll('dialog[open]')].at(-1) || document.body; if (b && b.parentNode !== host) host.append(b); };
 export function toast(msg, action, fn, ms = 5000) {
+  perch();
   const box = document.getElementById('toasts'), e = h('div', { class: 'toast', role: 'status' }, h('span', {}, msg));
   const x = setTimeout(() => e.remove(), ms);
   if (action) e.append(h('button', { type: 'button', onclick: () => { clearTimeout(x); e.remove(); fn(); } }, action));
@@ -32,7 +35,7 @@ export function sheet(title, body, opts = {}) {
   else d.addEventListener('click', e => { if (e.target === d) d.close(); });
   // বন্ধের সব পথ (বোতাম, পেছনে, টান) d.close দিয়েই যায়; মাপটুকু তার আগেই নেওয়া হয়
   let r = null; const shut = d.close.bind(d); d.close = v => { if (d.open) r = d.getBoundingClientRect(); shut(v); };
-  d.addEventListener('close', () => { bye(d, r); d.remove(); opts.onclose?.(); });
+  d.addEventListener('close', () => { if (d.querySelector('#toasts')) perch(); bye(d, r); d.remove(); opts.onclose?.(); });
   if (!opts.hard) { d.classList.add('pullme'); pull(d, d.firstChild, 'y', 1, () => d.close()); }
   document.body.append(d); d.showModal();
   return d;
