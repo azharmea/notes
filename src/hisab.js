@@ -66,7 +66,7 @@ function panel(at, mount) {
   const fb = (k, ic, l, f) => h('button', { type: 'button', class: 'pk-' + k, onclick: f }, icon(ic), h('span', {}, w(l)));
   const draw = () => {
     for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.dataset.k === tab)); body.replaceChildren(tabs, ...(tab === 'p' ? pList() : tab === 'd' ? daily() : seal()).flat().filter(Boolean));
-    foot.hidden = tab === 'k'; foot.replaceChildren(...tab === 'p' ? [people().some(b => !b.del) ? seek : null, fb('new', 'plus', 'addP', () => who())] : [fb('gave', 'moneyout', 'out', () => write('d', null, -1)), fb('got', 'moneyin', 'inn', () => write('d', null, 1))].filter(Boolean));
+    foot.hidden = tab === 'k'; foot.replaceChildren(...tab === 'p' ? [...(people().some(b => !b.del) ? [seek] : []), fb('new', 'plus', 'addP', () => who())] : [fb('gave', 'moneyout', 'out', () => write('d', null, -1)), fb('got', 'moneyin', 'inn', () => write('d', null, 1))].filter(Boolean));
   };
   redraw = draw; const scr = mount([body, foot]); draw(); look(); prune();
 }
