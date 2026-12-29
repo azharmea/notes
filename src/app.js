@@ -126,12 +126,13 @@ function drawSide() {
   for (const n of ns) for (const x of n.tags) tags.set(x, (tags.get(x) || 0) + 1);
   const item = (type, ic, label, count, key) => h('button', { type: 'button', class: 'nav', 'aria-current': v.type === type && v.key === key ? 'page' : null, onclick: () => go({ type, key }) }, h('i', { class: 'tile t-' + type }, icon(ic)), h('span', { dir: 'auto' }, label), count ? h('b', {}, num(count)) : null);
   $('who').replaceChildren(framed() ? '' : A.badge()); const at = ORDER[v.type] ?? 0; $('dock').dataset.at = at; $('dock').querySelectorAll('button').forEach(b => b.dataset.k === String(at) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  $('pane').dataset.view = v.type; // হিসাবের পাতায় নোট খোঁজার চিহ্ন থাকে না, সেখানে নিজের খোঁজার ঘর আছে
   $('side').replaceChildren(
     h('div', { class: 'brand' }, h('span', { class: 'mark' }, icon('logo')), h('strong', {}, t('app'), h('small', {}, t('tagline'))), btn('x', t('close'), () => document.body.classList.remove('drawer'), { class: 'ib only-drawer' })),
     h('nav', {}, Salat.strip('nside'),
       h('button', { type: 'button', class: 'nav dro', onclick: () => { shutSide(); newNote(); } }, h('i', { class: 'tile' }, icon('plus')), h('span', {}, t('newNote'))), h('button', { type: 'button', class: 'nav dro', onclick: () => { shutSide(); seek(true); } }, h('i', { class: 'tile' }, icon('search')), h('span', {}, t('seek'))),
       item('all', 'notebook', t('all'), ns.length), item('pinned', 'pin', t('pinned'), ns.filter(n => n.pin).length), item('kitab', 'book', t('kitab'), books().length),
-      item('quran', 'mushaf', t('quran')),
+      item('quran', 'mushaf', t('quran')), h('button', { type: 'button', class: 'nav', onclick: () => zkOpen() }, h('i', { class: 'tile t-tpl' }, icon('sunrise')), h('span', {}, t('zkr'))),
       item('secret', S.key ? 'unlock' : 'lock', t('secret'), ns.filter(n => n.enc).length), h('button', { type: 'button', class: 'nav', onclick: () => { document.body.classList.remove('drawer'); templates(); } }, h('i', { class: 'tile t-tpl' }, icon('tpl')), h('span', {}, t('tpls'))), h('button', { type: 'button', class: 'nav', onclick: () => { shutSide(); Hsb.open(); } }, h('i', { class: 'tile t-tpl' }, icon('wallet')), h('span', {}, t('hsN'))), h('button', { type: 'button', class: 'nav', onclick: () => { shutSide(); Pk.open(); } }, h('i', { class: 'tile t-tpl' }, icon('handshake')), h('span', {}, t('pkN')), Pk.waiting() ? h('b', { class: 'pkdot' }, num(Pk.waiting())) : null), item('trash', 'trash', t('trash'), [...S.notes.values()].filter(n => n.deleted).length), h('button', { type: 'button', class: 'nav' + (Kh.fresh() ? ' news' : ''), onclick: () => { shutSide(); Kh.open(); } }, h('i', { class: 'tile t-set' }, icon('bell')), h('span', {}, t('bell'))),
       h('div', { class: 'navh' }, h('h2', {}, t('folders')), btn('folderplus', t('newFolder'), () => editFolder())),
       S.folders.map(f => h('div', { class: 'navrow' }, item('folder', 'folder', f.name, ns.filter(n => n.folder === f.id).length, f.id), btn('dots', t('more') + ': ' + f.name, e => menu(e.currentTarget, [{ icon: 'pencil', label: t('rename'), do: () => editFolder(f) }, { icon: 'trash', label: t('delFolder'), danger: true, do: () => dropFolder(f) }])))),
@@ -198,9 +199,14 @@ function grouped(l, type) {
 // ফোনের শুরুর পাতা: মুসহাফ, এক চাপে নতুন নোট, আর ফোল্ডার-ট্যাগের সারি (বড় পর্দায় এগুলো ডান পাশে ও মেনুতে আছে)
 function phoneTop() {
   const q = (k, ic, l) => h('button', { type: 'button', class: 'mq q-' + k, onclick: () => quick(k) }, h('i', {}, icon(ic)), h('span', {}, t(l)));
-  return h('div', { class: 'mtop' }, Tila.resume(),
+  return h('div', { class: 'mtop' }, Tila.resume(), zkCard(),
     h('div', { class: 'mqs', role: 'group', 'aria-label': t('quick') }, q('ayah', 'book', 'sAyah'), q('tpl', 'tpl', 'tpls'), q('list', 'check', 'qList'), q('file', 'scan', 'sFile'), q('kitab', 'quoteBook', 'kitab')));
 }
+// যিক্‌র (zikr.js): আলাদা টুকরো, শুরুতে চুপচাপ আসে। শুরুর পাতায় কার্ড শুধু ফজর-দুপুর আর আসর-রাতে, পড়া শেষ হলে চলে যায়
+let Zk = null; const zkLoad = () => import('./zikr.js').then(z => { if (!Zk) { Zk = z; z.setRemind(zkBell); } return z; });
+const zkOpen = k => { shutSide(); zkLoad().then(z => { z.open({ done: redraw, go: k && [k] }); }).catch(fail); };
+function zkCard(always) { const b = Zk?.brief(); if (!always && (!b || b.n === b.of)) return null; const now = b && b.n < b.of; return h('button', { type: 'button', class: 'zkc' + (now && b.k === 'e' ? ' e' : ''), onclick: () => zkOpen(now ? b.k : null) }, h('i', { 'aria-hidden': 'true' }), h('span', {}, h('strong', {}, now ? t(b.k === 'm' ? 'zkM' : 'zkE') : t('zkA')), h('small', {}, now ? (b.n ? t('zkOf').replace('#', num(b.of)).replace('@', num(b.n)) : t('zkN').replace('#', num(b.of))) : t('zkSub')))); }
+const zkBell = () => { if (!N.app) return null; const f = on => { sw.setAttribute('aria-checked', String(on)); sw.textContent = on ? 'চালু আছে, বন্ধ করুন' : 'চালু করুন'; }, box = document.createElement('div'), sw = document.createElement('button'), T = document.createElement('h3'), W = document.createElement('p'); box.className = 'set'; sw.className = 'pill'; sw.type = 'button'; sw.setAttribute('role', 'switch'); T.textContent = 'মনে করিয়ে দিন'; W.textContent = 'ফজর ও আসরের ২০ মিনিট পরে নোটিফিকেশন আসবে।'; f(Salat.zikrOn()); sw.onclick = async () => f(await Salat.zikrTurn(!Salat.zikrOn())); box.append(T, W, sw); return box; };
 let chipAt = 0;
 function chips() {
   const m = new Map(), v = S.view; for (const n of live()) for (const x of n.tags) m.set(x, (m.get(x) || 0) + 1);
@@ -218,7 +224,7 @@ function drawList() {
   if (!q && type === 'all') { const k = Kh.card(), g = A.nag(), pk = Pk.card(), up = upCard(); if (up) out.push(up); if (pk) out.push(pk); const hs = Hsb.card(); if (hs) out.push(hs); if (k) out.push(k); if (g) out.push(g); }
   if (!q && type === 'all' && !Y.account() && live().length > 1 && Date.now() - (S.lastBackup || S.firstRun) > 7 * DAY) out.push(h('div', { class: 'nag' }, h('span', {}, t('nag')), h('button', { type: 'button', onclick: backup }, t('backGet'))));
   if (type === 'quran') {
-    out.push(...Sura.panel(q, () => { if (S.view.type === 'quran') drawList(); }, () => { enter(); drawList(); $('list').scrollTop = 0; })); S.more = false;
+    if (!q && Zk) out.push(zkCard(true)); out.push(...Sura.panel(q, () => { if (S.view.type === 'quran') drawList(); }, () => { enter(); drawList(); $('list').scrollTop = 0; })); S.more = false;
   } else if (q) {
     const r = search(live(), q), k = Nos.asked(q), one = k && live().find(n => Nos.no(n.id) === k); if (one) { const i = r.findIndex(x => x.note === one); r.unshift(i < 0 ? { note: one, hits: [] } : r.splice(i, 1)[0]); }
     if (!r.length) out.push(h('p', { class: 'none' }, t('noHit'))); out.push(...r.slice(0, S.limit).map(x => row(x.note, x.hits)));
@@ -697,7 +703,7 @@ async function boot() {
   for (const n of [...S.notes.values()]) if (n.deleted && Date.now() - n.deleted > 30 * DAY) await wipe(n.id);
   draw(); document.body.classList.add('ready'); try { sessionStorage.removeItem('ilm-stuck'); } catch {} warm(live());
   document.addEventListener('visibilitychange', () => document.hidden && draft()); addEventListener('pagehide', draft);
-  addEventListener('popstate', () => { if (Safha.isOpen()) { Safha.close(); return; } if (Reader.isOpen()) { if (Tila.isOpen()) { if (!Tila.back()) { Tila.close(); if (!history.state?.rd) history.pushState({ rd: 1 }, ''); } } else Reader.close(); return; } if (Tila.isOpen()) { if (Tila.back()) return; Tila.close(); if (innerWidth < 760 && document.body.classList.contains('reading') && !history.state?.note) history.pushState({ note: 1 }, ''); return; } if (document.body.classList.contains('reading')) closeNote(true); });
+  addEventListener('popstate', () => { if (Zk?.isOpen()) { Zk.pop(); return; } if (Safha.isOpen()) { Safha.close(); return; } if (Reader.isOpen()) { if (Tila.isOpen()) { if (!Tila.back()) { Tila.close(); if (!history.state?.rd) history.pushState({ rd: 1 }, ''); } } else Reader.close(); return; } if (Tila.isOpen()) { if (Tila.back()) return; Tila.close(); if (innerWidth < 760 && document.body.classList.contains('reading') && !history.state?.note) history.pushState({ note: 1 }, ''); return; } if (document.body.classList.contains('reading')) closeNote(true); });
   N.begin(() => { if (document.body.classList.contains('drawer')) { document.body.classList.remove('drawer'); return true; } if (small() && !document.body.classList.contains('reading') && $('pane')?.classList.contains('seek')) { seek(false); return true; } return false; });
   addEventListener('pointerdown', poke, true); addEventListener('keydown', poke, true);
   addEventListener('keydown', e => { const c = e.ctrlKey || e.metaKey; if (document.querySelector('dialog')) return; if (c && e.key === 's') { e.preventDefault(); commit(); } if (c && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); $('q').focus(); $('q').select(); } if (e.altKey && e.code === 'KeyN') { e.preventDefault(); newNote(); } if (e.key === 'Escape') document.body.classList.remove('focus', 'drawer'); });
@@ -721,6 +727,7 @@ async function boot() {
     addEventListener('pointerdown', Y.poke, true); addEventListener('keydown', Y.poke, true);
   }
   if (aya) enterBy(aya); if (new URLSearchParams(location.search).get('ilm') === '0') { history.replaceState(null, '', '/'); toast(t('ilGone')); }
+  zkLoad().then(() => { if (S.view.type === 'all' || S.view.type === 'quran') drawList(); }).catch(() => {});
   if (!framed()) { Pk.setup({ ayah: p => Tila.fromLink(p) }); Hsb.setup({ page: at => { if (!small()) return false; if (S.view.type !== 'hisab' || at) { document.body.classList.remove('drawer'); into({ type: 'hisab', key: at }); } return true; } }); Pk.begin(redraw).catch(console.error); Hsb.begin(redraw).catch(console.error); }
   if (!framed()) Kh.begin(redraw, { book: id => Pk.show(id), login: () => A.signIn() }).catch(console.error);
   Salat.begin(p => fetch('/api/' + p).then(r => { if (!r.ok) throw 0; return r.json(); }));

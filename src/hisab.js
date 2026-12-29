@@ -8,6 +8,7 @@ import * as Pk from './paka.js';
 import * as R from './hisab-rules.js';
 import { say } from './hisab-words.js';
 import { t, num, lang } from './i18n.js';
+import { foldText } from './search.js';
 import { h, icon, btn, sheet, ask, toast, menu } from './ui.js';
 const w = (k, a, b) => say(lang(), k, a, b), money = (v, c) => R.money(lang(), v, c), dayT = (d, o) => R.dayText(lang(), d, o), uid = () => crypto.randomUUID(), DAY = 864e5;
 const p2 = x => String(x).padStart(2, '0'), iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, today = () => iso(new Date()), plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); }, gap = d => Math.round((Date.parse(d) - Date.parse(today())) / DAY);
@@ -40,15 +41,17 @@ export const leavePage = () => { redraw = () => {}; };
 function panel(at, mount) {
   let tab = at || 'p', mo = today().slice(0, 7), q = ''; const body = h('div', { class: 'pk hs' }), foot = h('footer', { class: 'pkbar' });
   const tabs = h('div', { class: 'seg hstab', role: 'group', 'aria-label': w('name') }, [['p', 'tP'], ['d', 'tD'], ['k', 'tK']].map(([k, l]) => h('button', { type: 'button', 'data-k': k, onclick: () => { tab = k; draw(); const x = scr(); if (x) x.scrollTop = 0; } }, w(l), k === 'k' && Pk.waiting() ? h('b', { class: 'pkdot' }, num(Pk.waiting())) : null)));
+  // নিচের খোঁজার ঘর: শুধু হিসাবের মানুষের নাম (বা ফোন নম্বর); নোট বা অন্য কিছু নয়। একই ঘর বারবার বসে, তাই লিখতে লিখতে ছুটে যায় না
+  const clear = h('button', { type: 'button', class: 'ib', hidden: true, 'aria-label': w('clear'), onclick: () => { inp.value = q = ''; rows(); inp.focus(); } }, icon('x')), inp = h('input', { type: 'search', class: 'hsq', dir: 'auto', autocomplete: 'off', enterkeyhint: 'search', placeholder: w('find'), 'aria-label': w('find'), oninput: e => { q = e.target.value; rows(); const x = scr(); if (x && q) x.scrollTop = Math.max(0, list.offsetTop - 70); }, onkeydown: e => { if (e.key === 'Enter') inp.blur(); } }), seek = h('div', { class: 'hsfind' }, icon('search'), inp, clear);
   const list = h('div', { class: 'pkl' }), rows = () => {
-    const f = q.trim().toLowerCase(), l = people().filter(b => !b.del && (!f || b.name.toLowerCase().includes(f))).sort((a, b) => b.last - a.last);
-    list.replaceChildren(...l.map(b => h('button', { type: 'button', class: 'pkb', 'data-id': b.id, onclick: () => person(b.id) }, h('i', { class: 'pkav' }, [...b.name][0]), h('span', { class: 'pkn' }, h('strong', { dir: 'auto' }, b.name), h('small', { class: b.due && b.bal > 0 && gap(b.due) <= 0 ? 'hslate' : '' }, b.due && b.bal > 0 ? dueText(b.due) : urlOf(b.id) ? w('linkOn') : dayT(iso(new Date(b.last))))), h('span', { class: 'pkv ' + side(b.bal) }, h('b', {}, b.bal ? money(b.bal, b.cur) : w('bEven')), b.bal ? h('small', {}, w(b.bal > 0 ? 'get' : 'owe')) : null))));
+    const f = foldText(q.trim().toLowerCase()), dg = q.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/\D/g, ''); clear.hidden = !q; const l = people().filter(b => !b.del && (!f || foldText(b.name.toLowerCase()).includes(f) || dg.length > 2 && String(b.tel || '').replace(/\D/g, '').includes(dg))).sort((a, b) => b.last - a.last);
+    list.replaceChildren(...l.map(b => h('button', { type: 'button', class: 'pkb', 'data-id': b.id, onclick: () => person(b.id) }, h('i', { class: 'pkav' }, [...b.name][0]), h('span', { class: 'pkn' }, h('strong', { dir: 'auto' }, b.name), h('small', { class: b.due && b.bal > 0 && gap(b.due) <= 0 ? 'hslate' : '' }, b.due && b.bal > 0 ? dueText(b.due) : urlOf(b.id) ? w('linkOn') : dayT(iso(new Date(b.last))))), h('span', { class: 'pkv ' + side(b.bal) }, h('b', {}, b.bal ? money(b.bal, b.cur) : w('bEven')), b.bal ? h('small', {}, w(b.bal > 0 ? 'get' : 'owe')) : null)))); if (f && !l.length) list.replaceChildren(h('p', { class: 'none' }, w('noName')));
   };
   const pList = () => {
     const all = people(), l = all.filter(b => !b.del), gone = all.filter(b => b.del).sort((a, b) => b.del - a.del), sum = {}; for (const b of l) if (b.bal) { const s = sum[b.cur] ||= [0, 0]; s[b.bal > 0 ? 0 : 1] += b.bal; }
     const box = (k, c, i) => h('div', { class: c }, h('small', {}, w(k)), ...(Object.values(sum).some(s => s[i]) ? Object.entries(sum).filter(([, s]) => s[i]).map(([cur, s]) => h('strong', {}, money(s[i], cur))) : [h('strong', {}, num(0))])); rows();
     return [l.length ? h('section', { class: 'hssum' }, box('get', 'get', 0), box('owe', 'owe', 1)) : h('section', { class: 'pkin hsno' }, h('h3', {}, w('eT')), h('p', {}, w('eW'))),
-      l.length > 7 ? h('input', { class: 'hsq', type: 'search', 'aria-label': w('find'), placeholder: w('find'), dir: 'auto', value: q, oninput: e => { q = e.target.value; rows(); } }) : null, list, h('button', { type: 'button', class: 'plain wide2 hsim', onclick: bring }, w('im')),
+      list, h('button', { type: 'button', class: 'plain wide2 hsim', onclick: bring }, w('im')),
       gone.length ? h('details', { class: 'pkh' }, h('summary', {}, w('bin', num(gone.length))), h('div', { class: 'pkl' }, gone.map(b => h('div', { class: 'hsbin' }, h('span', { dir: 'auto' }, b.name), h('button', { type: 'button', class: 'plain', onclick: () => edit(b.id, x => ({ ...x, del: 0, mu: Date.now() })) }, w('back')))))) : null];
   };
   const step = n => { const x = new Date(mo + '-15T12:00:00Z'); x.setUTCMonth(x.getUTCMonth() + n); mo = x.toISOString().slice(0, 7); draw(); };
@@ -63,7 +66,7 @@ function panel(at, mount) {
   const fb = (k, ic, l, f) => h('button', { type: 'button', class: 'pk-' + k, onclick: f }, icon(ic), h('span', {}, w(l)));
   const draw = () => {
     for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.dataset.k === tab)); body.replaceChildren(tabs, ...(tab === 'p' ? pList() : tab === 'd' ? daily() : seal()).flat().filter(Boolean));
-    foot.hidden = tab === 'k'; foot.replaceChildren(...tab === 'p' ? [fb('new', 'plus', 'addP', () => who())] : [fb('gave', 'moneyout', 'out', () => write('d', null, -1)), fb('got', 'moneyin', 'inn', () => write('d', null, 1))]);
+    foot.hidden = tab === 'k'; foot.replaceChildren(...tab === 'p' ? [people().some(b => !b.del) ? seek : null, fb('new', 'plus', 'addP', () => who())] : [fb('gave', 'moneyout', 'out', () => write('d', null, -1)), fb('got', 'moneyin', 'inn', () => write('d', null, 1))].filter(Boolean));
   };
   redraw = draw; const scr = mount([body, foot]); draw(); look(); prune();
 }

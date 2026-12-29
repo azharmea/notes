@@ -1,6 +1,6 @@
 {
   "name": "ilm-daftar",
-  "version": "2.22.0",
+  "version": "2.23.0",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -38,6 +38,7 @@
   },
   "type": "module",
   "devDependencies": {
+    "@fontsource/scheherazade-new": "5.2.8",
     "wrangler": "^4.177.0"
   }
 }

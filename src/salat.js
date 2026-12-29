@@ -100,10 +100,14 @@ function pick() {
 }
 
 /* ---------- নোটিফিকেশন: ৯০ দিনের সময় ফোনে জমা থাকে, অ্যাপ বন্ধ থাকলেও আসে ---------- */
-export function alarms(now = new Date(), pl = place(), p = P, days = 90) {
-  if (!p.notify) return []; const out = [], d0 = dayIn(now, pl.z);
+// যিক্‌র মনে করানো: ফজর ও আসরের ২০ মিনিট পরে, নামাজের নোটিফিকেশন বন্ধ থাকলেও আসে
+const Z = 'ilm-zikr-bell'; export const zikrOn = () => { try { return localStorage.getItem(Z) === '1'; } catch { return false; } };
+export async function zikrTurn(on) { if (on && !await allow()) { toast(t('nmzNo')); return false; } try { localStorage.setItem(Z, on ? '1' : '0'); } catch {} plan(); return on; }
+export function alarms(now = new Date(), pl = place(), p = P, days = 90, zk = zikrOn()) {
+  const out = [], d0 = dayIn(now, pl.z); if (zk) for (let i = 0; i < days; i++) { const x = times(plus(d0, i), pl, p); for (const [k, a] of [['fajr', 'zkM'], ['asr', 'zkE']]) { const at = +x[k] + 12e5; if (at > +now) out.push([at, t(a), t('zkGo')]); } }
+  if (!p.notify) return out;
   for (let i = 0; i < days; i++) { const d = plus(d0, i), x = times(d, pl, p); KEYS.forEach((k, j) => { if (p.on[j] && x[k] > now) out.push([+x[k], label(k, d), t('nmzNow').replace('#', label(k, d)) + ' · ' + clock(x[k], pl.z)]); }); }
-  return out;
+  return out.sort((a, b) => a[0] - b[0]);
 }
 export function plan() { if (N.app) try { N.call('schedule', JSON.stringify({ ch: t('nmz'), items: alarms() })); } catch (e) { console.error(e); } }
 export async function begin(api) { // মাসের শুরুতে চাঁদ দেখা অনুযায়ী দেশভিত্তিক সংশোধন; না এলে আগেরটাই থাকে

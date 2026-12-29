@@ -1,0 +1,127 @@
+// সকাল ও বিকালের যিক্‌রের পাতা। দুই জায়গায় একই জিনিস: notes.ilmchat.com/zikr (আলাদা হালকা পাতা) আর অ্যাপের ভেতরে।
+// Shadow DOM-এ থাকে, তাই অ্যাপের সাজ এখানে বা এখানকার সাজ অ্যাপে মেশে না। আওয়াজ: zikr-awaz ক্যাশে, একবার শুনলে নেট ছাড়াও বাজে।
+import { A, S, W, VOICE, SEG } from './zikr-lekha.js';
+import css from './zikr.css';
+const NAME = { m: 'সকালের যিক্‌র', e: 'বিকালের যিক্‌র', d: 'সারা দিনের যিক্‌র' }, HOST = 'https://notes.ilmchat.com/zikr';
+const num = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]), pick = (v, k) => Array.isArray(v) ? v[k === 'e' ? 1 : 0] : v;
+// ওয়াকফ চিহ্ন ও আয়াত নম্বর আগের শব্দের সঙ্গে থাকে
+export const words = s => { const o = []; for (const t of s.split(/\s+/)) { if (/^[ۚؕۖۗ]+$/.test(t) || t[0] === '﴿') o[o.length - 1] += '\u00a0' + t; else if (t) o.push(t); } return o; };
+const h = (tag, at, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(at || {})) if (v == null || v === false) continue; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'html') e.innerHTML = v; else e.setAttribute(k, v === true ? '' : v); e.append(...kids.flat(9).filter(x => x != null && x !== false)); return e; };
+const svg = (d, b = '0 0 24 24') => h('span', { class: 'ic', 'aria-hidden': 'true', html: `<svg viewBox="${b}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>` });
+const IC = { back: '<path d="m15 18-6-6 6-6"/>', next: '<path d="m9 18 6-6-6-6"/>', list: '<path d="M4 6h16M4 12h11M4 18h7"/>', play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>', pause: '<path d="M8 5v14M16 5v14" stroke-width="3.4"/>', tick: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', share: '<path d="M12 15V4M8 7.5 12 3.5l4 4M5 13v6h14v-6"/>', gear: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>', down: '<path d="M12 4v11M8 11.5l4 4 4-4M5 20h14"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>' };
+const ico = k => svg(IC[k]);
+// ﷺ চিহ্নটি বাংলা হরফের মাপে ঝাপসা দেখায়, তাই আরবি হরফে বড় করে
+const sal = s => s.split('ﷺ').flatMap((x, i) => i ? [h('span', { class: 'sw' }, 'ﷺ'), x] : [x]);
+
+/* ---------- যা মনে থাকে: পছন্দ, আর আজ কতটুকু পড়া হলো ---------- */
+const P = { z: 1, w: false, th: 'auto', day: '', done: {} }; try { Object.assign(P, JSON.parse(localStorage.getItem('zikr') || '{}')); } catch {}
+const keep = () => { try { localStorage.setItem('zikr', JSON.stringify(P)); } catch {} };
+// দিন বদলায় রাত ৩টায়, যাতে রাত ১২টার পরে পড়লেও বিকালের গোনা হারায় না
+const today = () => { const d = new Date(Date.now() - 3 * 36e5); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const fresh = () => { if (P.day !== today()) { P.day = today(); P.done = {}; keep(); } };
+const got = (k, i) => P.done[k + i] || 0, need = (k, i) => A[S[k][i]].n, full = (k, i) => got(k, i) >= need(k, i), count = k => S[k].filter((_, i) => full(k, i)).length;
+export const slot = (d = new Date()) => { const x = d.getHours(); return x >= 3 && x < 12 ? 'm' : x >= 15 || x < 3 ? 'e' : ''; };
+export function brief() { fresh(); const k = slot(); return k && { k, name: NAME[k], n: count(k), of: S[k].length }; } // অ্যাপের শুরুর পাতার কার্ড
+
+/* ---------- আওয়াজ ---------- */
+const three = n => String(n).padStart(3, '0'), fileOf = (s, v) => `/api/tilawat/husary/${three(s)}${three(v)}.mp3`;
+const track = id => { const v = VOICE[id]; if (!v) return null; const [s, a, b, bis] = v, L = bis ? [{ u: fileOf(1, 1), w: 0, at: null }] : []; let w = 0; for (let i = a; i <= b; i++) { let n = 0; const at = SEG[`${s}:${i}`].map(d => n += d); L.push({ u: fileOf(s, i), w, at }); w += at.length; } return L; };
+export const files = () => [...new Set(Object.keys(VOICE).flatMap(id => track(id).map(x => x.u)))];
+async function blob(u) { let c = null; try { c = await caches.open('zikr-awaz'); const m = await c.match(u); if (m) return await m.blob(); } catch {} const r = await fetch(u); if (!r.ok) throw new Error('audio'); const b = await r.blob(); if (!b.size) throw new Error('audio'); try { await c?.put(u, new Response(b, { headers: { 'content-type': 'audio/mpeg' } })); } catch {} return b; }
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+let au = null, run = 0, url = '', open_ = false, end = null;
+function hush() { run++; au?.pause(); end?.(); end = null; }
+async function part(x, me, from, to, tick) { // একটি ফাইল, বা তার একটি শব্দ
+  const b = await blob(x.u); if (me !== run) return; if (url) URL.revokeObjectURL(url); au.src = url = URL.createObjectURL(b);
+  await new Promise((ok, no) => { let raf = 0; const stop = () => { cancelAnimationFrame(raf); au.onended = au.onerror = au.onloadedmetadata = null; end = null; ok(); }; end = stop; au.onended = stop; au.onerror = () => { cancelAnimationFrame(raf); no(new Error('audio')); };
+    const beat = () => { const t = au.currentTime; if (to && t >= to) { au.pause(); return stop(); } tick?.(t * 100 + 2); raf = requestAnimationFrame(beat); };
+    au.onloadedmetadata = () => { if (from) au.currentTime = from; au.play().then(beat, e => e.name === 'NotAllowedError' && no(e)); }; });
+}
+function ready() { au ||= new Audio(); if (!open_) { open_ = true; au.src = SILENT; au.play().catch(() => {}); } } // iPhone: চাপের ভেতরেই একবার চালু করতে হয়
+
+/* ---------- ছবি: সূর্য, চাঁদ, পানিতে আলো ---------- */
+const water = (x, w = 88) => [0, 9, 18, 26, 34, 42].map((y, i) => { const a = [0, 30, 6, 40, 18, 54][i], l = [w + 12, w - 20, w - 6, w - 40, w - 28, w - 60][i]; return `<path d="M${x - w / 2 + a - 6} ${100 + 11 + y}h${Math.max(18, l - a / 2)}"/>`; }).join('');
+const scene = k => h('span', { class: 'scn', 'aria-hidden': 'true', html: `<svg viewBox="0 0 356 160" preserveAspectRatio="xMidYMid slice"><g stroke="currentColor" stroke-width="1.8" fill="none"><path d="M0 100h356"/>${water(266)}</g>${k === 'm' ? '<path class="sun" d="M226 100a40 40 0 0 1 80 0z" fill="currentColor"/>' : '<path class="moon" d="M272 22a26 26 0 1 0 20 40 22 22 0 0 1-20-40z" fill="currentColor"/>'}</svg>` });
+const arc = (k, i, n) => { const t = n > 1 ? i / (n - 1) : 1, x = 14 + 328 * t, y = 2 * (1 - t) * t * -28 + 52 * ((1 - t) ** 2 + t * t); return h('div', { class: 'arc', 'aria-hidden': 'true', html: `<svg viewBox="0 0 356 66"><path d="M0 58h356" class="hz"/><path d="M14 52Q178-28 342 52" class="dt"/><path d="M14 52Q178-28 342 52" class="ln" pathLength="1" stroke-dasharray="${t} 2"/>${k === 'e' ? `<path transform="translate(${x - 11} ${y - 11}) scale(.92)" d="M14 1a11 11 0 1 0 9 17A9.4 9.4 0 0 1 14 1z" class="bd"/>` : `<circle cx="${x}" cy="${y}" r="13" class="rg"/><circle cx="${x}" cy="${y}" r="8.5" class="bd"/>`}</svg>` }); };
+
+/* ---------- পর্দা ---------- */
+let host = null, root = null, box = null, own = null, at = ['home'], unlisten = null;
+export const isOpen = () => !!host;
+export function close() { if (!host) return; hush(); wakeOff(); host.remove(); host = root = box = null; unlisten?.(); const f = own?.done; own = null; document.documentElement.classList.remove('zikr-on'); f?.(); }
+// পেছনের বোতাম: পড়া থেকে সূচি, সূচি থেকে বাইরে। প্রতিটি ধাপ history-তে একটি করে
+export function pop() { const u = [...root.querySelectorAll('.sht')].at(-1); if (u) { u.remove(); const f = after; after = null; f?.(); return; } if (at[0] === 'home') return close(); show(['home']); }
+let after = null; // জানালা বন্ধ হওয়ার পর যা করার
+const push = () => { try { history.pushState({ z: 1 }, ''); } catch {} }, leave = () => history.state?.z ? history.back() : at[0] === 'home' ? own?.solo || close() : show(['home']);
+export function target() { const m = /^#([med])(?:-(\d+))?$/.exec(location.hash); return m && (!m[2] || S[m[1]][m[2] - 1]) ? m[2] ? [m[1], m[2] - 1] : [m[1]] : null; } // #m-5 = সকালের ৫ নম্বর, #e = বিকাল
+export function open({ into = document.body, solo = false, done, go } = {}) {
+  if (host) return; fresh(); own = { solo, done }; host = h('div', { id: 'zikr', role: solo ? null : 'dialog', 'aria-modal': solo ? null : 'true', 'aria-label': 'সকাল ও বিকালের যিক্‌র' }); root = host.attachShadow({ mode: 'open' }); box = h('div', { class: 'z' }); root.append(h('style', { html: css }), box); into.append(host); document.documentElement.classList.add('zikr-on'); face();
+  const kd = e => { if (root.querySelector('.sht')) { if (e.key === 'Escape') leave(); return; } if (e.key === 'Escape' && !(solo && at[0] === 'home')) { e.preventDefault(); e.stopPropagation(); leave(); } else if (at[0] === 'read') { if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1); else if (e.key === ' ' && !root.activeElement?.closest?.('button')) { e.preventDefault(); tap(); } } };
+  addEventListener('keydown', kd, true); const pp = solo ? () => { if (root.querySelector('.sht')) return pop(); const x = target(); if (x) show(['read', x[0], x[1] ?? next(x[0])]); else if (at[0] !== 'home') show(['home']); } : null;
+  // আলাদা পাতায় ঠিকানাই বলে কোথায় (আগে-পিছে, বা অন্য যিক্‌রের লিঙ্কে চাপলে)
+  if (pp) addEventListener('popstate', pp); unlisten = () => { removeEventListener('keydown', kd, true); if (pp) removeEventListener('popstate', pp); };
+  if (!solo) push(); show(['home']); if (go && S[go[0]]?.[go[1]]) read(go[0], go[1]); else if (go && S[go[0]]) read(go[0], next(go[0]));
+}
+const dark = matchMedia('(prefers-color-scheme:dark)'), face = () => { if (!box) return; const d = P.th === 'dark' || P.th === 'auto' && dark.matches; box.dataset.th = d ? 'dark' : 'light'; box.style.setProperty('--z', P.z); if (own.solo) document.querySelector('meta[name=theme-color]')?.setAttribute('content', d ? '#0c0c0c' : '#ffffff'); }; dark.addEventListener?.('change', face);
+let lock = null; const wakeOn = async () => { try { lock ||= await navigator.wakeLock?.request('screen'); lock?.addEventListener('release', () => { lock = null; }); } catch {} }, wakeOff = () => { lock?.release().catch(() => {}); lock = null; }; // পড়ার সময় পর্দা নেভে না
+const toast = s => { root.querySelector('.tst')?.remove(); const e = h('p', { class: 'tst', role: 'status' }, s); box.append(e); setTimeout(() => e.remove(), 2600); };
+const next = k => { const i = S[k].findIndex((_, i) => !full(k, i)); return i < 0 ? 0 : i; };
+const read = (k, i) => { push(); show(['read', k, i]); };
+function show(v) { hush(); at = v; if (own.solo) try { history.replaceState(history.state, '', v[0] === 'read' ? `#${v[1]}-${v[2] + 1}` : location.pathname + location.search); } catch {} box.replaceChildren(...{ home, read: page, end: fin, text }[v[0]](...v.slice(1))); box.scrollTop = 0; box.dataset.at = v[0]; v[0] === 'read' ? wakeOn() : wakeOff(); }
+const ib = (k, l, f, c = '') => h('button', { type: 'button', class: 'ib ' + c, 'aria-label': l, title: l, onclick: f }, ico(k));
+
+function home() {
+  const now = slot(), L = now === 'e' ? ['e', 'm'] : ['m', 'e'], card = k => { const n = count(k), of = S[k].length; return h('button', { type: 'button', class: 'big ' + k, 'data-k': k, onclick: () => read(k, next(k)) }, scene(k), h('span', { class: 'bt' }, h('strong', {}, NAME[k]), h('small', {}, n === of ? 'আজ পড়া হয়েছে, আলহামদুলিল্লাহ' : n ? `${num(of)}টির মধ্যে ${num(n)}টি পড়েছেন` : `${num(of)}টি যিক্‌র`)), now === k && n < of ? h('b', { class: 'now' }, 'এখন সময়') : null, h('i', { class: 'pr', style: `--p:${n / of}` })); };
+  const row = (a, b, f, k) => h('button', { type: 'button', 'data-r': k, onclick: f }, h('strong', {}, a), h('small', {}, b), ico('next'));
+  return [h('header', { class: 'top' }, own.solo ? h('span') : ib('x', 'বন্ধ', leave), h('span', { class: 'gap' }), ib('gear', 'সেটিংস', setup, 'gear')),
+    h('main', { class: 'home' }, h('p', { class: 'ay', lang: 'ar', dir: 'rtl' }, 'فَاذْكُرُوْنِيْۤ اَذْكُرْكُمْ'), h('p', { class: 'aym' }, 'তোমরা আমাকে স্মরণ করো, আমিও তোমাদের স্মরণ করব', h('small', {}, 'সূরা আল-বাকারাহ ২:১৫২')),
+      h('h1', {}, 'সকাল ও বিকালের ', h('em', {}, 'যিক্‌র')), L.map(card),
+      h('nav', { class: 'rows' }, row(NAME.d, count('d') === 2 ? 'আজ পড়া হয়েছে' : 'দুটি যিক্‌র, একশ বার করে', () => read('d', next('d')), 'd'), row('সন্ধ্যা নামলে করণীয়', 'হাদীসের পাঁচটি আদব', () => words_('adab'), 'adab'), row('কীভাবে পড়বেন', 'সময়, ফযীলত ও উচ্চারণের চিহ্ন', () => words_('how'), 'how'), row('সূত্র ও বাছাইয়ের নিয়ম', 'কোনটি নেই এবং কেন', () => words_('src'), 'src')),
+      h('footer', {}, h('button', { type: 'button', class: 'pill', onclick: () => share(`সকাল ও বিকালের যিক্‌র: আরবি, অর্থ, উচ্চারণ ও শব্দে শব্দে। সহীহ ও হাসান হাদীস থেকে।\n${HOST}`) }, ico('share'), 'অন্যকে পাঠান'), h('p', {}, 'সংকলক', h('strong', {}, 'আজহারুল ইসলাম')), own.solo ? h('a', { href: '/', class: 'app' }, 'ইলম দফতর: নোট, কুরআন ও হিসাবের অ্যাপ') : null))];
+}
+const words_ = k => { push(); show(['text', k]); };
+
+let U = {};
+function page(k, i) {
+  const id = S[k][i], z = A[id], n = S[k].length, ar = pick(z.ar, k), T = words(ar), G = pick(W[id], k).split(';').map(x => x.split('=')), L = track(id), f = (k === 'e' ? z.fe : z.fm) || z.f; U = { k, i, id, z };
+  const tw = i => L && playWord(i), W_ = t => { const m = /^(.*?)\u00a0(﴿.*﴾)$/.exec(t); return [m ? m[1] : t, m ? h('small', {}, m[2]) : null]; };
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'পড়ার ধরন' }, [[false, 'পুরো দোয়া'], [true, 'শব্দে শব্দে']].map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(P.w === v), onclick: () => { if (P.w === v) return; P.w = v; keep(); const y = box.scrollTop; hush(); U.play?.(false); seg.querySelectorAll('button').forEach((b, q) => b.setAttribute('aria-pressed', String(!!q === v))); body.replaceChildren(...draw()); box.scrollTop = Math.min(y, 150); } }, l)));
+  const draw = () => P.w ? [h('div', { class: 'wg' }, T.map((t, j) => h(L ? 'button' : 'div', { type: L ? 'button' : null, class: 'wc', 'data-i': j, onclick: L ? () => tw(j) : null }, h('b', { lang: 'ar', dir: 'rtl' }, W_(t.replace(/[،:]/g, ''))), h('span', {}, sal(G[j][0])), h('i', {}, G[j][1]))))]
+    : [h('div', { class: 'ar', lang: 'ar', dir: 'rtl' }, z.pa ? h('p', { class: 'bis' }, z.pa) : null, h('p', { class: ar.length > 260 ? 'lg' : ar.length < 60 ? 'sm' : '' }, T.flatMap((t, j) => [h('span', { class: 'w', 'data-i': j, onclick: L ? () => tw(j) : null }, W_(t)), ' ']))),
+      h('section', {}, h('h3', {}, 'অর্থ'), h('p', {}, sal(pick(z.bn, k)))), h('section', {}, h('h3', {}, 'উচ্চারণ'), h('p', { class: 'tr' }, pick(z.tr, k)))];
+  const body = h('div', { class: 'bd' }); body.append(...draw());
+  const pb = L ? h('button', { type: 'button', class: 'pill ply', onclick: () => { if (U.on) { hush(); U.play(false); } else playAll(); } }) : null; U.play = on => { U.on = on; if (!on) lit(-1); if (pb) { pb.replaceChildren(ico(on ? 'pause' : 'play'), on ? 'থামান' : 'শুনুন'); pb.setAttribute('aria-pressed', String(on)); } }; U.play(false);
+  const C = 2 * Math.PI * 38, cn = U.cn = h('button', { type: 'button', class: 'cnt', onclick: tap }), dc = () => { const g = Math.min(got(k, i), z.n), ok = g >= z.n; cn.classList.toggle('ok', ok); cn.setAttribute('aria-label', ok ? 'পড়া হয়েছে' : `${num(z.n)} বারের মধ্যে ${num(g)} বার। পড়া হলে চাপুন`); cn.innerHTML = `<svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="38"/><circle cx="42" cy="42" r="38" class="p" stroke-dasharray="${C * g / z.n} ${C}"/></svg>`; cn.append(h('span', {}, ok ? ico('tick') : z.n === 1 ? h('b', { class: 'one' }, 'পড়েছি') : [h('b', {}, num(g)), h('small', {}, '/' + num(z.n))])); }; U.dc = dc; dc();
+  return [h('header', { class: 'top rd' }, ib('back', 'সূচিপত্র', leave), h('span', { class: 'sec' }, NAME[k], h('b', {}, `${num(i + 1)}/${num(n)}`)), ib('share', 'এই যিক্‌রটি পাঠান', () => share(`${pick(z.t, k)} (${num(z.n)} বার)\n\n${ar}\n\nঅর্থ: ${pick(z.bn, k)}\n\n${z.g}: ${z.s}\n${HOST}#${k}-${i + 1}`)), ib('list', 'তালিকা', () => toc(k))),
+    h('main', { class: 'zk' }, arc(k, i, n), h('div', { class: 'hd' }, h('h2', {}, pick(z.t, k)), h('span', { class: 'tm' }, num(z.n) + ' বার')), z.pre ? h('p', { class: 'pre' }, z.pre) : null, h('div', { class: 'ctl' }, seg, pb), body,
+      h('section', { class: 'fz' }, h('h3', {}, 'হাদীসের কথা'), h('p', {}, sal(f)), h('p', { class: 'src' }, h('b', {}, z.g), z.s)), L ? h('p', { class: 'cr' }, 'তিলাওয়াত: মাহমুদ খলিল আল-হুসারি') : null),
+    h('footer', { class: 'bar' }, h('button', { type: 'button', class: 'nb', disabled: !i, onclick: () => step(-1) }, ico('back'), 'আগের'), cn, h('button', { type: 'button', class: 'nb nx', onclick: () => step(1) }, i === n - 1 ? 'শেষ' : 'পরের', ico('next')))];
+}
+const step = d => { const { k, i } = U, j = i + d; if (j < 0) return; clearTimeout(U.t); show(j >= S[k].length ? ['end', k] : ['read', k, j]); };
+function tap() { const { k, i, z } = U; if (full(k, i)) return step(1); P.done[k + i] = got(k, i) + 1; keep(); U.dc(); const ok = full(k, i); try { navigator.vibrate?.(ok ? [18, 60, 28] : 12); } catch {} U.cn.classList.remove('hit'); void U.cn.offsetWidth; U.cn.classList.add('hit'); if (ok) { const me = at; U.t = setTimeout(() => { if (at === me) step(1); }, z.n === 1 ? 420 : 700); } }
+const lit = j => { box?.querySelectorAll('[data-i].on').forEach(e => e.classList.remove('on')); if (j < 0) return; const e = box.querySelector(`[data-i="${j}"]`); if (!e) return; e.classList.add('on'); const r = e.getBoundingClientRect(), low = innerHeight - 130; if (r.bottom > low || r.top < 70) box.scrollBy({ top: r.top - innerHeight * .4, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
+const fail = e => { U.play(false); if (e) toast(navigator.onLine ? 'আওয়াজ আসেনি, আবার চাপুন' : 'নেট নেই। একবার শোনা থাকলে নেট ছাড়াও বাজে'); };
+async function playAll() { ready(); hush(); const me = run, L = track(U.id); U.play(true); try { for (const x of L) { let was = -1; await part(x, me, 0, 0, t => { if (!x.at) return; let b = 0; while (b + 1 < x.at.length && x.at[b + 1] <= t) b++; if (b !== was) { was = b; lit(x.w + b); } }); if (me !== run) return; } U.play(false); } catch (e) { if (me === run) fail(e); } }
+async function playWord(j) { ready(); hush(); U.play(false); const me = run, x = track(U.id).find(y => y.at && j >= y.w && j < y.w + y.at.length), q = j - x.w; lit(j); try { await part(x, me, Math.max(0, x.at[q] / 100 - .02), q + 1 < x.at.length ? x.at[q + 1] / 100 : 0); if (me === run) lit(-1); } catch (e) { if (me === run) fail(e); } }
+
+function fin(k) {
+  const left = S[k].length - count(k); return [h('header', { class: 'top' }, ib('back', 'সূচিপত্র', leave)), h('main', { class: 'fin ' + k }, scene(k), h('h2', {}, left ? 'আরেকটু বাকি' : 'আলহামদুলিল্লাহ'), h('p', {}, left ? `${NAME[k]}ের ${num(left)}টি এখনো পড়া হয়নি।` : `${NAME[k]} আজকের মতো শেষ। আল্লাহ কবুল করুন।`),
+    left ? h('button', { type: 'button', class: 'pill main', onclick: () => show(['read', k, next(k)]) }, 'বাকিগুলো পড়ি') : null, h('button', { type: 'button', class: 'pill' + (left ? '' : ' main'), onclick: () => share(`আমি আজ ${NAME[k]} পড়েছি। আপনিও পড়ুন: আরবি, অর্থ ও উচ্চারণসহ।\n${HOST}#${k}`) }, ico('share'), 'প্রিয়জনকে মনে করিয়ে দিন'), h('button', { type: 'button', class: 'pill', onclick: leave }, 'সূচিপত্র'))];
+}
+const sheet = (title, ...kids) => { push(); const s = h('div', { class: 'sht', onclick: e => { if (e.target === s) leave(); } }, h('div', { class: 'in', role: 'dialog', 'aria-label': title }, h('header', {}, h('h2', {}, title), ib('x', 'বন্ধ', leave)), kids)); box.append(s); s.querySelector('button').focus({ preventScroll: true }); return s; };
+function toc(k) { sheet(NAME[k], h('ol', {}, S[k].map((id, i) => h('li', {}, h('button', { type: 'button', class: full(k, i) ? 'ok' : '', 'aria-current': i === U.i ? 'true' : null, onclick: () => { after = () => show(['read', k, i]); leave(); } }, h('i', {}, full(k, i) ? ico('tick') : num(i + 1)), h('b', {}, pick(A[id].t, k)), h('small', {}, num(A[id].n) + ' বার')))))); }
+function setup() {
+  const seg = (l, k, o, f) => h('div', { class: 'set' }, h('h3', {}, l), h('div', { class: 'seg' }, o.map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(P[k] === v), onclick: e => { P[k] = v; keep(); face(); f?.(); for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } }, t))));
+  const off = h('button', { type: 'button', class: 'pill' }, ico('down'), h('span', {}, 'আওয়াজও ফোনে রাখুন')), say = off.lastChild, have = async () => { try { const c = await caches.open('zikr-awaz'); return (await Promise.all(files().map(u => c.match(u)))).every(Boolean); } catch { return false; } };
+  const okd = () => { off.disabled = true; say.textContent = 'আওয়াজ ফোনে আছে'; off.firstChild.replaceWith(ico('tick')); }; have().then(y => y && okd()); off.onclick = async () => { off.disabled = true; let n = 0; const F = files(); try { for (const u of F) { say.textContent = `নামছে ${num(++n)}/${num(F.length)}`; await blob(u); } okd(); } catch { off.disabled = false; say.textContent = 'আটকে গেছে, আবার চাপুন'; } };
+  const R = remind?.();
+  sheet('সেটিংস', seg('লেখার আকার', 'z', [[.88, 'ছোট'], [1, 'মাঝারি'], [1.18, 'বড়'], [1.36, 'আরও বড়']]), seg('পাতার রং', 'th', [['auto', 'ফোনের মতো'], ['light', 'সাদা'], ['dark', 'কালো']]), h('div', { class: 'set' }, h('h3', {}, 'নেট ছাড়া'), h('p', {}, 'সব লেখা নেট ছাড়াই পড়া যায়। তিলাওয়াতও রাখতে চাইলে একবার চাপুন।'), off), R || null, h('div', { class: 'set' }, h('h3', {}, 'আবার শুরু'), h('button', { type: 'button', class: 'pill', onclick: () => { P.done = {}; keep(); after = () => show(at[0] === 'read' ? at : ['home']); leave(); } }, 'আজকের গোনা মুছে দিন')));
+}
+let remind = null; export const setRemind = f => { remind = f; }; // অ্যাপে মনে করানোর ঘর (app.js দেয়)
+async function share(s) { const N = window.IlmApp; try { if (N?.openUrl) return void N.openUrl('https://wa.me/?text=' + encodeURIComponent(s)); if (navigator.share) return void await navigator.share({ text: s }); await navigator.clipboard.writeText(s); toast('লেখা ও লিঙ্ক কপি হয়েছে'); } catch (e) { if (e.name !== 'AbortError') toast('পাঠানো যায়নি'); } }
+
+/* ---------- লেখার পাতা ---------- */
+const T_ = {
+  adab: ['সন্ধ্যা নামলে করণীয়', `<p class="lead">নবীজি ﷺ সন্ধ্যায় এই কাজগুলো করতে বলেছেন।</p><ol><li>শিশুদের ঘরে আগলে রাখুন। কারণ তখন শয়তানেরা ছড়িয়ে পড়ে। রাতের কিছু সময় পার হলে ছেড়ে দিন।</li><li>আল্লাহর নাম নিয়ে দরজা বন্ধ করুন। শয়তান বন্ধ দরজা খোলে না।</li><li>আল্লাহর নাম নিয়ে পানির পাত্রের মুখ বেঁধে বা বন্ধ করে রাখুন।</li><li>আল্লাহর নাম নিয়ে খাবারের বাসন ঢেকে রাখুন। ঢাকনা না থাকলে ওপরে সামান্য কিছু রেখে দিন।</li><li>ঘুমানোর আগে প্রদীপ বা খোলা আগুন নিভিয়ে দিন।</li></ol><p class="src"><b>সহীহ</b>বুখারী ৫৬২৩; মুসলিম ২০১২</p>`],
+  how: ['কীভাবে পড়বেন', `<h3>সময়</h3><p>সকালের যিক্‌র ফজরের পর থেকে সূর্য ওঠা পর্যন্ত, আর বিকালের যিক্‌র আসরের পর থেকে সূর্য ডোবা পর্যন্ত পড়া সবচেয়ে ভালো। ওই সময়ে না পারলে পরে সুযোগমতো পড়ে নিন।</p><h3>ফযীলত</h3><p>নবীজি ﷺ বলেছেন, যে তার রবের যিক্‌র করে আর যে করে না, তাদের তুলনা জীবিত ও মৃতের মতো। <small>বুখারী ৬৪০৭</small></p><p>ফজরের পর সূর্য ওঠা পর্যন্ত এবং আসরের পর সূর্য ডোবা পর্যন্ত যিক্‌রকারীদের সঙ্গে বসা তাঁর কাছে চারজন দাস মুক্ত করার চেয়ে প্রিয় ছিল। <small>আবূ দাউদ ৩৬৬৭, হাসান</small></p><h3>উচ্চারণের চিহ্ন</h3><dl><dt>-</dt><dd>এক আলিফ টান, যেমন <b>লা-</b></dd><dt>ী ূ</dt><dd>টেনে পড়তে হবে, যেমন <b>নূর</b></dd><dt>‘</dt><dd>‘আইন, গলার মাঝখান থেকে</dd><dt>ক্ব দ্ব ত্ব</dt><dd>ق ض ط, মোটা আওয়াজে</dd></dl><h3>শব্দে শব্দে</h3><p>প্রতিটি শব্দের নিচে আগে অর্থ, তারপর উচ্চারণ। ডান দিক থেকে বাঁ দিকে পড়ুন। উচ্চারণ দেওয়া হয়েছে শব্দটি আলাদা পড়লে যেমন হয়। একটানা পড়ার সময় শব্দ জুড়ে যায়।</p><p class="note">বাংলা অক্ষরে আরবির সঠিক উচ্চারণ পুরোপুরি লেখা যায় না। আরবি দেখে পড়ুন, আর একজন ভালো ক্বারীর কাছে শুনে মিলিয়ে নিন।</p>`],
+  src: ['সূত্র ও বাছাইয়ের নিয়ম', `<p>এই সংকলনের মূল ভিত্তি হলো শাইখ সাঈদ ইবন আলী আল-কাহত্বানীর <b>হিসনুল মুসলিম</b> কিতাবের সকাল-সন্ধ্যার অধ্যায়। সেখান থেকে শুধু সহীহ ও হাসান হাদীসের যিক্‌র রাখা হয়েছে। মান নির্ধারণে মূলত শাইখ আলবানীর মত অনুসরণ করা হয়েছে।</p><h3>যেগুলো রাখা হয়নি</h3><p>নিচের বর্ণনাগুলো দুর্বল, কিংবা এগুলোর মান নিয়ে আলিমদের মতভেদ আছে। কয়েকটিকে কোনো কোনো আলিম হাসানও বলেছেন। সতর্কতার জন্য রাখা হয়নি:</p><ul><li>আল্লা-হুম্মা ইন্নী আসবাহতু উশহিদুকা <small>আবূ দাউদ ৫০৬৯</small></li><li>আল্লা-হুম্মা মা- আসবাহা বী মিন নি‘মাহ <small>আবূ দাউদ ৫০৭৩</small></li><li>হাসবিয়াল্লা-হ, সাতবার <small>আবূ দাউদ ৫০৮১</small></li><li>আসবাহনা- … রাব্বিল ‘আ-লামীন <small>আবূ দাউদ ৫০৮৪</small></li><li>আল্লা-হুম্মা আজিরনী মিনান না-র <small>আবূ দাউদ ৫০৭৯</small></li><li>সূরা হাশরের শেষ তিন আয়াতের বিশেষ ফযীলত <small>তিরমিযী ২৯২২</small></li><li>সকাল-সন্ধ্যায় দশবার দরূদের বিশেষ ফযীলত <small>তাবারানী</small></li></ul><p class="note">দরূদ পড়া নিজেই বড় ইবাদত, যেকোনো সময় বেশি করে পড়ুন। এখানে শুধু নির্দিষ্ট সংখ্যার বর্ণনাটির কথা বলা হয়েছে।</p><h3>তিলাওয়াত</h3><p>কুরআনের অংশ মাহমুদ খলিল আল-হুসারির কণ্ঠে, everyayah.com থেকে।</p><p>কোনো ভুল চোখে পড়লে জানান: <a href="mailto:support@ilmchat.com">support@ilmchat.com</a>। আল্লাহ এই কাজ কবুল করুন।</p>`] };
+const text = k => [h('header', { class: 'top' }, ib('back', 'সূচিপত্র', leave)), h('main', { class: 'txt' }, h('h2', {}, T_[k][0]), h('div', { html: T_[k][1].replaceAll('ﷺ', '<span class="sw">ﷺ</span>') }))];

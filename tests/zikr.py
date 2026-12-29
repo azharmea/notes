@@ -1,0 +1,53 @@
+# যিক্‌রের পাতা (notes.ilmchat.com/zikr) ও অ্যাপের ভেতরের একই পাতা। tests/dev.sh চলা অবস্থায়
+import re,sys,json,subprocess
+from playwright.sync_api import sync_playwright
+V='http://localhost:8788'; bad=[]; errs=[]
+def ok(c,m):
+    print('ok  ' if c else 'FAIL',m)
+    if not c: bad.append(m)
+subprocess.run('ffmpeg -y -loglevel error -f lavfi -i "sine=frequency=300:duration=30" -ar 44100 -b:a 64k /tmp/z30.mp3',shell=True); MP=open('/tmp/z30.mp3','rb').read()
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--autoplay-policy=no-user-gesture-required'])
+    def dev(at='2026-12-30T05:30:00Z',w=393,h=851,**k):
+        c=b.new_context(viewport={'width':w,'height':h},device_scale_factor=2,has_touch=w<500,is_mobile=w<500,timezone_id='Asia/Riyadh',permissions=['clipboard-read','clipboard-write'],**k); c.add_init_script("delete Navigator.prototype.share"); c.clock.install(time=at) if at else None; g=c.new_page(); g.on('pageerror',lambda e:errs.append(str(e))); g.on('console',lambda m:errs.append(m.text[:200]) if m.type=='error' and 'net::' not in m.text and 'status of' not in m.text else None); g.req=[]; c.route('**/api/tilawat/**',lambda r:(g.req.append(r.request.url.split('husary/')[1]),r.fulfill(body=MP,content_type='audio/mpeg'))); return c,g
+    c,g=dev(); g.goto(V+'/zikr'); g.wait_for_selector('.big'); W=lambda n:(g.clock.run_for(n),g.wait_for_timeout(60)); T=lambda s:g.inner_text(s)
+    ok(g.locator('.big').first.get_attribute('data-k')=='m' and 'এখন সময়' in T('.big.m') and 'এখন সময়' not in T('.big.e'),'সকালে সকালের কার্ড আগে'); ok(g.locator('#seo').count()==0 and 'আজহারুল ইসলাম' in T('.home footer'),'সংকলকের নাম'); g.screenshot(path='/tmp/s/zk1.png')
+    raw=g.request.get(V+'/zikr').text(); ok(raw.count('<h3>')==36 and 'og:image' in raw and 'اَصْبَحْنَا' in raw,'Google-এর জন্য লেখা পাতাতেই আছে')
+    # গোনা
+    g.click('.big.m'); g.wait_for_selector('.zk'); ok(T('h2')=='আয়াতুল কুরসী' and T('.sec b')=='১/১৮' and g.url.endswith('#m-1'),'প্রথম যিক্‌র'); g.click('.cnt'); W(500); ok(T('h2')=='সূরা আল-ইখলাস','একবারেরটি চাপলেই পরেরটি')
+    g.click('.cnt'); W(50); g.click('.cnt'); W(50); ok(T('.cnt').replace('\n','')=='২/৩' and T('h2')=='সূরা আল-ইখলাস','২/৩'); g.reload(); g.wait_for_selector('.zk'); ok(T('.cnt').replace('\n','')=='২/৩','বন্ধ করে খুললেও গোনা থাকে'); g.click('.cnt'); W(100); ok(g.locator('.cnt.ok').count()==1,'তিনবারে পূর্ণ'); W(800); ok(T('h2')=='সূরা আল-ফালাক','তারপর নিজেই পরেরটি')
+    for _ in range(3): g.keyboard.press(' '); W(30)
+    W(800); ok(T('h2')=='সূরা আন-নাস','কিবোর্ডেও গোনা যায়'); g.go_back(); g.wait_for_selector('.home'); ok('১৮টির মধ্যে ৩টি পড়েছেন' in T('.big.m'),'সূচিতে অগ্রগতি')
+    g.evaluate("()=>{const z=JSON.parse(localStorage.zikr);for(let i=0;i<17;i++)z.done['m'+i]=100;z.done.m17=98;localStorage.zikr=JSON.stringify(z)}"); g.reload(); g.wait_for_selector('.big'); g.click('.big.m'); ok(T('h2').startswith('সুবহা-নাল্লা-হি') and '৯৮' in T('.cnt'),'যেখানে বাকি সেখান থেকেই'); g.click('.cnt'); W(30); g.click('.cnt'); W(900); ok(T('.fin h2')=='আলহামদুলিল্লাহ','শেষ হলে আলহামদুলিল্লাহ'); g.screenshot(path='/tmp/s/zk2.png'); g.go_back(); g.wait_for_selector('.home'); ok('আজ পড়া হয়েছে' in T('.big.m') and 'এখন সময়' not in T('.big.m'),'পড়া হয়েছে লেখা'); c.close()
+    for t,k,m in (('2026-12-30T13:30:00Z','e','আসরের পর বিকালেরটি আগে'),('2026-12-30T22:30:00Z','e','রাত দেড়টাতেও বিকালেরটি')):
+        c,g=dev(t); g.add_init_script("if(!localStorage.zikr)localStorage.zikr=JSON.stringify({day:'2026-12-30',done:{e0:1}})"); g.goto(V+'/zikr'); g.wait_for_selector('.big'); ok(g.locator('.big').first.get_attribute('data-k')==k and '১৬টির মধ্যে ১টি' in T('.big.e'),m); c.close()
+    c,g=dev('2026-12-31T04:30:00Z'); g.add_init_script("if(!localStorage.zikr)localStorage.zikr=JSON.stringify({day:'2026-12-30',done:{m0:1}})"); g.goto(V+'/zikr'); g.wait_for_selector('.big'); ok('১৮টি যিক্‌র' in T('.big.m'),'পরদিন নতুন করে শুরু'); c.close()
+    # সকাল-বিকালের আলাদা রূপ, শব্দে শব্দে, আওয়াজ
+    c,g=dev(None); g.goto(V+'/zikr#e-7'); g.wait_for_selector('.zk'); ok('الْمَصِيْرُ' in T('.ar') and 'আমসাইনা' in T('h2'),'বিকালের রূপ'); ok(g.locator('.ply').count()==0 and g.locator('.w[onclick]').count()==0,'আওয়াজ না থাকলে বোতামও নেই'); g.goto(V+'/zikr#m-7'); g.reload(); g.wait_for_selector('.zk'); ok('النُّشُوْرُ' in T('.ar'),'সকালের রূপ')
+    g.goto(V+'/zikr#m-2'); g.reload(); g.wait_for_selector('.ply'); g.click('.ply'); g.wait_for_timeout(700); ok(T('.ply').strip()=='থামান' and g.req[0]=='001001.mp3','আগে বিসমিল্লাহ'); g.click('.ply'); g.wait_for_timeout(100); ok(T('.ply').strip()=='শুনুন','থামে')
+    g.goto(V+'/zikr#m-1'); g.reload(); g.wait_for_selector('.ply'); g.req.clear(); g.click('.ply'); seen=set()
+    for _ in range(60): g.wait_for_timeout(100); seen|=set(g.locator('.w.on').evaluate_all('x=>x.map(e=>+e.dataset.i)'))
+    ok(g.req==['002255.mp3'] and seen and sorted(seen)==list(range(min(seen),max(seen)+1)) and max(seen)>=2,'বাজার সঙ্গে শব্দ রঙিন '+str(sorted(seen))); g.click('.seg button >> nth=1'); g.wait_for_selector('.wc'); ok(g.locator('.wc').count()==50 and g.locator('.w').count()==0,'শব্দে শব্দে ৫০ ঘর'); g.click('.wc >> nth=5'); g.wait_for_timeout(250); a=g.locator('.wc.on').evaluate_all('x=>x.map(e=>e.dataset.i)'); g.wait_for_timeout(2500); ok(a==['5'] and g.locator('.wc.on').count()==0,'এক শব্দে চাপলে শুধু সেটি, তারপর থামে')
+    g.reload(); g.wait_for_selector('.wc'); ok(True,'শব্দে শব্দের পছন্দ মনে থাকে'); g.click('[aria-label=তালিকা]'); g.click('.in li button >> nth=14'); g.wait_for_timeout(300); ok(T('h2')=='চারটি ভারী কালেমা' and g.locator('.sht').count()==0,'তালিকা থেকে যাওয়া'); g.go_back(); g.wait_for_selector('.home'); ok(True,'পেছনে গেলে সূচি')
+    g.click('.gear'); g.click('.set .seg >> nth=1 >> button >> nth=2'); ok(g.locator('.z').get_attribute('data-th')=='dark','কালো পাতা'); g.click('.set .pill >> nth=0'); g.wait_for_selector('.set .pill:has-text("ফোনে আছে")'); ok(len(g.evaluate("caches.open('zikr-awaz').then(c=>c.keys()).then(k=>k.map(x=>x.url))"))==17,'সব আওয়াজ ফোনে'); g.go_back(); g.wait_for_timeout(200); g.screenshot(path='/tmp/s/zk3.png')
+    g.click('.home .pill'); g.wait_for_timeout(200); ok('notes.ilmchat.com/zikr' in g.evaluate('navigator.clipboard.readText()'),'পাঠানোর লেখা')
+    # অফলাইন
+    g.evaluate("navigator.serviceWorker.ready"); g.wait_for_timeout(1500); g.reload(); g.wait_for_selector('.big'); g.req.clear(); c.set_offline(True); g.reload(); g.wait_for_selector('.big',timeout=8000); g.goto(V+'/zikr#m-1'); g.reload(); g.wait_for_selector('.ply'); g.click('.ply'); g.wait_for_timeout(1500); ok(g.locator('.on').count()==1 and not g.req,'নেট ছাড়া পাতা, হরফ ও আওয়াজ'); ok(g.evaluate("document.fonts.check('20px \"Z Arab\"','قل')"),'আরবি হরফও'); c.set_offline(False); c.close()
+    # মাপ
+    for w,h in ((320,568),(393,851),(768,1024),(1280,800)):
+        for z in (1,1.36):
+            c,g=dev(None,w,h); g.add_init_script("localStorage.zikr=JSON.stringify({z:%s,w:%s})"%(z,'true' if w!=393 else 'false')); wide=[]
+            for k,n in (('m',18),('e',16),('d',2)):
+                for i in range(1,n+1):
+                    if i==1 and k=='m': g.goto(V+'/zikr#m-1'); g.wait_for_selector('.zk')
+                    r=g.evaluate("()=>{const z=document.querySelector('#zikr').shadowRoot.querySelector('.z'),R=[...z.querySelectorAll('*')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&!e.closest('svg')&&(r.right>innerWidth+1||r.left<-1)});return R.slice(0,2).map(e=>e.className+':'+e.textContent.slice(0,20))}"); r and wide.append((k,i,r)); 
+                    if i==n: g.goto(V+'/zikr#'+{'m':'e-1','e':'d-1','d':'m-1'}[k]); g.reload(); g.wait_for_selector('.zk')
+                    else: g.click('.nx')
+            ok(not wide,f'{w} মাপ {z}: কিছু বাইরে যায় না {wide[:2]}'); c.close()
+    # অ্যাপের ভেতরে
+    c,g=dev('2026-12-30T05:30:00Z'); g.goto(V+'/'); g.wait_for_selector('.row'); g.wait_for_selector('.zkc'); W(800); g.screenshot(path='/tmp/s/zk4.png'); ok('সকালের যিক্‌র' in T('.zkc') and '১৮টি' in T('.zkc'),'শুরুর পাতায় কার্ড'); g.click('.zkc'); g.wait_for_selector('#zikr .zk'); ok(T('#zikr h2')=='আয়াতুল কুরসী' and '#' not in g.url,'কার্ডে চাপলে সোজা যিক্‌র'); g.click('.cnt'); W(500); g.go_back(); g.wait_for_selector('#zikr .home'); g.go_back(); W(300); ok(g.locator('#zikr').count()==0 and g.locator('.row').first.is_visible() and '১৮টির মধ্যে ১টি' in T('.zkc'),'পেছনে সূচি, তারপর অ্যাপ; কার্ডে অগ্রগতি')
+    g.click('.top [aria-label="মেনু"]'); W(400); g.click('#side >> text=যিক্‌র'); g.wait_for_selector('#zikr .home'); g.click('#zikr [aria-label=বন্ধ]'); W(300); ok(g.locator('#zikr').count()==0,'মেনু থেকে খোলা, ✕ দিয়ে বন্ধ'); g.click('#dock [data-k="2"]'); W(600); ok('সকালের যিক্‌র' in T('.zkc'),'কুরআনের পাতাতেও আছে'); c.close()
+    c,g=dev('2026-12-30T10:00:00Z'); g.goto(V+'/'); g.wait_for_selector('.row'); W(1500); ok(g.locator('.zkc').count()==0,'দুপুরে শুরুর পাতায় নেই'); g.click('#dock [data-k="2"]'); W(600); ok('সকাল ও বিকালের' in T('.zkc'),'তবে কুরআনের পাতায় সবসময়'); c.close()
+    c,g=dev('2026-12-30T05:30:00Z',user_agent='Mozilla/5.0 (Linux; Android 14) Chrome/140 Mobile IlmDaftarApp/2.0.14'); c.add_init_script("window.__c=[];window.IlmApp=new Proxy({info(){return '{\"notif\":true}'},schedule(x){__c.push(['s',JSON.parse(x).items.length])},openUrl(u){__c.push(['u',u])}},{get:(o,k)=>o[k]||(()=>null),has:()=>true})"); g.goto(V+'/'); g.wait_for_selector('.zkc'); g.click('.zkc'); g.wait_for_selector('#zikr .zk'); g.click('[aria-label="এই যিক্‌রটি পাঠান"]'); ok(any(x[0]=='u' and x[1].startswith('https://wa.me/?text=') and '%23m-1' in x[1] for x in g.evaluate('__c')),'অ্যাপ থেকে WhatsApp'); g.go_back(); g.click('#zikr .gear'); g.click('#zikr [role=switch]'); W(200); ok(g.evaluate('__c').__str__().count("['s', 180]")>=1 or g.evaluate('__c')[-1][1]>=178,'মনে করানো চালু '+str(g.evaluate('__c')[-1])); g.click('#zikr [role=switch]'); W(100); ok(g.evaluate('__c')[-1]==['s',0],'বন্ধও হয়'); c.close()
+    b.close()
+print('ERR',errs[:5]); ok(not errs,'কনসোলে ভুল নেই'); print('RESULT',len(bad)); sys.exit(1 if bad else 0)
