@@ -11,7 +11,7 @@ import { t, num, lang } from './i18n.js';
 import { h, icon, btn, sheet, ask, toast, menu } from './ui.js';
 const w = (k, a, b) => say(lang(), k, a, b), money = (v, c) => R.money(lang(), v, c), dayT = (d, o) => R.dayText(lang(), d, o), uid = () => crypto.randomUUID(), DAY = 864e5;
 const p2 = x => String(x).padStart(2, '0'), iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, today = () => iso(new Date()), plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); }, gap = d => Math.round((Date.parse(d) - Date.parse(today())) / DAY);
-let B = {}, links = {}, host = 'ilmdaftar.pages.dev', redraw = () => {}, X = { draw() {} };
+let B = {}, links = {}, host = 'notes.ilmchat.com', redraw = () => {}, X = { draw() {} };
 const people = () => Object.entries(B).filter(([, b]) => b.k === 'p').map(([id, b]) => ({ id, ...b, bal: R.balance(b), last: Math.max(b.made, ...Object.values(b.lines).map(l => l.x ? 0 : l.u)) }));
 const chan = 'BroadcastChannel' in window ? new BroadcastChannel('ilm-hisab') : null;
 async function load() { B = await db.get('kv', 'hisab') || {}; redraw(); X.draw(); }
@@ -25,7 +25,7 @@ export async function begin(draw) { X.draw = draw; B = await db.get('kv', 'hisab
 async function look() { if (!Y.account()) { links = {}; return; } try { const r = await Y.api('hisab/links'); links = r.list; host = r.host; await db.put('kv', { owner: Y.account().id, list: links, host }, 'hisablink'); redraw(); } catch {} }
 const send = async text => { try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast(t('copied')); } } catch (e) { if (e.name !== 'AbortError') toast(String(e.message)); } };
 const go = url => N.app ? N.call('openUrl', url) : window.open(url, '_blank', 'noopener');
-const urlOf = id => links[id] && !links[id].no ? `https://${host}/h/${links[id].id}` : '';
+const urlOf = id => links[id] && !links[id].no ? `https://${host}/${links[id].id}` : '';
 const curNow = (k = '') => { try { const c = localStorage.getItem('hs-cur' + k); if (R.CURS.includes(c)) return c; } catch {} const z = Intl.DateTimeFormat().resolvedOptions().timeZone; return { 'Asia/Riyadh': 'SR', 'Asia/Dubai': 'AED', 'Asia/Qatar': 'QR', 'Asia/Kuwait': 'KD', 'Asia/Muscat': 'OMR', 'Asia/Bahrain': 'BD', 'Asia/Kolkata': '₹', 'Asia/Karachi': 'Rs', 'Asia/Kuala_Lumpur': 'RM' }[z] || '৳'; }, keepCur = (c, k = '') => { try { localStorage.setItem('hs-cur' + k, c); } catch {} };
 const field = (label, el, cls = 'full') => h('label', { class: cls }, h('span', {}, label), el), curs = v => h('select', { id: 'hs-cur' }, [...new Set([v, ...R.CURS])].map(c => h('option', { value: c, selected: c === v }, c)));
 const side = v => v > 0 ? 'get' : v < 0 ? 'owe' : '', dueText = d => { const n = gap(d); return n < 0 ? w('late', num(-n)) : n ? w('dIn', num(n)) : w('dToday'); };
@@ -73,7 +73,7 @@ export function person(id) {
   const draw = () => {
     was(); const b = B[id]; if (!b || b.del) return d.close(); const bal = R.balance(b), l = R.running(b).reverse(), top = box.scrollTop; title.textContent = b.name; let day = '';
     const act = (k, ic, l, f) => h('button', { type: 'button', 'data-k': k, onclick: f }, h('i', {}, icon(ic)), h('span', {}, l));
-    box.replaceChildren(h('section', { class: 'pkhd ' + side(bal) }, h('p', { dir: 'auto' }, bal > 0 ? w('hGet', b.name) : bal < 0 ? w('hOwe', b.name) : w('even')), h('strong', { class: money(bal, b.cur).length > 13 ? 'lng' : '' }, money(bal, b.cur)), b.due && bal > 0 ? h('button', { type: 'button', class: 'hsdue' + (gap(b.due) <= 0 ? ' hslate' : ''), onclick: () => dueOf(id) }, icon('calendar'), `${dayT(b.due)}, ${dueText(b.due)}`) : null, b.note ? h('small', { dir: 'auto' }, b.note) : null,
+    box.replaceChildren(h('section', { class: 'pkhd ' + side(bal) }, h('p', { dir: 'auto' }, bal > 0 ? w('hGet', b.name) : bal < 0 ? w('hOwe', b.name) : w(l.length ? 'even' : 'hNew')), h('strong', { class: money(bal, b.cur).length > 13 ? 'lng' : '' }, money(bal, b.cur)), b.due && bal > 0 ? h('button', { type: 'button', class: 'hsdue' + (gap(b.due) <= 0 ? ' hslate' : ''), onclick: () => dueOf(id) }, icon('calendar'), `${dayT(b.due)}, ${dueText(b.due)}`) : null, b.note ? h('small', { dir: 'auto' }, b.note) : null,
       h('div', { class: 'hsact' }, act('wa', 'megaphone', w('wa'), () => tell(id)), act('link', 'link', w(urlOf(id) ? 'linkOn' : 'link'), () => link(id)), act('due', 'calendar', w('dueT'), () => dueOf(id)), act('more', 'dots', w('more'), e => menu(e.currentTarget, [{ icon: 'pencil', label: w('editP'), do: () => who(id) }, { icon: 'trash', label: w('rmP'), danger: true, do: async () => { if (await ask(w('rmP'), w('rmQ'), w('del'))) { await edit(id, x => ({ ...x, del: Date.now(), mu: Date.now() })); toast(w('deld'), w('undo'), () => edit(id, x => ({ ...x, del: 0, mu: Date.now() })), 9000); } } }])))),
       ...l.slice(0, show).flatMap(e => [e.day !== day ? h('h3', { class: 'hsday' }, dayT(day = e.day, { weekday: 'long' })) : null, row(e, id, { t: w(e.d > 0 ? 'gave' : 'got'), cur: b.cur, sub: w('after', e.run ? w(e.run > 0 ? 'bGet' : 'bOwe', money(e.run, b.cur)) : w('bEven')) })]).filter(Boolean),
       ...(l.length > show ? [h('button', { type: 'button', class: 'plain wide2', onclick: () => { show += 300; draw(); } }, w('pubOld'))] : l.length ? [] : [h('p', { class: 'none' }, w('none'))])); box.scrollTop = top;
@@ -116,7 +116,7 @@ function dueOf(id) {
   const d = sheet(w('dueT'), [chips([[plus(7), w('d7')], [plus(15), w('d15')], [plus(30), w('d30')], ['', w('noDue')]], B[id].due, set), h('div', { class: 'fields' }, field(w('day'), inp))]);
 }
 /* ---------- জানানো ও লিঙ্ক ---------- */
-const msg = id => { const b = B[id], v = R.balance(b), u = urlOf(id); return [w(v > 0 ? 'mGet' : v < 0 ? 'mOwe' : 'mEven', b.name, money(v, b.cur)), v > 0 && b.due ? w('mDue', dayT(b.due)) : '', u ? `${w('mLink')}\n${u}` : ''].filter(Boolean).join('\n\n'); };
+const msg = id => { const b = B[id], v = R.balance(b), u = urlOf(id); return [w(v > 0 ? 'mGet' : v < 0 ? 'mOwe' : R.list(b).length ? 'mEven' : 'mNew', b.name, money(v, b.cur)), v > 0 && b.due ? w('mDue', dayT(b.due)) : '', u ? `${w('mLink')}\n${u}` : ''].filter(Boolean).join('\n\n'); };
 const tell = id => { const p = R.phone(B[id].tel, B[id].cur); go(`https://wa.me/${p}?text=${encodeURIComponent(msg(id))}`); };
 async function link(id) {
   if (!Y.account()) { await A.signIn({ title: t('signIn'), why: w('login') }); if (!Y.account()) return; await look(); }

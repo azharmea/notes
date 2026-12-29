@@ -1,7 +1,7 @@
-# হিসাব: মানুষের খাতা, দিনের খাতা, দুই ফোন, লিঙ্ক, "আমার হিসাব" থেকে আনা। tests/dev.sh ও tests/share-serve.mjs চলা অবস্থায়
+# হিসাব: মানুষের খাতা, দিনের খাতা, দুই ফোন, লিঙ্ক, "আমার হিসাব" থেকে আনা। tests/dev.sh চলা অবস্থায়
 import time,sqlite3,glob,re,json,tempfile
 from playwright.sync_api import sync_playwright
-U='http://localhost:8788/'; V='http://localhost:8791'; bad=[]; errs=[]
+U='http://localhost:8788/'; V='http://localhost:8788'; bad=[]; errs=[]
 def ok(c,m):
     print('ok  ' if c else 'FAIL',m,flush=True)
     if not c: bad.append(m)
@@ -41,8 +41,8 @@ with sync_playwright() as p:
     a.click('.hstab [data-k=k]'); shot(a,'seal'); a.click('.hstab [data-k=p]')
     # লিঙ্ক: লগইন চায়, তারপর
     a.click('.pkb >> text=রহিম ভাই'); a.wait_for_selector('.hsone'); a.click('.hsact [data-k=link]'); a.click('text=নতুন খুলুন'); a.wait_for_timeout(500); a.locator('dialog input >> visible=true').nth(0).fill('azhar'); a.locator('dialog input >> visible=true').nth(1).fill('sonar1234'); a.click('dialog .acts .main >> visible=true'); a.wait_for_selector('#hs-who',timeout=15000); a.fill('#hs-who','আজহার'); shot(a,'link0'); a.click('#hs-link'); a.wait_for_selector('.hslink .clink',timeout=15000); shot(a,'link'); ok(fine(a)==[],'লিঙ্কের পাতায় কিছু বাইরে যায় না '+str(fine(a)))
-    url=V+'/h/'+a.inner_text('.hslink .clink').strip().split('/h/')[1]; cx=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2); x=cx.new_page(); x.goto(url); t=x.inner_text('main'); ok('SR ১,০০০' in t and 'আজহার পাবেন রহিম ভাই-এর কাছে' in t and '0501234567' not in t,'লিঙ্কে লগইন ছাড়াই ঠিক হিসাব, নম্বর নেই'); x.screenshot(path='/tmp/hs-pub.png'); ok(x.evaluate('document.documentElement.scrollWidth<=innerWidth'),'বাইরের পাতা আঁটে')
-    a.keyboard.press('Escape'); a.wait_for_timeout(300); put(a,'gave','111','আরও'); ok(until(lambda:(x.reload(),'১,১১১' in x.inner_text('main'))[1]),'নতুন লেখা নিজে থেকেই লিঙ্কে'); a.click('.hsact [data-k=wa]'); ok('%2Fh%2F' in a.evaluate('window.__open'),'WhatsApp-এর কথার সঙ্গে লিঙ্কও যায়')
+    url=V+'/'+a.inner_text('.hslink .clink').strip().split('/')[1]; cx=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2); x=cx.new_page(); x.goto(url); t=x.inner_text('main'); ok('SR ১,০০০' in t and 'আজহার পাবেন রহিম ভাই-এর কাছে' in t and '0501234567' not in t,'লিঙ্কে লগইন ছাড়াই ঠিক হিসাব, নম্বর নেই'); x.screenshot(path='/tmp/hs-pub.png'); ok(x.evaluate('document.documentElement.scrollWidth<=innerWidth'),'বাইরের পাতা আঁটে')
+    a.keyboard.press('Escape'); a.wait_for_timeout(300); put(a,'gave','111','আরও'); ok(until(lambda:(x.reload(),'১,১১১' in x.inner_text('main'))[1]),'নতুন লেখা নিজে থেকেই লিঙ্কে'); a.click('.hsact [data-k=wa]'); ok('notes.ilmchat.com%2F' in a.evaluate('window.__open'),'WhatsApp-এর কথার সঙ্গে লিঙ্কও যায়')
     # দ্বিতীয় ফোন, একসাথে নেট ছাড়া লেখা
     cb,c=dev(); c.click('.mq.q-hisab'); add(c,'শুধু এই ফোনে'); put(c,'gave','10'); c.keyboard.press('Escape'); c.wait_for_timeout(300); c.keyboard.press('Escape'); c.wait_for_timeout(400)
     c.evaluate("0"); c.click('.mq.q-hisab'); c.click('.pkb'); c.wait_for_selector('.hsone'); c.click('.hsact [data-k=link]'); c.wait_for_timeout(500); c.locator('dialog input >> visible=true').nth(0).fill('azhar'); c.locator('dialog input >> visible=true').nth(1).fill('sonar1234'); c.click('dialog .acts .main >> visible=true'); c.wait_for_selector('#hs-who',timeout=15000); c.keyboard.press('Escape'); c.wait_for_timeout(300); c.click('.hsone > header .ib'); ok(until(lambda:c.locator('.pkb').count()==3),'দ্বিতীয় ফোনে লগইন করলে সব মানুষ, এই ফোনের জনও থাকে'); ok(until(lambda:'১,১১১' in c.inner_text('.pkl')),'টাকাও ঠিক')

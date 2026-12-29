@@ -1,6 +1,5 @@
-// শেয়ার: প্রকাশ করা নোটের কপি, লেখকের পাতা, রিপোর্ট। পাঠকের পাতাগুলো SHARE_HOST ঠিকানায় দেখা যায় (share/_worker.js এখানে পাঠায়)।
-import { randomInt } from 'node:crypto';
-import { Bad, text, limit, sha } from './util.js';
+// শেয়ার: প্রকাশ করা নোটের কপি, লেখকের পাতা, রিপোর্ট। পাঠকের পাতা অ্যাপের ঠিকানাতেই, notes.ilmchat.com/<৮ অক্ষর>। তাতে কোনো জাভাস্ক্রিপ্ট নেই, CSP-ও (HEAD) চলতে দেয় না; এই নিয়ম কখনো ঢিলা করবেন না, কারণ একই ঠিকানায় লগইন করা অ্যাপ চলে।
+import { Bad, text, limit, sha, newLink, LINK } from './util.js';
 import { who, cleanUser } from './auth.js';
 import { admin } from './pay.js';
 import { logged, tell } from './admins.js';
@@ -9,7 +8,6 @@ import { page as paka } from './paka.js';
 import { page as hisab } from './hisab.js';
 import { esc, dirOf, plain, images, render, citeText } from './html.js';
 
-const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', newId = () => Array.from({ length: 10 }, () => ABC[randomInt(ABC.length)]).join('');
 const LANGS = ['bn', 'en', 'ar'], NEW_A_DAY = 20, MAX = 1000, BIG = 2e6;
 const stampOf = d => sha(JSON.stringify([d.title, d.doc]));
 const slugOf = v => { v = text(v, 60).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); if (!v) throw new Bad('slug'); return v; };
@@ -53,7 +51,7 @@ export const routes = {
     if (!old) { if ((await env.DB.prepare('SELECT COUNT(*) AS n FROM shares WHERE user=?').bind(u.id).first()).n >= MAX) throw new Bad('sharemax', 409); await limit(env, 'sharenew:' + u.id, NEW_A_DAY, 86400); }
     if (slug && await env.DB.prepare('SELECT 1 FROM shares WHERE user=? AND slug=? AND note!=?').bind(u.id, slug, note).first()) throw new Bad('slugused', 409);
     try { await env.DB.prepare('UPDATE users SET name=?, bio=?, username=COALESCE(username,?) WHERE id=?').bind(name, bio, user, u.id).run(); } catch { throw new Bad('taken', 409); }
-    const book = String(cite(d.doc) || '').slice(0, 120), now = Date.now(), id = old?.id || newId(), file = `u/${u.id}/s/${id}-${newId()}`;
+    const book = String(cite(d.doc) || '').slice(0, 120), now = Date.now(), id = old?.id || await newLink(env), file = `u/${u.id}/s/${id}-${crypto.randomUUID().slice(0, 12)}`;
     await env.FILES.put(file, snap);
     try {
       const r = await env.DB.prepare('INSERT INTO shares (id,user,note,mode,slug,title,excerpt,book,shots,lang,file,stamp,created,updated) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?13) ON CONFLICT(user,note) DO UPDATE SET mode=?4,slug=?5,title=?6,excerpt=?7,book=?8,shots=?9,lang=?10,file=?11,stamp=?12,hidden=0,updated=CASE WHEN stamp=?12 THEN updated ELSE ?13 END WHERE blocked=0')
@@ -71,8 +69,14 @@ export const routes = {
     await admin(env, req, 'help');
     return { host: env.SHARE_HOST || '', list: (await env.DB.prepare('SELECT r.share, MAX(r.created) AS created, COUNT(*) AS n, GROUP_CONCAT(DISTINCT r.reason) AS reasons, SUBSTR(GROUP_CONCAT(r.words, \' | \'),1,600) AS words, s.title, s.blocked, u.username, u.name, u.id AS user FROM reports r JOIN shares s ON s.id=r.share LEFT JOIN users u ON u.id=s.user WHERE r.done=0 GROUP BY r.share ORDER BY n DESC, created DESC LIMIT 100').all()).results };
   },
+  // যেকোনো ছোট লিঙ্ক আটকানো বা ছাড়া: নোট, হিসাব না পাকা খাতা তা নিজেই বোঝে
+  async 'POST admin/link'(env, req, b) {
+    const a = await admin(env, req, 'help'), id = text(b.link, 8, 8), v = b.block ? 1 : 0; if (typeof b.block !== 'boolean') throw new Bad('input');
+    const r = await env.DB.batch([env.DB.prepare('UPDATE shares SET blocked=? WHERE id=?').bind(v, id), env.DB.prepare('UPDATE hlinks SET blocked=? WHERE id=?').bind(v, id), env.DB.prepare('UPDATE paka SET blocked=? WHERE link=?').bind(v, id), env.DB.prepare('UPDATE reports SET done=1 WHERE share=?').bind(id)]), i = r.slice(0, 3).findIndex(x => x.meta.changes); if (i < 0) throw new Bad('none', 404);
+    const kind = ['share', 'hisab', 'paka'][i]; await logged(env, a, (i ? 'paka' : 'share') + (v ? '' : 'ok'), id); return { kind };
+  },
   async 'POST admin/share'(env, req, b) { // {id, block}: আটকাও বা ছেড়ে দাও; দুই ক্ষেত্রেই রিপোর্টগুলো মীমাংসিত
-    const a = await admin(env, req, 'help'), id = /[\w]{10}$/.exec(text(b.id, 300, 10))?.[0]; if (!id || typeof b.block !== 'boolean') throw new Bad('input');
+    const a = await admin(env, req, 'help'), id = text(b.id, 8, 8); if (typeof b.block !== 'boolean') throw new Bad('input');
     const r = await env.DB.batch([env.DB.prepare('UPDATE shares SET blocked=? WHERE id=?').bind(b.block ? 1 : 0, id), env.DB.prepare('UPDATE reports SET done=1 WHERE share=?').bind(id)]); if (!r[0].meta.changes) throw new Bad('none', 404); await logged(env, a, b.block ? 'share' : 'shareok', id); return {};
   },
 };
@@ -90,7 +94,7 @@ const d_ = s => { const d = dirOf(s); return d ? ` dir="${d}"` : ''; };
 const go = (to, status = 302) => new Response(null, { status, headers: { location: to, 'cache-control': 'no-cache', 'referrer-policy': 'no-referrer' } });
 export function shell(env, l, { title, desc = '', path = '/', image = '/og.png', index = false, kind = 'website', author = '', status = 200, body, cls = '' }) {
   const o = 'https://' + env.SHARE_HOST, t = T[l], wide = image === '/og.png';
-  return new Response(`<!DOCTYPE html><html lang="${l}" dir="${l === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${esc(desc)}">${index ? `<link rel="canonical" href="${esc(o + path)}">` : '<meta name="robots" content="noindex">'}${author ? `<meta name="author" content="${esc(author)}">` : ''}<meta property="og:type" content="${kind}"><meta property="og:site_name" content="${t.app}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(o + path)}"><meta property="og:image" content="${esc(o + image)}">${wide ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : ''}<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#141e56"><link rel="icon" href="/icon-192.png"><link rel="stylesheet" href="/share.css"></head><body class="${cls}">${body}<footer class="end"><a class="home" href="/app"><img src="/icon-192.png" alt="" width="44" height="44"><span><strong>${t.own}</strong><small>${t.app}: ${t.ownWhy}</small></span></a></footer></body></html>`, { status, headers: { ...HEAD, ...(index ? {} : { 'x-robots-tag': 'noindex' }) } });
+  return new Response(`<!DOCTYPE html><html lang="${l}" dir="${l === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${esc(desc)}">${index ? `<link rel="canonical" href="${esc(o + path)}">` : '<meta name="robots" content="noindex">'}${author ? `<meta name="author" content="${esc(author)}">` : ''}<meta property="og:type" content="${kind}"><meta property="og:site_name" content="${t.app}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(o + path)}"><meta property="og:image" content="${esc(o + image)}">${wide ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : ''}<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#141e56"><link rel="icon" href="/icon-192.png"><link rel="stylesheet" href="/share.css"></head><body class="${cls}">${body}<footer class="end"><a class="home" href="${esc(env.APP_URL)}"><img src="/icon-192.png" alt="" width="44" height="44"><span><strong>${t.own}</strong><small>${t.app}: ${t.ownWhy}</small></span></a></footer></body></html>`, { status, headers: { ...HEAD, ...(index ? {} : { 'x-robots-tag': 'noindex' }) } });
 }
 export const lost = (env, l = 'bn') => { const t = T[l]; return shell(env, l, { title: t.gone, status: 404, cls: 'lost', body: `<main><div class="nq"><i></i><i></i><i></i></div><h1>${t.gone}</h1><p>${t.goneWhy}</p></main>` }); };
 const JOIN = 'SELECT s.*, u.username, u.name AS uname, u.bio FROM shares s JOIN users u ON u.id=s.user WHERE u.blocked=0 AND s.blocked=0 AND s.hidden=0 AND ';
@@ -124,17 +128,27 @@ async function report(env, req, ctx, s) {
   if (n === 1 || n === 5) ctx.waitUntil(tell(env, `শেয়ার করা নোটে অভিযোগ: ${T.bn.r[reason]}`, `লেখা: ${s.title || s.excerpt.slice(0, 70)}\nলেখক: ${s.uname || s.username}\nলিংক: https://${env.SHARE_HOST}/${s.id}\nকথা: ${words || 'নেই'}\n\nঅ্যাপের অ্যাডমিন পাতা থেকে দেখে আটকান বা ছেড়ে দিন।`).catch(e => console.error('mail', e.code || e.message)));
   return frame(`<p class="ok">${t.repOk}</p>`);
 }
+// পাঠকের পাতার ঠিকানা কি না। বাকি সব অ্যাপের
+export const READER = /^\/(?:(?:[hk]\/)?[A-Za-z][A-Za-z0-9]{7}|@[^/]{1,90}(?:\/[^/]{1,180})?|report\/[^/]{1,20}|i\/[^/]{1,20}\/[^/]{1,80})\/?$/;
+const MANY = { bn: 'অনেকবার ভুল লিঙ্ক খোলা হয়েছে। ১০ মিনিট পরে আবার চেষ্টা করুন।', en: 'Too many wrong links. Try again in 10 minutes.', ar: 'روابط خاطئة كثيرة. حاول بعد 10 دقائق.' };
+// আন্দাজে লিঙ্ক খোঁজা ঠেকানো: এক জায়গা থেকে ১০ মিনিটে ৪০টি ভুলের পর ঠিক লিঙ্কও সাময়িক খোলে না
 export async function view(env, req, ctx, raw) {
+  const net = (req.headers.get('cf-connecting-ip') || 'local').split(':').slice(0, 4).join(':'), key = 'miss:' + sha(net).slice(0, 20), x = await env.DB.prepare('SELECT n FROM limits WHERE k=? AND until>?').bind(key, Date.now()).first();
+  if (x?.n >= 40) return shell(env, 'bn', { title: T.bn.app, status: 429, cls: 'lost', body: `<main><div class="nq"><i></i><i></i><i></i></div>${Object.values(MANY).map(v => `<p${d_(v)}>${v}</p>`).join('')}</main>` });
+  const r = await page(env, req, ctx, raw); if (r.status === 404 && !raw.startsWith('/i/')) await limit(env, key, 1e6, 600); return r;
+}
+async function page(env, req, ctx, raw) {
   let path; try { path = decodeURIComponent(raw); } catch { return lost(env); } if (path.length > 1) path = path.replace(/\/+$/, '');
   if (req.method !== 'GET' && req.method !== 'HEAD' && !(req.method === 'POST' && path.startsWith('/report/'))) return new Response(null, { status: 405 });
-  if (path === '/') { const t = T.bn; return shell(env, 'bn', { title: `${t.app}: ${t.tag}`, desc: t.ownWhy, index: true, cls: 'lost', body: `<main><div class="nq"><i></i><i></i><i></i></div><h1>${t.app}</h1><p>${t.ownWhy}</p></main>` }); }
-  if (path === '/app') return go(env.APP_URL);
-  let m, s; if (m = /^\/k\/([A-Za-z0-9]{16})$/.exec(path)) return paka(env, m[1], req); if (m = /^\/h\/([A-Za-z0-9]{16})$/.exec(path)) return hisab(env, m[1], req);
-  if (m = /^\/([A-Za-z0-9]{10})$/.exec(path)) { s = await env.DB.prepare(JOIN + 's.id=?').bind(m[1]).first(); return !s ? lost(env) : link(s) !== path ? go(link(s)) : noteView(env, s); }
+  if (/^\/[hk]\//.test(path)) return go(path.slice(2)); // যে ফোনে অ্যাপ এখনো নতুন হয়নি, সেটি /h/ বা /k/ সহ লিঙ্ক বানায়
+  let m, s; if (LINK.test(path.slice(1))) {
+    const id = path.slice(1); s = await env.DB.prepare(JOIN + 's.id=?').bind(id).first(); if (s) return link(s) !== path ? go(link(s)) : noteView(env, s);
+    return await env.DB.prepare('SELECT 1 FROM hlinks WHERE id=?').bind(id).first() ? hisab(env, id, req) : paka(env, id, req);
+  }
   if (m = /^\/@([a-z0-9._-]{3,30})$/i.exec(path)) return authorView(env, m[1].toLowerCase());
   if (m = /^\/@([a-z0-9._-]{3,30})\/([a-z0-9-]{1,60})$/i.exec(path)) { s = await env.DB.prepare(JOIN + "u.username=? AND s.slug=? AND s.mode='page'").bind(m[1].toLowerCase(), m[2].toLowerCase()).first(); return s ? noteView(env, s) : lost(env); }
-  if (m = /^\/report\/([A-Za-z0-9]{10})$/.exec(path)) { s = await env.DB.prepare(JOIN + 's.id=?').bind(m[1]).first(); return s ? report(env, req, ctx, s) : lost(env); }
-  if (m = /^\/i\/([A-Za-z0-9]{10})\/([\w-]{1,64})$/.exec(path)) {
+  if (m = /^\/report\/([A-Za-z0-9]{8})$/.exec(path)) { s = await env.DB.prepare(JOIN + 's.id=?').bind(m[1]).first(); return s ? report(env, req, ctx, s) : lost(env); }
+  if (m = /^\/i\/([A-Za-z0-9]{8})\/([\w-]{1,64})$/.exec(path)) {
     s = await env.DB.prepare(JOIN + 's.id=?').bind(m[1]).first(); if (!s || !JSON.parse(s.shots).includes(m[2])) return new Response(null, { status: 404 });
     const a = await env.DB.prepare('SELECT type FROM assets WHERE user=? AND id=?').bind(s.user, m[2]).first(), o = a && await env.FILES.get(`u/${s.user}/a/${m[2]}`); if (!o) return new Response(null, { status: 404 });
     return new Response(o.body, { headers: { 'content-type': a.type, 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" } });

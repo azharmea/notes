@@ -23,12 +23,8 @@ fs.mkdirSync(O + '/ocr/wasm', { recursive: true }); const cp = (a, b) => fs.copy
 cp('tesseract.js/dist/worker.min.js', 'worker.min.js'); for (const k of ['', '-simd', '-relaxedsimd']) cp(`tesseract.js-core/tesseract-core${k}-lstm.wasm.js`, `tesseract-core${k}-lstm.wasm.js`); for (const l of ['ben', 'ara', 'eng']) cp(`@tesseract.js-data/${l}/4.0.0_best_int/${l}.traineddata.gz`, l + '.traineddata.gz');
 cp('pdfjs-dist/legacy/build/pdf.worker.min.mjs', 'pdf.worker.min.mjs'); for (const f of fs.readdirSync('node_modules/pdfjs-dist/wasm')) if (/^(jbig2|openjpeg|qcms).*(wasm|js)$/.test(f)) cp('pdfjs-dist/wasm/' + f, 'wasm/' + f);
 { const q = JSON.parse(fs.readFileSync('static/quran-2.json')); fs.mkdirSync(O + '/aya'); q.s.forEach((n, i) => fs.writeFileSync(`${O}/aya/${i + 1}.json`, JSON.stringify({ n: n[1], b: q.b[i] }))); } // আয়াতের লিঙ্কের প্রিভিউর জন্য, শুধু সার্ভার পড়ে
-const files = fs.readdirSync(O, { recursive: true }).filter(f => fs.statSync(`${O}/${f}`).isFile() && !/^(sw\.js|_headers|\.well-known.*|ilm-daftar\.apk|apk\.json|privacy\.html|quran-(en-)?\d+\.json|mushaf-1\.json|og\.png|aya\/.*|tf\/.*|seg\/.*|ocr\/.*)$/.test(f)).map(f => f.replaceAll('\\', '/'));
+fs.writeFileSync(O + '/share.css', css + HAFS + fs.readFileSync('share/share.css', 'utf8') + AYQ); // পাঠকের পাতার সাজ; অ্যাপের জমানো ফাইলে লাগে না
+const files = fs.readdirSync(O, { recursive: true }).filter(f => fs.statSync(`${O}/${f}`).isFile() && !/^(sw\.js|_headers|\.well-known.*|ilm-daftar\.apk|apk\.json|privacy\.html|quran-(en-)?\d+\.json|mushaf-1\.json|og\.png|robots\.txt|share\.css|aya\/.*|tf\/.*|seg\/.*|ocr\/.*)$/.test(f)).map(f => f.replaceAll('\\', '/'));
 const hash = crypto.createHash('sha256'); for (const f of files.sort()) hash.update(f).update(fs.readFileSync(`${O}/${f}`));
 fs.writeFileSync(O + '/sw.js', fs.readFileSync('src/sw.js', 'utf8').replace('__V__', V + '-' + hash.digest('hex').slice(0, 10)).replace('__FILES__', JSON.stringify(['./', ...files.filter(f => f !== 'index.html')])));
 console.log('v' + V, files.length, 'files,', (files.reduce((a, f) => a + fs.statSync(`${O}/${f}`).size, 0) / 1e6).toFixed(2), 'MB');
-// শেয়ারের Pages সাইট: একই অক্ষর, নিজের সাজ
-const P = 'share/public'; fs.rmSync(P, { recursive: true, force: true }); fs.mkdirSync(P); fs.cpSync(O + '/fonts', P + '/fonts', { recursive: true });
-fs.writeFileSync(P + '/share.css', css + HAFS + fs.readFileSync('share/share.css', 'utf8') + AYQ); for (const f of ['_worker.js', 'robots.txt', 'og.png']) fs.copyFileSync('share/' + f, `${P}/${f}`); fs.copyFileSync('static/icon-192.png', P + '/icon-192.png');
-fs.writeFileSync(P + '/_routes.json', JSON.stringify({ version: 1, include: ['/*'], exclude: ['/fonts/*', '/share.css', '/og.png', '/icon-192.png', '/robots.txt'] }));
-fs.writeFileSync(P + '/_headers', '/fonts/*\n  Cache-Control: public, max-age=2592000\n/*\n  X-Content-Type-Options: nosniff\n');

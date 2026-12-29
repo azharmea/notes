@@ -9,4 +9,4 @@ export function zoneOf(req) {
 }
 export const landName = (lang, z) => { let n = ''; try { n = z.land ? new Intl.DisplayNames(lang, { type: 'region' }).of(z.land) : ''; } catch {} return [n, z.city].filter(Boolean).join(', ') || z.tz; };
 export const lands = lang => LIST.map(([land, tz, city]) => ({ tz, name: landName(lang, { land, tz, city }) }));
-export const keepZone = z => `tz=${z.tz}; Path=/k; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax`;
+export const keepZone = z => `tz=${z.tz}; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax`;

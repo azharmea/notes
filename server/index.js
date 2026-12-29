@@ -3,7 +3,7 @@ import { Bad, json } from './util.js';
 import { routes as auth } from './auth.js';
 import { routes as sync, asset } from './sync.js';
 import { routes as pay } from './pay.js';
-import { routes as share, view } from './share.js';
+import { routes as share, view, READER, lost } from './share.js';
 import { routes as paka } from './paka.js';
 import { routes as hisab } from './hisab.js';
 import { invited, INVITE } from './ayat.js';
@@ -23,15 +23,16 @@ const routes = { ...auth, ...sync, ...pay, ...share, ...khobor, ...paka, ...hisa
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    if (url.pathname.startsWith('/_s/')) { // পাঠকের পাতা: শুধু শেয়ারের ঠিকানা থেকে, অ্যাপের ঠিকানায় কখনো নয়
-      if (!env.SHARE_HOST || url.host !== env.SHARE_HOST) return new Response(null, { status: 404 });
-      try { return await view(env, req, ctx, url.pathname.slice(3)); } catch (e) { if (e instanceof Bad) return new Response(null, { status: e.status }); console.error(url.pathname, e.stack || e.message); return new Response(null, { status: 500 }); }
+    if (READER.test(url.pathname) && /^(GET|HEAD|POST)$/.test(req.method)) { // পাঠকের পাতা: ছোট লিঙ্ক, লেখকের পাতা, অভিযোগ, ছবি
+      const h = new Headers(req.headers); if (!h.has('x-tz') && req.cf) { h.set('x-tz', req.cf.timezone || ''); h.set('x-land', req.cf.country || ''); } // পাঠকের দেশের ঘড়ির জন্য; কোথাও জমা থাকে না
+      try { return await view(env, new Request(req, { headers: h }), ctx, url.pathname); } catch (e) { if (e instanceof Bad) return new Response(null, { status: e.status }); console.error(url.pathname.split('/')[1].slice(0, 2), e.stack || e.message); return new Response(null, { status: 500 }); }
     }
+    if (url.pathname.startsWith('/_s/')) return lost(env); // পুরনো ঠিকানা (ilmdaftar.pages.dev) এখানেই আসে; ওটি আর ব্যবহার হয় না
     if (/^\/admin\/?$/.test(url.pathname)) return new Response(null, { status: 302, headers: { location: '/?admin=1', 'cache-control': 'no-store' } }); // সহজ ঠিকানা; ঢোকার অনুমতি দেখে /api/admin
     if (AYAH.test(url.pathname) && /^(GET|HEAD)$/.test(req.method)) return ayat(env, req, url);
     if (INVITE.test(url.pathname) && /^(GET|HEAD)$/.test(req.method)) return invited(env, url);
     if (LESSON.test(url.pathname) && /^(GET|HEAD)$/.test(req.method)) return lesson(env, url);
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    if (!url.pathname.startsWith('/api/')) { const f = await env.ASSETS.fetch(req); return f.status === 404 && (req.headers.get('accept') || '').includes('text/html') ? lost(env) : f; } // কাটা পড়া লিঙ্ক খুললে সাদা পাতা নয়
     try {
       const path = url.pathname.slice(5);
       if (req.method !== 'GET') { // অন্য সাইট থেকে আসা অনুরোধ আটকানো

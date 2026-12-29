@@ -2,7 +2,7 @@
 import http from 'node:http';
 import fs from 'node:fs'; import path from 'node:path'; import { DatabaseSync } from 'node:sqlite'; import { createHash, randomUUID } from 'node:crypto';
 import { fold, verify, balance, todo } from '../src/paka-rules.js';
-const B = 'http://localhost:8788', V = 'http://localhost:8791'; let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', m); };
+const B = 'http://localhost:8788', V = B; let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', m); };
 const find = d => fs.readdirSync(d, { recursive: true }).filter(f => f.endsWith('.sqlite') && !f.includes('metadata')).map(f => path.join(d, f)).find(f => { try { return new DatabaseSync(f).prepare("SELECT 1 FROM sqlite_master WHERE name='users'").get(); } catch { return 0; } });
 const db = () => new DatabaseSync(find('.wrangler/test')), sql = (q, ...a) => { const d = db(); try { return d.prepare(q).all(...a); } finally { d.close(); } }, tries = (q, ...a) => { try { sql(q, ...a); return ''; } catch (e) { return e.message; } };
 const mail = to => JSON.parse(sql('SELECT v FROM settings WHERE k=?', 'mail:' + to)[0]?.v || '{}'), sha = async s => createHash('sha256').update(s).digest('hex');

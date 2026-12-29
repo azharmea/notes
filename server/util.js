@@ -31,3 +31,8 @@ export const PLANS = [['m1', 1], ['m6', 6], ['y1', 12], ['y2', 24], ['life', 0]]
 export const FOREVER = 253370764800000; // ৯৯৯৯ সাল
 export async function settings(env) { const r = await env.DB.prepare("SELECT v FROM settings WHERE k='main'").first(); const s = { ...DEFAULTS, ...(r ? JSON.parse(r.v) : {}) }; s.plans = PLANS.map(([id, months]) => ({ id, months, price: s.plans?.find(p => p.id === id)?.price || '' })); return s; }
 export const quota = (u, s) => (u.room ?? (u.paid_until > Date.now() ? s.paidMB : s.freeMB)) * 1048576; // room: অ্যাডমিনের দেওয়া আলাদা সীমা
+// বাইরের সব লিঙ্কের (নোট, হিসাব, পাকা খাতা) একই ছোট নম্বর: notes.ilmchat.com/Kx7mPq2a. শুরু সবসময় অক্ষর দিয়ে, কারণ সংখ্যা দিয়ে শুরু ঠিকানা আয়াতের।
+// ৮-এর কম নয়: লগইন ছাড়া টাকার হিসাব খোলে, ছোট হলে আন্দাজে মেলানো যেত (ভুলের সীমা share.js view-এ)
+const AZ = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz', A9 = AZ + '23456789';
+export const LINK = /^[A-Za-z][A-Za-z0-9]{7}$/;
+export async function newLink(env) { for (;;) { const c = Array.from({ length: 8 }, (_, i) => (i ? A9 : AZ)[randomInt(i ? A9.length : AZ.length)]).join(''); if (!await env.DB.prepare('SELECT 1 FROM shares WHERE id=?1 UNION ALL SELECT 1 FROM hlinks WHERE id=?1 UNION ALL SELECT 1 FROM paka WHERE link=?1').bind(c).first()) return c; } }

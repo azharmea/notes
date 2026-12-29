@@ -1,7 +1,7 @@
-# অ্যাপ থেকে শেয়ার, তারপর লগইন ছাড়া পাঠক: tests/dev.sh ও tests/share-serve.mjs চালু রেখে
+# অ্যাপ থেকে শেয়ার, তারপর লগইন ছাড়া পাঠক: tests/dev.sh চালু রেখে
 import json,time,sqlite3,glob,re,os,sys
 from playwright.sync_api import sync_playwright
-bad=[]; errs=[]; os.makedirs('/tmp/s',exist_ok=True); V='http://localhost:8791'
+bad=[]; errs=[]; os.makedirs('/tmp/s',exist_ok=True); V='http://localhost:8788'
 def ok(c,m):
     print('ok  ' if c else 'FAIL',m)
     if not c: bad.append(m)
@@ -37,12 +37,12 @@ with sync_playwright() as p:
     g.evaluate("""d=>new Promise(r=>{const q=indexedDB.open('qalam');q.onsuccess=()=>{const t=q.result.transaction('notes','readwrite'),s=t.objectStore('notes'),a=s.getAll();a.onsuccess=()=>{const n=a.result.find(x=>x.title.startsWith('নিয়তের'));n.doc={type:'doc',content:d};n.rev++;n.text='x';n.tags=['দরস'];s.put(n)};t.oncomplete=()=>{q.result.close();r()}}})""",DOC); g.reload(); g.wait_for_selector('.row'); g.click('.row:has-text("নিয়তের")'); g.wait_for_selector('.src'); g.click('.prose p >> nth=0'); g.keyboard.press('End'); g.keyboard.type(' '); g.wait_for_timeout(700)
     g.click('.bar [aria-label=শেয়ার]'); g.wait_for_selector('.ways'); g.screenshot(path='/tmp/s/sh1.png'); ok(g.locator('#sh-slug').is_hidden(),'লিংকে ঠিকানার ঘর নেই')
     g.fill('#sh-name','আজহারুল ইসলাম'); g.click('.way >> nth=2'); ok(g.input_value('#sh-slug').startswith('niyoter-hadis'),'ঠিকানা নিজে বসে: '+g.input_value('#sh-slug')); g.fill('#sh-bio','কিতাব ও দরসের নোট লিখি।'); g.screenshot(path='/tmp/s/sh2.png'); g.click('.dlg .acts .main >> nth=-1'); g.wait_for_selector('.linkbox',timeout=15000); g.wait_for_timeout(300); g.screenshot(path='/tmp/s/sh3.png')
-    g.click('.linkbox .main'); g.wait_for_timeout(200); u=g.evaluate('navigator.clipboard.readText()'); ok(u.startswith('https://ilmdaftar.pages.dev/@azharul/niyoter'),'লিংক কপি '+u); path=u.split('pages.dev')[1]; g.keyboard.press('Escape')
+    g.click('.linkbox .main'); g.wait_for_timeout(200); u=g.evaluate('navigator.clipboard.readText()'); ok(u.startswith('https://notes.ilmchat.com/@azharul/niyoter'),'লিংক কপি '+u); path=u.split('ilmchat.com')[1]; g.keyboard.press('Escape')
     g.click('.prose p >> nth=0'); g.keyboard.press('Home'); g.keyboard.type('পরেরলেখা '); g.wait_for_timeout(2500); g.click('.bar [aria-label=শেয়ার]'); g.wait_for_selector('.share .note'); ok('আগের লেখাই' in g.inner_text('.share'),'বদলালে জানায়'); g.keyboard.press('Escape')
     for name,vp,scheme,mob in(('v-desk',(1440,900),'light',0),('v-dark',(1440,900),'dark',0),('v-phone',(390,844),'light',1)):
         k=b.new_context(viewport={'width':vp[0],'height':vp[1]},color_scheme=scheme,**({'is_mobile':True,'device_scale_factor':2} if mob else {})); q=k.new_page(); watch(q); q.goto(V+path); q.wait_for_timeout(500); q.screenshot(path=f'/tmp/s/{name}.png',full_page=True); ok(q.evaluate('document.documentElement.scrollWidth<=innerWidth'),name+' আড়াআড়ি সরে না'); ok('পরেরলেখা' not in q.inner_text('main') and 'দরসের নোট' in q.inner_text('h1'),name+' প্রকাশিত লেখা')
         q.goto(V+'/@azharul'); q.wait_for_timeout(300); q.screenshot(path=f'/tmp/s/{name}-a.png')
-    q.goto(V+'/zzzzzzzzzz'); q.screenshot(path='/tmp/s/v-404.png'); q.goto(V+path); q.click('.rep a'); q.wait_for_selector('form'); q.screenshot(path='/tmp/s/v-rep.png'); q.click('form label >> nth=1'); q.click('form button'); q.wait_for_selector('.ok'); ok(True,'ফোন থেকে অভিযোগ')
+    q.goto(V+'/zzzzzzzz'); q.screenshot(path='/tmp/s/v-404.png'); q.goto(V+path); q.click('.rep a'); q.wait_for_selector('form'); q.screenshot(path='/tmp/s/v-rep.png'); q.click('form label >> nth=1'); q.click('form button'); q.wait_for_selector('.ok'); ok(True,'ফোন থেকে অভিযোগ')
     g.click('.who'); g.click('.acct button:has-text("আমার পাতা")'); g.wait_for_selector('.share .devs'); g.screenshot(path='/tmp/s/sh4.png'); g.keyboard.press('Escape'); g.click('.who'); g.click('.acct button:has-text("অ্যাডমিন")'); g.click('.hub [data-k=reports]'); g.wait_for_selector('.pay >> text=ভুল উদ্ধৃতি'); g.locator('.pay').first.scroll_into_view_if_needed(); g.screenshot(path='/tmp/s/sh5.png'); g.keyboard.press('Escape')
     g.click('.bar [aria-label=শেয়ার]'); g.wait_for_selector('.ways'); g.click('.way >> nth=0'); g.click('.dlg .danger'); g.wait_for_timeout(800); q.goto(V+path); ok('পাওয়া যায়নি' in q.inner_text('main'),'বন্ধ করলে লিংক মরে')
     # অপেক্ষায় থাকা নতুন সংস্করণ

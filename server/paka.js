@@ -1,7 +1,7 @@
 // পাকা নোট: দুজনের লেনদেনের খাতা। এখানে শুধু যোগ করার পথ আছে, বদলানো বা মোছার কোনো পথ নেই (ডাটাবেসের trigger-ও আটকায়)।
 // অ্যাডমিনের জন্য একটিই কাজ: গুরুতর বেআইনি হলে বাইরের লিঙ্ক বন্ধ করা। খাতার লেখা অ্যাডমিন পাতায় আসে না।
 import { randomInt } from 'node:crypto';
-import { Bad, text, limit, sha, token } from './util.js';
+import { Bad, text, limit, sha, token, newLink } from './util.js';
 import { who } from './auth.js';
 import { admin } from './pay.js';
 import { logged } from './admins.js';
@@ -58,7 +58,7 @@ export const routes = {
   async 'POST paka/open'(env, req, b) {
     const u = await who(env, req), id = key(b.key), d = { title: text(b.title ?? '', 80), me: text(b.me, 60, 1), other: text(b.other, 60, 1), terms: 1, ...(b.type === 'staff' && { type: 'staff', ...(R.rates(b) || (() => { throw new Bad('input'); })()) }) }, cur = text(b.cur, 6, 1); if (b.terms !== true || !CUR.test(cur)) throw new Bad('input');
     const old = await env.DB.prepare('SELECT a FROM paka WHERE id=?').bind(id).first(); if (old && old.a !== u.id) throw new Bad('input');
-    if (!old) { await limit(env, 'pakanew:' + u.id, 30, 86400); if ((await env.DB.prepare('SELECT COUNT(*) AS n FROM paka WHERE a=?').bind(u.id).first()).n >= BOOKS) throw new Bad('pkmany', 409); await env.DB.prepare('INSERT OR IGNORE INTO paka (id,a,cur,lang,invite,link,created,type,pub) VALUES (?,?,?,?,?,?,?,?,?)').bind(id, u.id, cur, ['en', 'ar'].includes(b.lang) ? b.lang : 'bn', code(24), code(16), Date.now(), d.type || 'duo', d.type ? 0 : 1).run(); }
+    if (!old) { await limit(env, 'pakanew:' + u.id, 30, 86400); if ((await env.DB.prepare('SELECT COUNT(*) AS n FROM paka WHERE a=?').bind(u.id).first()).n >= BOOKS) throw new Bad('pkmany', 409); await env.DB.prepare('INSERT OR IGNORE INTO paka (id,a,cur,lang,invite,link,created,type,pub) VALUES (?,?,?,?,?,?,?,?,?)').bind(id, u.id, cur, ['en', 'ar'].includes(b.lang) ? b.lang : 'bn', code(24), await newLink(env), Date.now(), d.type || 'duo', d.type ? 0 : 1).run(); }
     const B = await load(env, id); if (B.log.length) return give(B, side(u, B.book)); return give(await add2(env, id, d), 'a');
   },
   async 'GET paka/invite'(env, req) {
@@ -75,7 +75,7 @@ export const routes = {
   },
   async 'POST paka/add'(env, req, b, ctx) {
     const u = await who(env, req); await calls(env, u); const id = key(b.id), kind = b.kind, ref = b.ref ?? 0; if (!KINDS.has(kind) || !Number.isInteger(ref) || ref < 0) throw new Bad('input');
-    const data = Object.hasOwn(DATA, kind) ? DATA[kind](b.data) : null, link = code(16), inv = code(24); let x;
+    const data = Object.hasOwn(DATA, kind) ? DATA[kind](b.data) : null, link = await newLink(env), inv = code(24); let x;
     const B = await add(env, id, S => { x = side(u, S.book); if (kind === 'link' && S.book.blocked) throw new Bad('blocked', 403); return x; }, kind, ref, data, key(b.key), () => kind === 'link' ? [env.DB.prepare('UPDATE paka SET link=? WHERE id=? AND blocked=0').bind(link, id)] : kind === 'unjoin' ? [env.DB.prepare('UPDATE paka SET b=NULL, invite=? WHERE id=?').bind(inv, id)] : /^pub_/.test(kind) ? [env.DB.prepare('UPDATE paka SET pub=? WHERE id=?').bind(kind === 'pub_on' ? 1 : 0, id)] : []);
     if (B.fresh) ctx.waitUntil(told(env, B, x, kind, data)); return give(B, x);
   },
@@ -84,7 +84,7 @@ export const routes = {
     const B = await adds(env, id, S => x = side(u, S.book), b.refs.map(ref => ({ kind: 'ok', ref, data: null, k: `${k}-${ref}` }))); if (B.fresh) ctx.waitUntil(told(env, B, x, 'ok', null, b.refs.length)); return give(B, x);
   },
   async 'POST paka/hide'(env, req, b) { const u = await who(env, req), p = await env.DB.prepare('SELECT a,b FROM paka WHERE id=?').bind(key(b.id)).first(); if (!p) throw new Bad('none', 404); await env.DB.prepare(`UPDATE paka SET hid_${side(u, p)}=? WHERE id=?`).bind(b.on === true ? 1 : 0, b.id).run(); return {}; },
-  async 'POST admin/paka'(env, req, b) { const a = await admin(env, req, 'help'); if (typeof b.block !== 'boolean') throw new Bad('input'); if (!(await env.DB.prepare('UPDATE paka SET blocked=? WHERE link=?').bind(b.block ? 1 : 0, text(b.link, 16, 16)).run()).meta.changes) throw new Bad('none', 404); await logged(env, a, b.block ? 'paka' : 'pakaok', b.link); return {}; },
+  async 'POST admin/paka'(env, req, b) { const a = await admin(env, req, 'help'); if (typeof b.block !== 'boolean') throw new Bad('input'); if (!(await env.DB.prepare('UPDATE paka SET blocked=? WHERE link=?').bind(b.block ? 1 : 0, text(b.link, 8, 8)).run()).meta.changes) throw new Bad('none', 404); await logged(env, a, b.block ? 'paka' : 'pakaok', b.link); return {}; },
 };
 // খাতা খোলার প্রথম সারি; মাঝপথে নেট গেলে আবার চাপলে এখান থেকেই শেষ হয়
 async function add2(env, id, d) {
@@ -98,7 +98,7 @@ export async function forget(env, user) {
   await env.DB.batch(['paka_text WHERE book', 'paka_log WHERE book', 'paka WHERE id'].map(t => env.DB.prepare(`DELETE FROM ${t} IN (${L})`).bind(user)));
 }
 
-/* ---------- বাইরের পাতা: ilmdaftar.pages.dev/k/… শুধু পড়া যায়, কোনো জাভাস্ক্রিপ্ট নেই ---------- */
+/* ---------- বাইরের পাতা: notes.ilmchat.com/<নম্বর>, শুধু পড়া যায়, কোনো জাভাস্ক্রিপ্ট নেই ---------- */
 const LOC = { bn: 'bn-BD', en: 'en-GB', ar: 'ar-u-ca-gregory-nu-arab' }, dir = s => { const d = dirOf(s); return d ? ` dir="${d}"` : ''; };
 export async function page(env, link, req) {
   const p = await env.DB.prepare('SELECT id FROM paka WHERE link=? AND blocked=0 AND pub=1').bind(link).first(); if (!p) return lost(env);
@@ -112,6 +112,6 @@ export async function page(env, link, req) {
     return [e.n, `<li class="e${e.dead || e.wiped ? ' old' : ''}">${top}${e.old ? chip('stFix', 'g') : ''}${e.wiped || cov ? '' : `<div class="bd">${body(e.d, e)}</div>`}<p class="dt">${t('sWord', nm(e.by))}: ${time(e.at)}</p>${e.st === 'ok' ? `<p class="dt">${t('stOk')}: ${time(e.when)}</p>` : ''}${e.st === 'no' ? `<p class="dt">${t('no')}: ${time(e.when)}${e.why && !cov && !e.wiped ? `<br><span${dir(e.why)}>${esc(e.why)}</span>` : ''}</p>` : ''}${e.wiped ? `<p class="dt">${t('wiped')}: ${time(e.wiped)}</p>` : ''}</li>`]; };
   const evs = s.ev.map(v => [v.n, `<li class="v"><p>${evText(v) || t('ev' + v.kind[0].toUpperCase() + v.kind.slice(1), v.kind === 'join' || v.kind === 'open' ? (v.name || nm(v.by)) : nm(v.by))}</p>${time(v.at)}</li>`]), all = [...s.list.map(one), ...evs].sort((a, b) => b[0] - a[0]).map(x => x[1]).join('');
   const title = s.title && staff ? `${nm('b')}, ${s.title}` : s.title || `${nm('a')}, ${nm('b')}`, res = staff ? t(bal < 0 ? 'due' : bal ? 'over' : 'clear') : bal ? t('from', bal > 0 ? nm('b') : nm('a'), bal > 0 ? nm('a') : nm('b')) : t('evenBoth');
-  const out = shell(env, l, { title, desc: say(l, staff ? 'pubK' : 'pubT'), path: '/k/' + link, cls: 'paka', body: `<main><header><p class="kd">${t(staff ? 'pubK' : 'pubT')}</p><h1${dir(title)}>${esc(title)}</h1></header><section class="bal"><p>${res}</p>${bal ? `<strong>${money(bal)}</strong>` : ''}${wait ? `<small>${t('waitSum', new Intl.NumberFormat(LOC[l]).format(wait))}</small>` : ''}${s.closed ? `<small>${t('closed')}, ${when(s.closed)}</small>` : ''}</section><p class="pw">${t('pubW')}</p><details class="tz"><summary>${t('zone', landName(l, Z))} <b>${t('zoneGo')}</b></summary><nav>${lands(l).map(x => `<a href="?tz=${x.tz}"${x.tz === Z.tz ? ' aria-current="true"' : ''} rel="nofollow">${esc(x.name)}</a>`).join('')}</nav></details><h2>${t('history')}</h2><ol class="led">${all}</ol><section class="sl"><p>${t('sealCode')}</p><code dir="ltr">${sealOf(book.head)}</code><p>${t('terms')}</p><p>${t('legal')}</p></section></main>` }); if (Z.save) out.headers.append('set-cookie', keepZone(Z)); return out;
+  const out = shell(env, l, { title, desc: say(l, staff ? 'pubK' : 'pubT'), path: '/' + link, cls: 'paka', body: `<main><header><p class="kd">${t(staff ? 'pubK' : 'pubT')}</p><h1${dir(title)}>${esc(title)}</h1></header><section class="bal"><p>${res}</p>${bal ? `<strong>${money(bal)}</strong>` : ''}${wait ? `<small>${t('waitSum', new Intl.NumberFormat(LOC[l]).format(wait))}</small>` : ''}${s.closed ? `<small>${t('closed')}, ${when(s.closed)}</small>` : ''}</section><p class="pw">${t('pubW')}</p><details class="tz"><summary>${t('zone', landName(l, Z))} <b>${t('zoneGo')}</b></summary><nav>${lands(l).map(x => `<a href="?tz=${x.tz}"${x.tz === Z.tz ? ' aria-current="true"' : ''} rel="nofollow">${esc(x.name)}</a>`).join('')}</nav></details><h2>${t('history')}</h2><ol class="led">${all}</ol><section class="sl"><p>${t('sealCode')}</p><code dir="ltr">${sealOf(book.head)}</code><p>${t('terms')}</p><p>${t('legal')}</p></section></main>` }); if (Z.save) out.headers.append('set-cookie', keepZone(Z)); return out;
 }
 export const sealOf = h => h.slice(0, 16).toUpperCase().match(/.{4}/g).join(' ');
