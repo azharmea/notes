@@ -1,0 +1,391 @@
+Performing Streamed Install
+Success
+
+Exception occurred while executing:
+java.lang.IllegalArgumentException: Unknown permission: android.permission.POST_NOTIFICATIONS
+	at com.android.server.pm.permission.PermissionManagerService.grantRuntimePermission(PermissionManagerService.java:1398)
+	at com.android.server.pm.permission.PermissionManagerService.access$900(PermissionManagerService.java:89)
+	at com.android.server.pm.permission.PermissionManagerService$PermissionManagerInternalImpl.grantRuntimePermission(PermissionManagerService.java:2093)
+	at com.android.server.pm.PackageManagerService.grantRuntimePermission(PackageManagerService.java:5411)
+	at com.android.server.pm.PackageManagerShellCommand.runGrantRevokePermission(PackageManagerShellCommand.java:1730)
+	at com.android.server.pm.PackageManagerShellCommand.onCommand(PackageManagerShellCommand.java:217)
+	at android.os.ShellCommand.exec(ShellCommand.java:103)
+	at com.android.server.pm.PackageManagerService.onShellCommand(PackageManagerService.java:21328)
+	at android.os.Binder.shellCommand(Binder.java:634)
+	at android.os.Binder.onTransact(Binder.java:532)
+	at android.content.pm.IPackageManager$Stub.onTransact(IPackageManager.java:2821)
+	at com.android.server.pm.PackageManagerService.onTransact(PackageManagerService.java:3856)
+	at android.os.Binder.execTransact(Binder.java:731)
+Starting: Intent { cmp=com.azharmea.ilmdaftar/.MainActivity }
+Status: ok
+Activity: com.azharmea.ilmdaftar/.MainActivity
+ThisTime: 1385
+TotalTime: 1385
+WaitTime: 1405
+Complete
+usage: adb shell content [subcommand] [options]
+
+usage: adb shell content insert --uri <URI> [--user <USER_ID>] --bind <BINDING> [--bind <BINDING>...]
+  <URI> a content provider URI.
+  <BINDING> binds a typed value to a column and is formatted:
+  <COLUMN_NAME>:<TYPE>:<COLUMN_VALUE> where:
+  <TYPE> specifies data type such as:
+  b - boolean, s - string, i - integer, l - long, f - float, d - double
+  Note: Omit the value for passing an empty string, e.g column:s:
+  Example:
+  # Add "new_setting" secure setting with value "new_value".
+  adb shell content insert --uri content://settings/secure --bind name:s:new_setting --bind value:s:new_value
+
+usage: adb shell content update --uri <URI> [--user <USER_ID>] [--where <WHERE>]
+  <WHERE> is a SQL style where clause in quotes (You have to escape single quotes - see example below).
+  Example:
+  # Change "new_setting" secure setting to "newer_value".
+  adb shell content update --uri content://settings/secure --bind value:s:newer_value --where "name='new_setting'"
+
+usage: adb shell content delete --uri <URI> [--user <USER_ID>] --bind <BINDING> [--bind <BINDING>...] [--where <WHERE>]
+  Example:
+  # Remove "new_setting" secure setting.
+  adb shell content delete --uri content://settings/secure --where "name='new_setting'"
+
+usage: adb shell content query --uri <URI> [--user <USER_ID>] [--projection <PROJECTION>] [--where <WHERE>] [--sort <SORT_ORDER>]
+  <PROJECTION> is a list of colon separated column names and is formatted:
+  <COLUMN_NAME>[:<COLUMN_NAME>...]
+  <SORT_ORDER> is the order in which rows in the result should be sorted.
+  Example:
+  # Select "name" and "value" columns from secure settings where "name" is equal to "new_setting" and sort the result by name in ascending order.
+  adb shell content query --uri content://settings/secure --projection name:value --where "name='new_setting'" --sort "name ASC"
+
+usage: adb shell content call --uri <URI> --method <METHOD> [--arg <ARG>]
+       [--extra <BINDING> ...]
+  <METHOD> is the name of a provider-defined method
+  <ARG> is an optional string argument
+  <BINDING> is like --bind above, typed data of the form <KEY>:{b,s,i,l,f,d}:<VAL>
+
+usage: adb shell content read --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell 'content read --uri content://settings/system/ringtone_cache' > host.ogg
+
+usage: adb shell content write --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell 'content write --uri content://settings/system/ringtone_cache' < host.ogg
+
+usage: adb shell content gettype --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell content gettype --uri content://media/internal/audio/media/
+
+
+[ERROR] Unsupported type: n
+usage: adb shell content [subcommand] [options]
+
+usage: adb shell content insert --uri <URI> [--user <USER_ID>] --bind <BINDING> [--bind <BINDING>...]
+  <URI> a content provider URI.
+  <BINDING> binds a typed value to a column and is formatted:
+  <COLUMN_NAME>:<TYPE>:<COLUMN_VALUE> where:
+  <TYPE> specifies data type such as:
+  b - boolean, s - string, i - integer, l - long, f - float, d - double
+  Note: Omit the value for passing an empty string, e.g column:s:
+  Example:
+  # Add "new_setting" secure setting with value "new_value".
+  adb shell content insert --uri content://settings/secure --bind name:s:new_setting --bind value:s:new_value
+
+usage: adb shell content update --uri <URI> [--user <USER_ID>] [--where <WHERE>]
+  <WHERE> is a SQL style where clause in quotes (You have to escape single quotes - see example below).
+  Example:
+  # Change "new_setting" secure setting to "newer_value".
+  adb shell content update --uri content://settings/secure --bind value:s:newer_value --where "name='new_setting'"
+
+usage: adb shell content delete --uri <URI> [--user <USER_ID>] --bind <BINDING> [--bind <BINDING>...] [--where <WHERE>]
+  Example:
+  # Remove "new_setting" secure setting.
+  adb shell content delete --uri content://settings/secure --where "name='new_setting'"
+
+usage: adb shell content query --uri <URI> [--user <USER_ID>] [--projection <PROJECTION>] [--where <WHERE>] [--sort <SORT_ORDER>]
+  <PROJECTION> is a list of colon separated column names and is formatted:
+  <COLUMN_NAME>[:<COLUMN_NAME>...]
+  <SORT_ORDER> is the order in which rows in the result should be sorted.
+  Example:
+  # Select "name" and "value" columns from secure settings where "name" is equal to "new_setting" and sort the result by name in ascending order.
+  adb shell content query --uri content://settings/secure --projection name:value --where "name='new_setting'" --sort "name ASC"
+
+usage: adb shell content call --uri <URI> --method <METHOD> [--arg <ARG>]
+       [--extra <BINDING> ...]
+  <METHOD> is the name of a provider-defined method
+  <ARG> is an optional string argument
+  <BINDING> is like --bind above, typed data of the form <KEY>:{b,s,i,l,f,d}:<VAL>
+
+usage: adb shell content read --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell 'content read --uri content://settings/system/ringtone_cache' > host.ogg
+
+usage: adb shell content write --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell 'content write --uri content://settings/system/ringtone_cache' < host.ogg
+
+usage: adb shell content gettype --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell content gettype --uri content://media/internal/audio/media/
+
+
+[ERROR] For input string: ""
+usage: adb shell content [subcommand] [options]
+
+usage: adb shell content insert --uri <URI> [--user <USER_ID>] --bind <BINDING> [--bind <BINDING>...]
+  <URI> a content provider URI.
+  <BINDING> binds a typed value to a column and is formatted:
+  <COLUMN_NAME>:<TYPE>:<COLUMN_VALUE> where:
+  <TYPE> specifies data type such as:
+  b - boolean, s - string, i - integer, l - long, f - float, d - double
+  Note: Omit the value for passing an empty string, e.g column:s:
+  Example:
+  # Add "new_setting" secure setting with value "new_value".
+  adb shell content insert --uri content://settings/secure --bind name:s:new_setting --bind value:s:new_value
+
+usage: adb shell content update --uri <URI> [--user <USER_ID>] [--where <WHERE>]
+  <WHERE> is a SQL style where clause in quotes (You have to escape single quotes - see example below).
+  Example:
+  # Change "new_setting" secure setting to "newer_value".
+  adb shell content update --uri content://settings/secure --bind value:s:newer_value --where "name='new_setting'"
+
+usage: adb shell content delete --uri <URI> [--user <USER_ID>] --bind <BINDING> [--bind <BINDING>...] [--where <WHERE>]
+  Example:
+  # Remove "new_setting" secure setting.
+  adb shell content delete --uri content://settings/secure --where "name='new_setting'"
+
+usage: adb shell content query --uri <URI> [--user <USER_ID>] [--projection <PROJECTION>] [--where <WHERE>] [--sort <SORT_ORDER>]
+  <PROJECTION> is a list of colon separated column names and is formatted:
+  <COLUMN_NAME>[:<COLUMN_NAME>...]
+  <SORT_ORDER> is the order in which rows in the result should be sorted.
+  Example:
+  # Select "name" and "value" columns from secure settings where "name" is equal to "new_setting" and sort the result by name in ascending order.
+  adb shell content query --uri content://settings/secure --projection name:value --where "name='new_setting'" --sort "name ASC"
+
+usage: adb shell content call --uri <URI> --method <METHOD> [--arg <ARG>]
+       [--extra <BINDING> ...]
+  <METHOD> is the name of a provider-defined method
+  <ARG> is an optional string argument
+  <BINDING> is like --bind above, typed data of the form <KEY>:{b,s,i,l,f,d}:<VAL>
+
+usage: adb shell content read --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell 'content read --uri content://settings/system/ringtone_cache' > host.ogg
+
+usage: adb shell content write --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell 'content write --uri content://settings/system/ringtone_cache' < host.ogg
+
+usage: adb shell content gettype --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell content gettype --uri content://media/internal/audio/media/
+
+
+[ERROR] For input string: ""
+usage: adb shell content [subcommand] [options]
+
+usage: adb shell content insert --uri <URI> [--user <USER_ID>] --bind <BINDING> [--bind <BINDING>...]
+  <URI> a content provider URI.
+  <BINDING> binds a typed value to a column and is formatted:
+  <COLUMN_NAME>:<TYPE>:<COLUMN_VALUE> where:
+  <TYPE> specifies data type such as:
+  b - boolean, s - string, i - integer, l - long, f - float, d - double
+  Note: Omit the value for passing an empty string, e.g column:s:
+  Example:
+  # Add "new_setting" secure setting with value "new_value".
+  adb shell content insert --uri content://settings/secure --bind name:s:new_setting --bind value:s:new_value
+
+usage: adb shell content update --uri <URI> [--user <USER_ID>] [--where <WHERE>]
+  <WHERE> is a SQL style where clause in quotes (You have to escape single quotes - see example below).
+  Example:
+  # Change "new_setting" secure setting to "newer_value".
+  adb shell content update --uri content://settings/secure --bind value:s:newer_value --where "name='new_setting'"
+
+usage: adb shell content delete --uri <URI> [--user <USER_ID>] --bind <BINDING> [--bind <BINDING>...] [--where <WHERE>]
+  Example:
+  # Remove "new_setting" secure setting.
+  adb shell content delete --uri content://settings/secure --where "name='new_setting'"
+
+usage: adb shell content query --uri <URI> [--user <USER_ID>] [--projection <PROJECTION>] [--where <WHERE>] [--sort <SORT_ORDER>]
+  <PROJECTION> is a list of colon separated column names and is formatted:
+  <COLUMN_NAME>[:<COLUMN_NAME>...]
+  <SORT_ORDER> is the order in which rows in the result should be sorted.
+  Example:
+  # Select "name" and "value" columns from secure settings where "name" is equal to "new_setting" and sort the result by name in ascending order.
+  adb shell content query --uri content://settings/secure --projection name:value --where "name='new_setting'" --sort "name ASC"
+
+usage: adb shell content call --uri <URI> --method <METHOD> [--arg <ARG>]
+       [--extra <BINDING> ...]
+  <METHOD> is the name of a provider-defined method
+  <ARG> is an optional string argument
+  <BINDING> is like --bind above, typed data of the form <KEY>:{b,s,i,l,f,d}:<VAL>
+
+usage: adb shell content read --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell 'content read --uri content://settings/system/ringtone_cache' > host.ogg
+
+usage: adb shell content write --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell 'content write --uri content://settings/system/ringtone_cache' < host.ogg
+
+usage: adb shell content gettype --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell content gettype --uri content://media/internal/audio/media/
+
+
+[ERROR] Unsupported type: n
+usage: adb shell content [subcommand] [options]
+
+usage: adb shell content insert --uri <URI> [--user <USER_ID>] --bind <BINDING> [--bind <BINDING>...]
+  <URI> a content provider URI.
+  <BINDING> binds a typed value to a column and is formatted:
+  <COLUMN_NAME>:<TYPE>:<COLUMN_VALUE> where:
+  <TYPE> specifies data type such as:
+  b - boolean, s - string, i - integer, l - long, f - float, d - double
+  Note: Omit the value for passing an empty string, e.g column:s:
+  Example:
+  # Add "new_setting" secure setting with value "new_value".
+  adb shell content insert --uri content://settings/secure --bind name:s:new_setting --bind value:s:new_value
+
+usage: adb shell content update --uri <URI> [--user <USER_ID>] [--where <WHERE>]
+  <WHERE> is a SQL style where clause in quotes (You have to escape single quotes - see example below).
+  Example:
+  # Change "new_setting" secure setting to "newer_value".
+  adb shell content update --uri content://settings/secure --bind value:s:newer_value --where "name='new_setting'"
+
+usage: adb shell content delete --uri <URI> [--user <USER_ID>] --bind <BINDING> [--bind <BINDING>...] [--where <WHERE>]
+  Example:
+  # Remove "new_setting" secure setting.
+  adb shell content delete --uri content://settings/secure --where "name='new_setting'"
+
+usage: adb shell content query --uri <URI> [--user <USER_ID>] [--projection <PROJECTION>] [--where <WHERE>] [--sort <SORT_ORDER>]
+  <PROJECTION> is a list of colon separated column names and is formatted:
+  <COLUMN_NAME>[:<COLUMN_NAME>...]
+  <SORT_ORDER> is the order in which rows in the result should be sorted.
+  Example:
+  # Select "name" and "value" columns from secure settings where "name" is equal to "new_setting" and sort the result by name in ascending order.
+  adb shell content query --uri content://settings/secure --projection name:value --where "name='new_setting'" --sort "name ASC"
+
+usage: adb shell content call --uri <URI> --method <METHOD> [--arg <ARG>]
+       [--extra <BINDING> ...]
+  <METHOD> is the name of a provider-defined method
+  <ARG> is an optional string argument
+  <BINDING> is like --bind above, typed data of the form <KEY>:{b,s,i,l,f,d}:<VAL>
+
+usage: adb shell content read --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell 'content read --uri content://settings/system/ringtone_cache' > host.ogg
+
+usage: adb shell content write --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell 'content write --uri content://settings/system/ringtone_cache' < host.ogg
+
+usage: adb shell content gettype --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell content gettype --uri content://media/internal/audio/media/
+
+
+[ERROR] For input string: ""
+usage: adb shell content [subcommand] [options]
+
+usage: adb shell content insert --uri <URI> [--user <USER_ID>] --bind <BINDING> [--bind <BINDING>...]
+  <URI> a content provider URI.
+  <BINDING> binds a typed value to a column and is formatted:
+  <COLUMN_NAME>:<TYPE>:<COLUMN_VALUE> where:
+  <TYPE> specifies data type such as:
+  b - boolean, s - string, i - integer, l - long, f - float, d - double
+  Note: Omit the value for passing an empty string, e.g column:s:
+  Example:
+  # Add "new_setting" secure setting with value "new_value".
+  adb shell content insert --uri content://settings/secure --bind name:s:new_setting --bind value:s:new_value
+
+usage: adb shell content update --uri <URI> [--user <USER_ID>] [--where <WHERE>]
+  <WHERE> is a SQL style where clause in quotes (You have to escape single quotes - see example below).
+  Example:
+  # Change "new_setting" secure setting to "newer_value".
+  adb shell content update --uri content://settings/secure --bind value:s:newer_value --where "name='new_setting'"
+
+usage: adb shell content delete --uri <URI> [--user <USER_ID>] --bind <BINDING> [--bind <BINDING>...] [--where <WHERE>]
+  Example:
+  # Remove "new_setting" secure setting.
+  adb shell content delete --uri content://settings/secure --where "name='new_setting'"
+
+usage: adb shell content query --uri <URI> [--user <USER_ID>] [--projection <PROJECTION>] [--where <WHERE>] [--sort <SORT_ORDER>]
+  <PROJECTION> is a list of colon separated column names and is formatted:
+  <COLUMN_NAME>[:<COLUMN_NAME>...]
+  <SORT_ORDER> is the order in which rows in the result should be sorted.
+  Example:
+  # Select "name" and "value" columns from secure settings where "name" is equal to "new_setting" and sort the result by name in ascending order.
+  adb shell content query --uri content://settings/secure --projection name:value --where "name='new_setting'" --sort "name ASC"
+
+usage: adb shell content call --uri <URI> --method <METHOD> [--arg <ARG>]
+       [--extra <BINDING> ...]
+  <METHOD> is the name of a provider-defined method
+  <ARG> is an optional string argument
+  <BINDING> is like --bind above, typed data of the form <KEY>:{b,s,i,l,f,d}:<VAL>
+
+usage: adb shell content read --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell 'content read --uri content://settings/system/ringtone_cache' > host.ogg
+
+usage: adb shell content write --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell 'content write --uri content://settings/system/ringtone_cache' < host.ogg
+
+usage: adb shell content gettype --uri <URI> [--user <USER_ID>]
+  Example:
+  adb shell content gettype --uri content://media/internal/audio/media/
+
+
+[ERROR] For input string: ""
+No result found.
+perm READ_CONTACTS (0): 0
+Starting: Intent { cmp=com.azharmea.ilmdaftar/.MainActivity }
+Status: ok
+Activity: com.azharmea.ilmdaftar/.MainActivity
+ThisTime: 834
+TotalTime: 834
+WaitTime: 912
+Complete
+file:///home/runner/work/notes/notes/js.mjs:2
+const l = await (await fetch('http://127.0.0.1:9222/json')).json(), w = new WebSocket(l.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(k => w.onopen = k);
+                                                                                                                    ^
+
+TypeError: Cannot read properties of undefined (reading 'webSocketDebuggerUrl')
+    at file:///home/runner/work/notes/notes/js.mjs:2:117
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+
+Node.js v22.24.0
+xy 
+debug PICK: 
+file:///home/runner/work/notes/notes/js.mjs:2
+const l = await (await fetch('http://127.0.0.1:9222/json')).json(), w = new WebSocket(l.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(k => w.onopen = k);
+                                                                                                                    ^
+
+TypeError: Cannot read properties of undefined (reading 'webSocketDebuggerUrl')
+    at file:///home/runner/work/notes/notes/js.mjs:2:117
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+
+Node.js v22.24.0
+file:///home/runner/work/notes/notes/js.mjs:2
+const l = await (await fetch('http://127.0.0.1:9222/json')).json(), w = new WebSocket(l.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(k => w.onopen = k);
+                                                                                                                    ^
+
+TypeError: Cannot read properties of undefined (reading 'webSocketDebuggerUrl')
+    at file:///home/runner/work/notes/notes/js.mjs:2:117
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+
+Node.js v22.24.0
+debug BACK: 
+file:///home/runner/work/notes/notes/js.mjs:2
+const l = await (await fetch('http://127.0.0.1:9222/json')).json(), w = new WebSocket(l.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(k => w.onopen = k);
+                                                                                                                    ^
+
+TypeError: Cannot read properties of undefined (reading 'webSocketDebuggerUrl')
+    at file:///home/runner/work/notes/notes/js.mjs:2:117
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+
+Node.js v22.24.0
+12-29 11:54:41.080  2189  2189 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 11:54:41.209  2218  2218 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 11:54:47.886  2919  2919 W ActionsController: java.lang.SecurityException: Failed to find provider com.google.android.as.allapps.actionsuggestprovider for user 0; expected to find a valid ContentProvider for this authority
+12-29 11:55:17.110  5144  5155 I AndroidRuntime: NOTE: attach of thread 'Binder:5144_1' failed
+12-29 11:55:17.295  5174  5183 I AndroidRuntime: NOTE: attach of thread 'Binder:5174_2' failed
+12-29 11:55:17.704  4037  4037 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
