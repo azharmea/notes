@@ -31,8 +31,18 @@ export async function jor(env, req, ctx, path) {
     all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
     ctx.waitUntil(caches.default.put(key, new Response(all.slice(), { headers: { 'content-type': 'audio/mpeg', 'content-length': String(all.length), 'cache-control': 'public, max-age=2592000' } })));
   }
-  const H = { 'content-type': 'audio/mpeg', 'cache-control': 'public, max-age=2592000', 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff' }, m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || ''); // iPhone টুকরো টুকরো চায়, না পেলে বাজায় না
+  return cut(req, all);
+}
+// iPhone টুকরো টুকরো চায়, না পেলে বাজায় না; লম্বা রেকর্ডের মাঝখান থেকে বাজাতেও এটাই লাগে
+function cut(req, all) {
+  const H = { 'content-type': 'audio/mpeg', 'cache-control': 'public, max-age=2592000', 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff' }, m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || '');
   if (!m || !m[1] && !m[2]) return new Response(all, { headers: { ...H, 'content-length': String(all.length) } });
   const from = m[1] ? +m[1] : Math.max(0, all.length - +m[2]), to = m[1] && m[2] ? Math.min(+m[2], all.length - 1) : all.length - 1; if (from > to) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${all.length}` } });
   return new Response(all.subarray(from, to + 1), { status: 206, headers: { ...H, 'content-length': String(to - from + 1), 'content-range': `bytes ${from}-${to}/${all.length}` } });
+}
+/* ---------- যিক্‌রের রেকর্ড: ফাইলটি যেমন ছিল তেমনই ---------- */
+export async function zikrAwaz(env, req, name) {
+  if (name !== 'hisn-027.mp3') throw new Bad('none', 404);
+  const r = await env.ASSETS.fetch(new Request(new URL(req.url).origin + '/zikr-awaz/' + name)); if (!r.ok) throw new Bad('audio', 502);
+  return cut(req, new Uint8Array(await r.arrayBuffer()));
 }

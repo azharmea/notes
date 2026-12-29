@@ -1,6 +1,6 @@
 // সকাল ও বিকালের যিক্‌রের পাতা। দুই জায়গায় একই জিনিস: notes.ilmchat.com/zikr (আলাদা হালকা পাতা) আর অ্যাপের ভেতরে।
 // Shadow DOM-এ থাকে, তাই অ্যাপের সাজ এখানে বা এখানকার সাজ অ্যাপে মেশে না। আওয়াজ: zikr-awaz ক্যাশে, একবার শুনলে নেট ছাড়াও বাজে।
-import { A, S, W, VOICE, SEG } from './zikr-lekha.js';
+import { A, S, W, VOICE, SEG, HISN, NOE } from './zikr-lekha.js';
 import css from './zikr.css';
 const NAME = { m: 'সকালের যিক্‌র', e: 'বিকালের যিক্‌র', d: 'সারা দিনের যিক্‌র' }, HOST = 'https://notes.ilmchat.com/zikr';
 const num = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]), pick = (v, k) => Array.isArray(v) ? v[k === 'e' ? 1 : 0] : v;
@@ -25,15 +25,21 @@ export function brief() { fresh(); const k = slot(); return k && { k, name: NAME
 
 /* ---------- আওয়াজ ---------- */
 const three = n => String(n).padStart(3, '0'), fileOf = (s, v) => `/api/tilawat/husary/${three(s)}${three(v)}.mp3`;
-const track = id => { const v = VOICE[id]; if (!v) return null; const [s, a, b, bis] = v, L = bis ? [{ u: fileOf(1, 1), w: 0, at: null }] : []; let w = 0; for (let i = a; i <= b; i++) { let n = 0; const at = SEG[`${s}:${i}`].map(d => n += d); L.push({ u: fileOf(s, i), w, at }); w += at.length; } return L; };
-export const files = () => [...new Set(Object.keys(VOICE).flatMap(id => track(id).map(x => x.u)))];
+// বাকি দোয়াগুলো একটিই রেকর্ড থেকে: ফাইল কাটা হয় না, শুধু কোথা থেকে কোথায় বাজবে তা জানা থাকে
+const REC = '/api/zikr/hisn-027.mp3', rec = (id, k) => k === 'e' && NOE.includes(id) ? null : (k === 'e' && HISN[id + '_e']) || HISN[id] || null;
+const track = (id, k) => { const v = VOICE[id]; if (!v) { const r = rec(id, k); if (!r) return null; let n = 0; const at = r.map(d => n += d), to = at.pop(); return [{ u: REC, w: 0, at, to, live: true }]; } const [s, a, b, bis] = v, L = bis ? [{ u: fileOf(1, 1), w: 0, at: null }] : []; let w = 0; for (let i = a; i <= b; i++) { let n = 0; const at = SEG[`${s}:${i}`].map(d => n += d); L.push({ u: fileOf(s, i), w, at }); w += at.length; } return L; };
+export const files = () => [...new Set([...Object.keys(VOICE).flatMap(id => track(id).map(x => x.u)), REC])];
+// বড় ফাইল ফোনে না থাকলে সোজা সার্ভার থেকে বাজে (শুধু দরকারি অংশ আসে), আর প্রথমবার শোনার পর চুপচাপ ফোনে নামে
+let coming = null; const have_ = async u => { try { return !!await (await caches.open('zikr-awaz')).match(u); } catch { return false; } };
+const bring = u => { if (coming || navigator.connection?.saveData) return; coming = blob(u).catch(() => {}).finally(() => { coming = null; }); };
 async function blob(u) { let c = null; try { c = await caches.open('zikr-awaz'); const m = await c.match(u); if (m) return await m.blob(); } catch {} const r = await fetch(u); if (!r.ok) throw new Error('audio'); const b = await r.blob(); if (!b.size) throw new Error('audio'); try { await c?.put(u, new Response(b, { headers: { 'content-type': 'audio/mpeg' } })); } catch {} return b; }
 const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 let au = null, run = 0, url = '', open_ = false, end = null;
 function hush() { run++; au?.pause(); end?.(); end = null; }
 async function part(x, me, from, to, tick) { // একটি ফাইল, বা তার একটি শব্দ
-  const b = await blob(x.u); if (me !== run) return; if (url) URL.revokeObjectURL(url); au.src = url = URL.createObjectURL(b);
+  const far = x.live && !await have_(x.u), b = far ? null : await blob(x.u); if (me !== run) return; if (url) URL.revokeObjectURL(url); url = ''; au.src = far ? x.u : url = URL.createObjectURL(b);
   await new Promise((ok, no) => { let raf = 0; const stop = () => { cancelAnimationFrame(raf); au.onended = au.onerror = au.onloadedmetadata = null; end = null; ok(); }; end = stop; au.onended = stop; au.onerror = () => { cancelAnimationFrame(raf); no(new Error('audio')); };
+    if (far) au.addEventListener('playing', () => setTimeout(() => bring(x.u), 1500), { once: true });
     const beat = () => { const t = au.currentTime; if (to && t >= to) { au.pause(); return stop(); } tick?.(t * 100 + 2); raf = requestAnimationFrame(beat); };
     au.onloadedmetadata = () => { if (from) au.currentTime = from; au.play().then(beat, e => e.name === 'NotAllowedError' && no(e)); }; });
 }
@@ -82,7 +88,7 @@ const words_ = k => { push(); show(['text', k]); };
 
 let U = {};
 function page(k, i) {
-  const id = S[k][i], z = A[id], n = S[k].length, ar = pick(z.ar, k), T = words(ar), G = pick(W[id], k).split(';').map(x => x.split('=')), L = track(id), f = (k === 'e' ? z.fe : z.fm) || z.f; U = { k, i, id, z };
+  const id = S[k][i], z = A[id], n = S[k].length, ar = pick(z.ar, k), T = words(ar), G = pick(W[id], k).split(';').map(x => x.split('=')), L = track(id, k), f = (k === 'e' ? z.fe : z.fm) || z.f; U = { k, i, id, z };
   const tw = i => L && playWord(i), W_ = t => { const m = /^(.*?)\u00a0(﴿.*﴾)$/.exec(t); return [m ? m[1] : t, m ? h('small', {}, m[2]) : null]; };
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'পড়ার ধরন' }, [[false, 'পুরো দোয়া'], [true, 'শব্দে শব্দে']].map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(P.w === v), onclick: () => { if (P.w === v) return; P.w = v; keep(); const y = box.scrollTop; hush(); U.play?.(false); seg.querySelectorAll('button').forEach((b, q) => b.setAttribute('aria-pressed', String(!!q === v))); body.replaceChildren(...draw()); box.scrollTop = Math.min(y, 150); } }, l)));
   const draw = () => P.w ? [h('div', { class: 'wg' }, T.map((t, j) => h(L ? 'button' : 'div', { type: L ? 'button' : null, class: 'wc', 'data-i': j, onclick: L ? () => tw(j) : null }, h('b', { lang: 'ar', dir: 'rtl' }, W_(t.replace(/[،:]/g, ''))), h('span', {}, sal(G[j][0])), h('i', {}, G[j][1]))))]
@@ -93,15 +99,15 @@ function page(k, i) {
   const C = 2 * Math.PI * 38, cn = U.cn = h('button', { type: 'button', class: 'cnt', onclick: tap }), dc = () => { const g = Math.min(got(k, i), z.n), ok = g >= z.n; cn.classList.toggle('ok', ok); cn.setAttribute('aria-label', ok ? 'পড়া হয়েছে' : `${num(z.n)} বারের মধ্যে ${num(g)} বার। পড়া হলে চাপুন`); cn.innerHTML = `<svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="38"/><circle cx="42" cy="42" r="38" class="p" stroke-dasharray="${C * g / z.n} ${C}"/></svg>`; cn.append(h('span', {}, ok ? ico('tick') : z.n === 1 ? h('b', { class: 'one' }, 'পড়েছি') : [h('b', {}, num(g)), h('small', {}, '/' + num(z.n))])); }; U.dc = dc; dc();
   return [h('header', { class: 'top rd' }, ib('back', 'সূচিপত্র', leave), h('span', { class: 'sec' }, NAME[k], h('b', {}, `${num(i + 1)}/${num(n)}`)), ib('share', 'এই যিক্‌রটি পাঠান', () => share(`${pick(z.t, k)} (${num(z.n)} বার)\n\n${ar}\n\nঅর্থ: ${pick(z.bn, k)}\n\n${z.g}: ${z.s}\n${HOST}#${k}-${i + 1}`)), ib('list', 'তালিকা', () => toc(k))),
     h('main', { class: 'zk' }, arc(k, i, n), h('div', { class: 'hd' }, h('h2', {}, pick(z.t, k)), h('span', { class: 'tm' }, num(z.n) + ' বার')), z.pre ? h('p', { class: 'pre' }, z.pre) : null, h('div', { class: 'ctl' }, seg, pb), body,
-      h('section', { class: 'fz' }, h('h3', {}, 'হাদীসের কথা'), h('p', {}, sal(f)), h('p', { class: 'src' }, h('b', {}, z.g), z.s)), L ? h('p', { class: 'cr' }, 'তিলাওয়াত: মাহমুদ খলিল আল-হুসারি') : null),
+      h('section', { class: 'fz' }, h('h3', {}, 'হাদীসের কথা'), h('p', {}, sal(f)), h('p', { class: 'src' }, h('b', {}, z.g), z.s)), h('p', { class: 'cr' }, !L ? 'এ দোয়ার বিকালের শব্দগুলো রেকর্ডে নেই, তাই আওয়াজ দেওয়া হয়নি।' : L[0].live ? ['আওয়াজ: হামাদ আদ-দুরাইহিম, হিসনুল মুসলিম। সূত্র: ', h('a', { href: 'https://islamhouse.com/ar/audios/263352', target: '_blank', rel: 'noopener' }, 'islamhouse.com')] : 'তিলাওয়াত: মাহমুদ খলিল আল-হুসারি')),
     h('footer', { class: 'bar' }, h('button', { type: 'button', class: 'nb', disabled: !i, onclick: () => step(-1) }, ico('back'), 'আগের'), cn, h('button', { type: 'button', class: 'nb nx', onclick: () => step(1) }, i === n - 1 ? 'শেষ' : 'পরের', ico('next')))];
 }
 const step = d => { const { k, i } = U, j = i + d; if (j < 0) return; clearTimeout(U.t); show(j >= S[k].length ? ['end', k] : ['read', k, j]); };
 function tap() { const { k, i, z } = U; if (full(k, i)) return step(1); P.done[k + i] = got(k, i) + 1; keep(); U.dc(); const ok = full(k, i); try { navigator.vibrate?.(ok ? [18, 60, 28] : 12); } catch {} U.cn.classList.remove('hit'); void U.cn.offsetWidth; U.cn.classList.add('hit'); if (ok) { const me = at; U.t = setTimeout(() => { if (at === me) step(1); }, z.n === 1 ? 420 : 700); } }
 const lit = j => { box?.querySelectorAll('[data-i].on').forEach(e => e.classList.remove('on')); if (j < 0) return; const e = box.querySelector(`[data-i="${j}"]`); if (!e) return; e.classList.add('on'); const r = e.getBoundingClientRect(), low = innerHeight - 130; if (r.bottom > low || r.top < 70) box.scrollBy({ top: r.top - innerHeight * .4, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
 const fail = e => { U.play(false); if (e) toast(navigator.onLine ? 'আওয়াজ আসেনি, আবার চাপুন' : 'নেট নেই। একবার শোনা থাকলে নেট ছাড়াও বাজে'); };
-async function playAll() { ready(); hush(); const me = run, L = track(U.id); U.play(true); try { for (const x of L) { let was = -1; await part(x, me, 0, 0, t => { if (!x.at) return; let b = 0; while (b + 1 < x.at.length && x.at[b + 1] <= t) b++; if (b !== was) { was = b; lit(x.w + b); } }); if (me !== run) return; } U.play(false); } catch (e) { if (me === run) fail(e); } }
-async function playWord(j) { ready(); hush(); U.play(false); const me = run, x = track(U.id).find(y => y.at && j >= y.w && j < y.w + y.at.length), q = j - x.w; lit(j); try { await part(x, me, Math.max(0, x.at[q] / 100 - .02), q + 1 < x.at.length ? x.at[q + 1] / 100 : 0); if (me === run) lit(-1); } catch (e) { if (me === run) fail(e); } }
+async function playAll() { ready(); hush(); const me = run, L = track(U.id, U.k); U.play(true); try { for (const x of L) { let was = -1; await part(x, me, x.live ? x.at[0] / 100 : 0, x.live ? x.to / 100 : 0, t => { if (!x.at) return; let b = 0; while (b + 1 < x.at.length && x.at[b + 1] <= t) b++; if (b !== was) { was = b; lit(x.w + b); } }); if (me !== run) return; } U.play(false); } catch (e) { if (me === run) fail(e); } }
+async function playWord(j) { ready(); hush(); U.play(false); const me = run, x = track(U.id, U.k).find(y => y.at && j >= y.w && j < y.w + y.at.length), q = j - x.w; lit(j); try { await part(x, me, Math.max(0, x.at[q] / 100 - .02), (x.at[q + 1] ?? x.to ?? 0) / 100); if (me === run) lit(-1); } catch (e) { if (me === run) fail(e); } }
 
 function fin(k) {
   const left = S[k].length - count(k); return [h('header', { class: 'top' }, ib('back', 'সূচিপত্র', leave)), h('main', { class: 'fin ' + k }, scene(k), h('h2', {}, left ? 'আরেকটু বাকি' : 'আলহামদুলিল্লাহ'), h('p', {}, left ? `${NAME[k]}ের ${num(left)}টি এখনো পড়া হয়নি।` : `${NAME[k]} আজকের মতো শেষ। আল্লাহ কবুল করুন।`),
@@ -114,7 +120,7 @@ function setup() {
   const off = h('button', { type: 'button', class: 'pill' }, ico('down'), h('span', {}, 'আওয়াজও ফোনে রাখুন')), say = off.lastChild, have = async () => { try { const c = await caches.open('zikr-awaz'); return (await Promise.all(files().map(u => c.match(u)))).every(Boolean); } catch { return false; } };
   const okd = () => { off.disabled = true; say.textContent = 'আওয়াজ ফোনে আছে'; off.firstChild.replaceWith(ico('tick')); }; have().then(y => y && okd()); off.onclick = async () => { off.disabled = true; let n = 0; const F = files(); try { for (const u of F) { say.textContent = `নামছে ${num(++n)}/${num(F.length)}`; await blob(u); } okd(); } catch { off.disabled = false; say.textContent = 'আটকে গেছে, আবার চাপুন'; } };
   const R = remind?.();
-  sheet('সেটিংস', seg('লেখার আকার', 'z', [[.88, 'ছোট'], [1, 'মাঝারি'], [1.18, 'বড়'], [1.36, 'আরও বড়']]), seg('পাতার রং', 'th', [['auto', 'ফোনের মতো'], ['light', 'সাদা'], ['dark', 'কালো']]), h('div', { class: 'set' }, h('h3', {}, 'নেট ছাড়া'), h('p', {}, 'সব লেখা নেট ছাড়াই পড়া যায়। তিলাওয়াতও রাখতে চাইলে একবার চাপুন।'), off), R || null, h('div', { class: 'set' }, h('h3', {}, 'আবার শুরু'), h('button', { type: 'button', class: 'pill', onclick: () => { P.done = {}; keep(); after = () => show(at[0] === 'read' ? at : ['home']); leave(); } }, 'আজকের গোনা মুছে দিন')));
+  sheet('সেটিংস', seg('লেখার আকার', 'z', [[.88, 'ছোট'], [1, 'মাঝারি'], [1.18, 'বড়'], [1.36, 'আরও বড়']]), seg('পাতার রং', 'th', [['auto', 'ফোনের মতো'], ['light', 'সাদা'], ['dark', 'কালো']]), h('div', { class: 'set' }, h('h3', {}, 'নেট ছাড়া'), h('p', {}, 'সব লেখা নেট ছাড়াই পড়া যায়। আওয়াজও রাখতে চাইলে একবার চাপুন, প্রায় ৭ MB।'), off), R || null, h('div', { class: 'set' }, h('h3', {}, 'আবার শুরু'), h('button', { type: 'button', class: 'pill', onclick: () => { P.done = {}; keep(); after = () => show(at[0] === 'read' ? at : ['home']); leave(); } }, 'আজকের গোনা মুছে দিন')));
 }
 let remind = null; export const setRemind = f => { remind = f; }; // অ্যাপে মনে করানোর ঘর (app.js দেয়)
 async function share(s) { const N = window.IlmApp; try { if (N?.openUrl) return void N.openUrl('https://wa.me/?text=' + encodeURIComponent(s)); if (navigator.share) return void await navigator.share({ text: s }); await navigator.clipboard.writeText(s); toast('লেখা ও লিঙ্ক কপি হয়েছে'); } catch (e) { if (e.name !== 'AbortError') toast('পাঠানো যায়নি'); } }
