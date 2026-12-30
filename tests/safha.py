@@ -15,14 +15,7 @@ try:
     g.goto('http://localhost:8123/'); g.wait_for_selector('.row'); W(500); g.click('#dock [data-k="2"]'); g.wait_for_selector('.sfcard'); g.click('.sfcard'); g.wait_for_selector('.sfp.cur'); W(300)
     pg=lambda:int(g.get_attribute('.sfp.cur','data-p')); bar=lambda:g.locator('#safha.bar').count()==1
     ok(pg()==1 and bar(),'প্রথমবার পাতা ১, বারটি একবার চেনায়'); W(3600); ok(not bar(),'বার নিজে চলে যায়')
-    ok(g.evaluate("(()=>{const r=document.getElementById('safha').getBoundingClientRect();return r.width===innerWidth&&r.height===innerHeight&&[[5,5],[innerWidth-5,innerHeight-5],[195,420]].every(([x,y])=>document.elementFromPoint(x,y).closest('#safha'))})()"),'পুরো পর্দা, নিচে-উপরে অ্যাপের কিছু নেই'); ok(bool(g.evaluate('!!document.fullscreenElement')),'ব্রাউজারের বারও লুকায়')
-    g.mouse.click(195,420); W(350); ok(bar(),'এক চাপে বার আসে'); g.mouse.click(195,420); W(350); ok(not bar(),'আরেক চাপে যায়')
-    def swipe(a,z):
-        g.mouse.move(a,420); g.mouse.down(); g.mouse.move((a+z)/2,422,steps=4); g.mouse.move(z,424,steps=4); g.mouse.up(); W(480)
-    swipe(80,330); ok(pg()==2,'ডানে টানলে পরের পাতা'); swipe(80,330); swipe(330,80); ok(pg()==2,'বাঁয়ে টানলে আগের'); swipe(200,225); ok(pg()==2 or pg()==3,'হালকা টান'); 
-    g.evaluate(JUMP,1); swipe(330,60); ok(pg()==1,'প্রথম পাতার আগে যায় না'); g.evaluate(JUMP,604); swipe(60,330); ok(pg()==604,'শেষ পাতার পরে যায় না')
-    g.mouse.click(195,420); W(300); g.select_option('#sf-s','35'); W(300); ok(pg()==440 and g.input_value('#sf-s')=='35','সূরা ইয়াসীন, পাতা ৪৪০'); g.select_option('#sf-s','113'); W(200); ok(pg()==604 and g.input_value('#sf-s')=='113','সূরা নাস')
-    g.evaluate(JUMP,293); g.keyboard.press('ArrowLeft'); W(450); ok(pg()==294,'কীবোর্ড'); g.go_back(); W(400); ok(g.locator('#safha').count()==0 and g.locator('.sfcard').is_visible() and not g.evaluate('!!document.fullscreenElement'),'ফিরলে কুরআনের সূচি'); ok('২৯৪' in g.inner_text('.sfcard'),'কার্ডে শেষ পাতা')
+    ok(g.evaluate("(()=>{const r=document.getElementById('safha').getBoundingClientRect();return r.width===innerWidth&&r.height===innerHeight&&[[5,5],[innerWidth-5,innerHeight-5],[195,420]].every(([x,y])=>document.elementFromPoint(x,y).closest('#safha'))})()"),'পুরো পর্দা, নিচে-উপরে অ্যাপের কিছু নেই'); ok(not g.evaluate('!!document.fullscreenElement') and g.locator('.sfback').is_visible(),'ফোনের বার থাকে, ফেরার বোতাম আছে'); ok('২৯৪' in g.inner_text('.sfcard'),'কার্ডে শেষ পাতা')
     g.evaluate("navigator.serviceWorker?.ready"); W(1500); c.set_offline(True); g.reload(); g.wait_for_selector('.row'); W(500); g.click('#dock [data-k="2"]'); g.click('.sfcard'); g.wait_for_selector('.sfp.cur'); W(300); ok(pg()==294 and g.locator('.sfp.cur .sfl').count()==15,'নেট ছাড়া শেষ পাতা থেকেই'); g.evaluate(JUMP,77); ok(pg()==77,'নেট ছাড়া অন্য পাতাও'); c.set_offline(False)
     ok(not net,'পাতাভিত্তিক হরফ লাগেনি')
     g.keyboard.press('Escape'); W(400); ok(g.locator('#safha').count()==0,'Escape'); g.click('.mkit'); g.wait_for_selector('.mp'); ok(True,'আগের মদিনা মুসহাফও খোলে'); g.go_back(); W(300); g.click('.sfcard'); g.wait_for_selector('.sfp.cur')

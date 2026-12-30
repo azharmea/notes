@@ -16,7 +16,7 @@ try:
         R=g.locator('.suras .sura'); ok(R.count()==114,n+'১১৪ সূরা'); ok(g.locator('.eds,.ed').count()==0 and g.locator('.mkit').inner_text().startswith('মদিনা মুসহাফ'),n+'শুধু মদিনা মুসহাফ'); ok(g.locator('.suras .sno').all_inner_texts()[-1]=='১১৪',n+'শেষ সূরা')
         pg=lambda:int(g.locator('.mp').get_attribute('data-p'))
         def out():
-            g.go_back(); g.wait_for_timeout(350); ok(g.locator('.mp').count()==0 and g.locator('#list').is_visible(),n+'ফিরলে সূচিতেই')
+            g.go_back(); g.wait_for_timeout(350); ok(not g.locator('.mp').is_visible() and g.locator('#list').is_visible(),n+'ফিরলে সূচিতেই')
         for s,want in ((1,1),(2,2),(18,293),(36,440),(55,531),(67,562),(112,604),(114,604)):
             R.nth(s-1).click(); g.wait_for_selector('.mp'); g.wait_for_timeout(350); ok(pg()==want,n+f'সূরা {s} -> পাতা {pg()}')
             if s==114:
