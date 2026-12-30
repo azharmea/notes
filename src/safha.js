@@ -26,20 +26,19 @@ function fit(el) {
 }
 // পাতার মাপ থেকে ফ্রেম: সারি আরামদায়ক উচ্চতায় থাকে, লম্বা ফোনের বাড়তি জায়গাটুকু উপর-নিচের অলংকরণে যায়
 function dress() {
-  const H = box.clientHeight, W = Math.round(Math.min(box.clientWidth, H * .565)), C = getComputedStyle(box), P = { field: C.getPropertyValue('--f').trim(), gold: C.getPropertyValue('--fg').trim(), paper: C.getPropertyValue('--p').trim() }, S = box.style, px = (k, v) => S.setProperty(k, v + 'px');
+  const H = rail.clientHeight, W = Math.round(Math.min(box.clientWidth, H * .565)), C = getComputedStyle(box), P = { field: C.getPropertyValue('--f').trim(), gold: C.getPropertyValue('--fg').trim(), paper: C.getPropertyValue('--p').trim() }, S = box.style, px = (k, v) => S.setProperty(k, v + 'px');
   const land = matchMedia('(max-height:560px) and (orientation:landscape)').matches; box.classList.toggle('land', land); if (land) { const w = Math.min(760, box.clientWidth); px('--w', w); px('--fs', Math.min(w * .058, 42)); S.setProperty('--plate', plate(Math.round(w * .88), Math.round(w * .095), P)); return; }
   const s = Math.round(Math.max(10, Math.min(24, W * .034))), pad = Math.round(Math.max(5, W * .015)), fs = Math.min((W - 2 * s - 2 * pad - 4) / 14.7, (H - 2 * s - 2 * pad) / 15 / 1.86), row = Math.min(fs * 2.06, (H - 2 * s - 2 * pad) / 15), b = Math.round((H - 15 * row - 2 * pad) / 2), b2 = Math.round(Math.max(b, H * .125)), s2 = Math.round(s * 1.5);
   px('--w', W); px('--s', s); px('--b', b); px('--pad', pad); px('--fs', fs); px('--b2', b2); px('--s2', s2); px('--fs2', Math.min(W * .066, (H - 2 * b2) / 8 / 2.1)); S.setProperty('--fr', frame(W, H, s, b, P)); S.setProperty('--fr2', frame(W, H, s2, b2, P)); S.setProperty('--plate', plate(W - 2 * (s + pad) - 4, Math.round(row * .88), P));
 }
 
 /* ---------- পর্দা ---------- */
-let box = null, rail, bar, page = 1, U = {}, hideT = 0, lock = null, busy = false;
+let box = null, rail, bar, page = 1, U = {}, hideT = 0, busy = false;
 export const isOpen = () => !!box;
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
-const awake = async () => { try { if (box && !document.hidden) lock = await navigator.wakeLock?.request('screen'); } catch {} };
 const full = N.full;
 export function close() {
-  if (!box) return; clearTimeout(hideT); box.remove(); box = null; document.body.classList.remove('safha'); removeEventListener('keydown', keys, true); removeEventListener('resize', refit); document.removeEventListener('visibilitychange', awake); try { lock?.release(); } catch {} lock = null; full(false); dispatchEvent(new Event('ilm-read'));
+  if (!box) return; clearTimeout(hideT); box.remove(); box = null; document.body.classList.remove('safha'); removeEventListener('keydown', keys, true); removeEventListener('resize', refit); full(false); dispatchEvent(new Event('ilm-read'));
 }
 const shut = () => history.state?.sf ? history.back() : close();
 const refit = () => requestAnimationFrame(() => { if (box) { rail.style.transition = 'none'; dress(); for (const e of rail.querySelectorAll('.sfp')) fit(e); } });
@@ -49,7 +48,7 @@ function set(p) {
   page = Math.max(1, Math.min(MAX, p)); save(page); const slot = (q, k) => { const e = q >= 1 && q <= MAX ? draw(q) : h('div', { class: 'sfp' }); e.classList.add(k); if (k !== 'cur') e.setAttribute('aria-hidden', 'true'); return e; };
   rail.style.transition = 'none'; rail.style.transform = ''; rail.replaceChildren(slot(page + 1, 'nxt'), slot(page, 'cur'), slot(page - 1, 'prv')); for (const e of rail.children) fit(e); tell();
 }
-function tell() { U.su.value = String(M.lines(page).find(r => r.h != null)?.h ?? M.ayahs(page)[0].s); U.pg.value = page; U.no.textContent = t('onPage').replace('#', num(page)); U.pg.setAttribute('aria-valuetext', U.no.textContent); }
+function tell() { U.su.value = String(M.lines(page).find(r => r.h != null)?.h ?? M.ayahs(page)[0].s); U.pg.value = page; U.no.textContent = t('onPage').replace('#', num(page)); U.pg.setAttribute('aria-valuetext', U.no.textContent); U.at.textContent = `${lang() === 'ar' ? Q.arName(+U.su.value) : lang() === 'en' ? Q.enName(+U.su.value) : Q.nameOf(+U.su.value)}, ${U.no.textContent}`; }
 function turn(d) { // d: +১ পরের, -১ আগের, ০ জায়গায় ফেরা
   if (busy) return; const to = page + d; if (to < 1 || to > MAX) d = 0; const w = box.clientWidth; if (calm()) { if (d) set(page + d); else rail.style.transform = ''; return; }
   busy = true; rail.style.transition = 'transform .28s cubic-bezier(.22,.7,.25,1)'; rail.style.transform = `translateX(${d * w}px)`; let done = false; const end = () => { if (done) return; done = true; busy = false; if (!box) return; if (d) set(to); else { rail.style.transition = 'none'; rail.style.transform = ''; } }; rail.addEventListener('transitionend', end, { once: true }); setTimeout(end, 360);
@@ -64,14 +63,15 @@ function touch(el) {
 const keys = e => { if (!box || document.querySelector('dialog[open]')) return; const k = e.key; if (k === 'Escape') shut(); else if (/^(INPUT|SELECT)$/.test(e.target.tagName)) return; else if (k === 'ArrowLeft' || k === 'PageDown') turn(1); else if (k === 'ArrowRight' || k === 'PageUp') turn(-1); else if (k === ' ') { if (e.target.tagName === 'BUTTON') return; show(); } else return; e.preventDefault(); e.stopPropagation(); };
 
 export async function open(p = last()) {
-  if (box) return; full(true); // আঙুলের চাপের ভেতরেই ডাকতে হয়, পরে ডাকলে ব্রাউজার মানে না
+  if (box) return; full(true);
   try { await M.load(); await document.fonts.load('24px "Q Hafs"', 'بِسۡمِ ١'); if (!document.fonts.check('24px "Q Hafs"', 'بِسۡمِ')) throw 0; } catch { full(false); toast(t('ayahNet')); return; }
   if (box) return; rail = h('div', { class: 'sfr' });
   U.su = h('select', { id: 'sf-s', 'aria-label': t('muSura'), onchange: e => { const v = e.target.value; set(M.pageOf(+v, 0)); U.su.value = v; e.target.blur(); show(true, 1600); } }, Array.from({ length: 114 }, (_, i) => h('option', { value: String(i) }, `${num(i + 1)}. ${lang() === 'ar' ? Q.arName(i) : lang() === 'en' ? Q.enName(i) : Q.nameOf(i)}`)));
   U.no = h('output', { class: 'sfno' }); const jao = h('button', { type: 'button', class: 'sfgo', 'aria-label': t('jaoT'), title: t('jaoT'), onclick: () => { show(false); Jao.open({ page, go: x => set(x.page) }); } }, icon('search'), U.no); U.pg = h('input', { id: 'sf-p', type: 'range', dir: 'rtl', min: '1', max: String(MAX), step: '1', 'aria-label': t('muPage'), oninput: e => { U.no.textContent = t('onPage').replace('#', num(+e.target.value)); show(true); }, onchange: e => { set(+e.target.value); e.target.blur(); show(true, 1600); } });
   bar = h('div', { class: 'sfbar' }, h('div', { class: 'sft' }, btn('x', t('close'), shut), U.su, jao), h('div', { class: 'sfd' }, U.pg));
-  box = h('section', { id: 'safha', 'aria-label': t('sfT') }, rail, bar); touch(rail); document.getElementById('toasts')?.replaceChildren(); document.body.append(box); document.body.classList.add('safha');
-  addEventListener('keydown', keys, true); addEventListener('resize', refit); document.addEventListener('visibilitychange', awake); awake(); try { history.pushState({ sf: 1 }, ''); } catch {}
+  U.at = h('span', {}); const foot = h('div', { class: 'sffoot' }, h('button', { type: 'button', class: 'sfback', onclick: shut }, icon('back'), h('span', {}, t('back'))), h('button', { type: 'button', class: 'sfat', onclick: () => show() }, U.at));
+  box = h('section', { id: 'safha', 'aria-label': t('sfT') }, rail, bar, foot); touch(rail); document.getElementById('toasts')?.replaceChildren(); document.body.append(box); document.body.classList.add('safha');
+  addEventListener('keydown', keys, true); addEventListener('resize', refit); try { history.pushState({ sf: 1 }, ''); } catch {}
   dress(); set(p); show(false); try { if (!localStorage.getItem('ilm-sf-hint')) { localStorage.setItem('ilm-sf-hint', '1'); show(true, 3200); } } catch {}
 }
 // কুরআনের পাতার প্রথম কার্ড

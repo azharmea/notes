@@ -167,7 +167,8 @@ public class MainActivity extends Activity {
             getWindow().setStatusBarColor(a); getWindow().setNavigationBarColor(lb && !nav ? 0xFF000000 : b);
         }
     }
-    /** "শুধু কুরআন": ফোনের উপর-নিচের বার লুকায়, পর্দা নিজে নেভে না। কিনারা থেকে টানলে বার একটু সময়ের জন্য আসে */
+    void awake(boolean on) { if (web != null) web.setKeepScreenOn(on); }
+    /** পুরনো পাতার জন্য রাখা (এখন awake)। ফোনের উপর-নিচের বার লুকায়, পর্দা নিজে নেভে না। কিনারা থেকে টানলে বার একটু সময়ের জন্য আসে */
     @SuppressWarnings("deprecation") void full(boolean on) {
         if (web == null) return; web.setKeepScreenOn(on);
         if (Build.VERSION.SDK_INT >= 30) { WindowInsetsController c = getWindow().getInsetsController(); if (c == null) return; c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); if (on) c.hide(WindowInsets.Type.systemBars()); else c.show(WindowInsets.Type.systemBars()); }
@@ -187,8 +188,8 @@ public class MainActivity extends Activity {
     private void take(Intent i) { Uri u = i == null ? null : i.getData(); if (u != null && "ilmdaftar".equals(u.getScheme()) && "login".equals(u.getHost())) { String c = u.getQueryParameter("c"); if (c != null && c.matches("[\\w-]{4,64}")) login = c; i.setData(null); } if (u != null && HOST.equals(u.getHost()) && u.getPath() != null && u.getPath().matches("/(\\d{1,3}[.:]\\d{1,3}(-\\d{1,3})?|p-[\\w-]{16,64}|ilm-\\d{1,9})/?")) { aya = u.getPath(); i.setData(null); } }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); if (BuildConfig.PEEK && i.hasExtra("up")) Update.start(this); /* শুধু এমুলেটরের পরীক্ষায় */ if (login != null) tell("login", "true"); if (aya != null) tell("aya", "true"); }
     @Override protected void onResume() { super.onResume(); front = this; if (web != null) { web.onResume(); tell("resume", "true"); } Salat.arm(this, Salat.store(this).getString("plan", "{}")); }
-    @Override protected void onPause() { super.onPause(); if (front == this) front = null; CookieManager.getInstance().flush(); if (web != null) web.onPause(); }
-    @Override protected void onDestroy() { if (last == this) last = null; if (web != null) { root.removeView(web); web.destroy(); web = null; } super.onDestroy(); }
+    @Override protected void onPause() { super.onPause(); if (front == this) front = null; CookieManager.getInstance().flush(); if (web != null && !Chalu.live) web.onPause(); }
+    @Override protected void onDestroy() { if (last == this) { last = null; Chalu.off(this); } if (web != null) { root.removeView(web); web.destroy(); web = null; } super.onDestroy(); }
     @SuppressWarnings("deprecation") @android.annotation.SuppressLint("GestureBackNavigation") @Override public void onBackPressed() { back(); }
     private void back() {
         if (web == null) return;

@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- তিলাওয়াত চলার নোটিফিকেশন (Chalu.java) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- শুধু "ফোনের লোকেশন নিন" চাপলে চাওয়া হয়; মোটামুটি জায়গাই যথেষ্ট -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
@@ -61,6 +64,8 @@
         </activity>
 
         <service android:name=".Khobor" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service android:name=".Chalu" android:exported="false" android:foregroundServiceType="mediaPlayback" />
 
         <service android:name=".Dak" android:exported="false">
             <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>

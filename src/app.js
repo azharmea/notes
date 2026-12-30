@@ -248,7 +248,7 @@ const draw = () => { drawSide(); drawList(); if (!S.cur && !S.ed) blankPage(); c
 /* ---------- নোট খোলা ও বন্ধ ---------- */
 let opening = 0;
 async function leave() {
-  Tila.close();
+  Tila.rest();
   await commit(); const id = S.cur, n = S.notes.get(id);
   S.ed?.destroy(); S.ed = null; S.cur = null; S.dirty = false;
   if (n && !n.enc && !n.deleted && !n.title && !n.text.trim() && !n.assets.length && (n.doc.content?.length || 0) <= 1 && !(await db.byNote('versions', id)).length) { await db.purge(id); S.notes.delete(id); Y.schedule(); }
@@ -703,7 +703,7 @@ async function boot() {
   for (const n of [...S.notes.values()]) if (n.deleted && Date.now() - n.deleted > 30 * DAY) await wipe(n.id);
   draw(); document.body.classList.add('ready'); try { sessionStorage.removeItem('ilm-stuck'); } catch {} warm(live());
   document.addEventListener('visibilitychange', () => document.hidden && draft()); addEventListener('pagehide', draft);
-  addEventListener('popstate', () => { if (Zk?.isOpen()) { Zk.pop(); return; } if (Safha.isOpen()) { Safha.close(); return; } if (Reader.isOpen()) { if (Tila.isOpen()) { if (!Tila.back()) { Tila.close(); if (!history.state?.rd) history.pushState({ rd: 1 }, ''); } } else Reader.close(); return; } if (Tila.isOpen()) { if (Tila.back()) return; Tila.close(); if (innerWidth < 760 && document.body.classList.contains('reading') && !history.state?.note) history.pushState({ note: 1 }, ''); return; } if (document.body.classList.contains('reading')) closeNote(true); });
+  addEventListener('popstate', () => { if (Zk?.isOpen()) { Zk.pop(); return; } if (Safha.isOpen()) { Safha.close(); return; } if (Reader.isOpen()) { if (Tila.isOpen()) { if (!Tila.back()) { Tila.away(); if (!history.state?.rd) history.pushState({ rd: 1 }, ''); } } else Reader.close(); return; } if (Tila.isOpen()) { if (Tila.back()) return; Tila.away(); if (innerWidth < 760 && document.body.classList.contains('reading') && !history.state?.note) history.pushState({ note: 1 }, ''); return; } if (document.body.classList.contains('reading')) closeNote(true); });
   N.begin(() => { if (document.body.classList.contains('drawer')) { document.body.classList.remove('drawer'); return true; } if (small() && !document.body.classList.contains('reading') && $('pane')?.classList.contains('seek')) { seek(false); return true; } return false; });
   addEventListener('pointerdown', poke, true); addEventListener('keydown', poke, true);
   addEventListener('keydown', e => { const c = e.ctrlKey || e.metaKey; if (document.querySelector('dialog')) return; if (c && e.key === 's') { e.preventDefault(); commit(); } if (c && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); $('q').focus(); $('q').select(); } if (e.altKey && e.code === 'KeyN') { e.preventDefault(); newNote(); } if (e.key === 'Escape') document.body.classList.remove('focus', 'drawer'); });

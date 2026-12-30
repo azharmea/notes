@@ -2,9 +2,10 @@
 export const app = typeof window !== 'undefined' && window.IlmApp && / IlmDaftarApp\//.test(navigator.userAgent) ? window.IlmApp : null;
 export const info = () => { try { return JSON.parse(app.info()); } catch { return {}; } };
 export const call = (f, ...a) => app[f](...a);
-// পুরো পর্দা: উপরের ঘড়ির সারি আর নিচের বোতামও লুকায়। iPhone-এর ব্রাউজারে এই সুবিধা নেই, তখন যতটুকু জায়গা আছে পুরোটাই পাতা
-export const full = on => { if (app) { try { if (typeof app.full === 'function') call('full', on); } catch {} return; }
-  try { on ? document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}) : document.fullscreenElement && document.exitFullscreen().catch(() => {}); } catch {} };
+// কুরআন পড়ার সময় পর্দা নিজে নেভে না। ফোনের উপর-নিচের বার আর লুকানো হয় না: অনেকে ফেরার বোতাম না পেয়ে অ্যাপই বন্ধ করে দিতেন (মালিকের কথা, ৩০/১২/২০২৬)
+let want = false, lock = null;
+export const full = async on => { want = on; if (app) { try { if (typeof app.awake === 'function') call('awake', on); else if (!on) call('full', false); } catch {} } try { if (on) lock ||= await navigator.wakeLock?.request('screen'); if (!want) { await lock?.release(); lock = null; } lock?.addEventListener('release', () => { lock = null; }); } catch { lock = null; } };
+document.addEventListener?.('visibilitychange', () => { if (want && !document.hidden) full(true); });
 // Android থেকে উত্তর আসে 'ilm-app' ঘটনায়: { k, v }
 export const wait = (f, k, ...a) => new Promise(ok => { const on = e => { if (e.detail?.k !== k) return; removeEventListener('ilm-app', on); ok(e.detail.v); }; addEventListener('ilm-app', on); app[f](...a); });
 

@@ -40,6 +40,10 @@ class Bridge {
     @JavascriptInterface public void test(String a, String b) { Salat.test(m, a, b); }
     @JavascriptInterface public void bars(int r, int g, int b, int r2, int g2, int b2) { m.runOnUiThread(() -> m.bars(0xFF000000 | r << 16 | g << 8 | b, 0xFF000000 | r2 << 16 | g2 << 8 | b2)); }
     @JavascriptInterface public void full(boolean on) { m.runOnUiThread(() -> m.full(on)); }
+    /** পর্দা নিজে না নেভা; ফোনের বার লুকায় না */
+    @JavascriptInterface public void awake(boolean on) { m.runOnUiThread(() -> m.awake(on)); }
+    @JavascriptInterface public void media(String title, String sub, boolean on) { m.runOnUiThread(() -> Chalu.show(m, title, sub, on)); }
+    @JavascriptInterface public void mediaOff() { m.runOnUiThread(() -> Chalu.off(m)); }
     @JavascriptInterface public void openUrl(String u) { m.runOnUiThread(() -> m.outside(Uri.parse(u))); }
     @JavascriptInterface public void contact() { m.runOnUiThread(m::contact); }
     @JavascriptInterface public void print(String title) { m.runOnUiThread(() -> m.print(title)); }

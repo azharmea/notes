@@ -4,6 +4,7 @@ import { A, S, W, VOICE, SEG, HISN, NOE } from './zikr-lekha.js';
 import { M, BISM, UDH } from './zikr-madani.js';
 import { D, CH, F, CHECKED } from './dua-lekha.js';
 import { DM } from './dua-madani.js';
+import * as Chalu from './chalu.js';
 import css from './zikr.css';
 const NAME = { m: 'সকালের যিক্‌র', e: 'বিকালের যিক্‌র', d: 'সারা দিনের যিক্‌র' }, DAY = { m: 1, e: 1, d: 1 }, HOST = 'https://notes.ilmchat.com/zikr';
 Object.assign(A, D); Object.assign(M, DM); for (const [k, n, , ids] of CH) { NAME[k] = n; S[k] = ids; }
@@ -51,7 +52,8 @@ async function part(x, me, from, to, tick) { // একটি ফাইল, ব�
     const beat = () => { const t = au.currentTime; if (to && t >= to) { au.pause(); return stop(); } tick?.(t * 100 + 2); raf = requestAnimationFrame(beat); };
     au.onloadedmetadata = () => { if (from) au.currentTime = from; au.play().then(beat, e => e.name === 'NotAllowedError' && no(e)); }; });
 }
-function ready() { au ||= new Audio(); if (!open_) { open_ = true; au.src = SILENT; au.play().catch(() => {}); } } // iPhone: চাপের ভেতরেই একবার চালু করতে হয়
+const ACT = { on: () => !!U.on, toggle: () => { if (!host) return; if (U.on) { roll = false; hush(); U.play(false); } else playAll(); }, next: () => host && at[0] === 'read' && step(1), prev: () => host && at[0] === 'read' && step(-1), stop: () => { if (!host) return; roll = false; hush(); U.play?.(false); } };
+function ready() { Chalu.take('zikr', ACT); au ||= new Audio(); if (!open_) { open_ = true; au.src = SILENT; au.play().catch(() => {}); } } // iPhone: চাপের ভেতরেই একবার চালু করতে হয়
 
 /* ---------- ছবি: সূর্য, চাঁদ, পানিতে আলো ---------- */
 const water = (x, w = 88) => [0, 9, 18, 26, 34, 42].map((y, i) => { const a = [0, 30, 6, 40, 18, 54][i], l = [w + 12, w - 20, w - 6, w - 40, w - 28, w - 60][i]; return `<path d="M${x - w / 2 + a - 6} ${100 + 11 + y}h${Math.max(18, l - a / 2)}"/>`; }).join('');
@@ -60,7 +62,7 @@ const scene = k => h('span', { class: 'scn', 'aria-hidden': 'true', html: `<svg 
 /* ---------- পর্দা ---------- */
 let host = null, root = null, box = null, own = null, at = ['home'], unlisten = null;
 export const isOpen = () => !!host;
-export function close() { if (!host) return; hush(); wakeOff(); host.remove(); host = root = box = null; unlisten?.(); const f = own?.done; own = null; document.documentElement.classList.remove('zikr-on'); f?.(); }
+export function close() { if (!host) return; hush(); Chalu.off('zikr'); wakeOff(); host.remove(); host = root = box = null; unlisten?.(); const f = own?.done; own = null; document.documentElement.classList.remove('zikr-on'); f?.(); }
 // পেছনের বোতাম: পড়া থেকে সূচি, সূচি থেকে বাইরে। প্রতিটি ধাপ history-তে একটি করে
 export function pop() { const u = [...root.querySelectorAll('.sht')].at(-1); if (u) { u.remove(); const f = after; after = null; f?.(); return; } if (at[0] === 'home') return close(); show(['home']); }
 let after = null; // জানালা বন্ধ হওয়ার পর যা করার
@@ -79,7 +81,7 @@ let lock = null; const wakeOn = async () => { try { lock ||= await navigator.wak
 const toast = s => { root.querySelector('.tst')?.remove(); const e = h('p', { class: 'tst', role: 'status' }, s); box.append(e); setTimeout(() => e.remove(), 2600); };
 const next = k => { const i = S[k].findIndex((_, i) => !full(k, i)); return i < 0 ? 0 : i; };
 const read = (k, i) => { push(); show(['read', k, i]); };
-function show(v) { roll = false; hush(); at = v; if (own.solo) try { history.replaceState(history.state, '', v[0] === 'read' ? `#${v[1]}-${v[2] + 1}` : location.pathname + location.search); } catch {} box.replaceChildren(...{ home, read: page, end: fin, text }[v[0]](...v.slice(1))); box.scrollTop = 0; box.dataset.at = v[0]; if (v[0] === 'read') { fit(); hint(); } v[0] === 'read' ? wakeOn() : wakeOff(); }
+function show(v) { roll = false; hush(); at = v; if (own.solo) try { history.replaceState(history.state, '', v[0] === 'read' ? `#${v[1]}-${v[2] + 1}` : location.pathname + location.search); } catch {} box.replaceChildren(...{ home, read: page, end: fin, text }[v[0]](...v.slice(1))); box.scrollTop = 0; box.dataset.at = v[0]; if (v[0] === 'read') { fit(); hint(); } if (v[0] !== 'read') { U.on = false; Chalu.off('zikr'); } v[0] === 'read' ? wakeOn() : wakeOff(); }
 const ib = (k, l, f, c = '') => h('button', { type: 'button', class: 'ib ' + c, 'aria-label': l, title: l, onclick: f }, ico(k));
 
 function home() {
@@ -103,7 +105,7 @@ function page(k, i) {
     : [h('div', { class: 'ar', lang: 'ar', dir: 'rtl' }, z.pa ? h('p', { class: 'bis' }, P.sc === 'u' ? BISM : z.pa) : null, h('p', {}, T.flatMap((t, j) => [h('span', { class: 'w', 'data-i': j, onclick: L ? () => tw(j) : null }, W_(t)), ' ']))),
       h('section', { class: 'mn', 'aria-label': 'অর্থ' }, h('p', {}, sal(pick(z.bn, k)))), h('section', {}, h('h3', {}, 'উচ্চারণ'), h('p', { class: 'tr' }, pick(z.tr, k).replace(/-(?=[^\s-])/g, '-\u2060')))]; };
   const body = h('div', { class: 'bd' }); body.append(...draw()); U.redraw = () => { roll = false; hush(); U.play?.(false); body.replaceChildren(...draw()); };
-  const pb = L ? h('button', { type: 'button', class: 'ply', title: 'শেষ পর্যন্ত একটানা শুনুন', onclick: () => { if (U.on) { roll = false; hush(); U.play(false); } else playAll(); } }) : null; U.play = on => { U.on = on; if (!on) lit(-1); if (pb) { pb.replaceChildren(ico(on ? 'pause' : 'play'), h('span', { class: 'sr' }, on ? 'থামান' : 'শুনুন')); pb.setAttribute('aria-pressed', String(on)); } }; U.play(false);
+  const pb = L ? h('button', { type: 'button', class: 'ply', title: 'শেষ পর্যন্ত একটানা শুনুন', onclick: () => { if (U.on) { roll = false; hush(); U.play(false); } else playAll(); } }) : null; U.play = on => { U.on = on; Chalu.show('zikr', pick(z.t, k), NAME[k]); if (!on) lit(-1); if (pb) { pb.replaceChildren(ico(on ? 'pause' : 'play'), h('span', { class: 'sr' }, on ? 'থামান' : 'শুনুন')); pb.setAttribute('aria-pressed', String(on)); } }; U.play(false);
   const C = 2 * Math.PI * 38, cn = U.cn = h('button', { type: 'button', class: 'cnt', onclick: tap }), dc = () => { const g = Math.min(got(k, i), z.n), ok = g >= z.n; cn.classList.toggle('ok', ok); cn.setAttribute('aria-label', ok ? 'পড়া হয়েছে' : `${num(z.n)} বারের মধ্যে ${num(g)} বার। পড়া হলে চাপুন`); cn.innerHTML = `<svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="38"/><circle cx="42" cy="42" r="38" class="p" stroke-dasharray="${C * g / z.n} ${C}"/></svg>`; cn.append(h('span', {}, ok ? ico('tick') : z.n === 1 ? h('b', { class: 'one' }, 'পড়েছি') : [h('b', {}, num(g)), h('small', {}, '/' + num(z.n))])); }; U.dc = dc; dc();
   return [h('header', { class: 'top rd' }, ib('back', 'সূচিপত্র', leave), h('span', { class: 'sec' }, h('span', {}, NAME[k]), h('b', {}, `${num(i + 1)}/${num(n)}`)), ib('share', 'এই যিক্‌রটি পাঠান', () => share(`${pick(z.t, k)} (${num(z.n)} বার)\n\n${ar}\n\nঅর্থ: ${pick(z.bn, k)}\n\n${z.g}: ${z.s}\n${HOST}#${k}-${i + 1}`)), h('button', { type: 'button', class: 'ib aa', 'aria-label': 'লেখার আকার ও রং', title: 'লেখার আকার ও রং', onclick: looks }, 'Aa'), ib('list', 'তালিকা', () => toc(k))),
     h('i', { class: 'way', 'aria-hidden': 'true', style: `--p:${(i + 1) / n}` }), h('main', { class: 'zk' }, h('div', { class: 'hd' }, h('div', { class: 'ttl' }, h('h2', {}, pick(z.t, k).split(' ').flatMap(x => [h('span', { class: 'nw' }, x), ' ']).slice(0, -1)), z.n > 1 ? h('small', {}, num(z.n) + ' বার') : null), pb, seg), z.pre ? h('p', { class: 'pre' }, z.pre) : null, body,

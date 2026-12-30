@@ -15,6 +15,7 @@ import { underKey } from './editor.js';
 import * as Jao from './jao.js';
 import * as Card from './card.js';
 import { full } from './native.js';
+import * as Chalu from './chalu.js';
 import { GROUPS, QARI, HAS, FROM } from './qari.js';
 
 // n: প্রতি আয়াত কতবার; ০ মানে থামানো পর্যন্ত
@@ -44,20 +45,34 @@ async function blobOf(x) {
 
 /* ---------- পর্দা ---------- */
 let mus = false, page = 0, sel = [], free = false, box = null, list = [], at = 0, mode = 'hear', playing = false, held = false, U = {}, wake = null;
-export const isOpen = () => !!box && !U.inl; // নোটের ভেতরের সারি আলাদা পর্দা নয়, তাই পেছনের বোতামে আগে সেটি বন্ধ করতে হয় না
+// tiny: মুসহাফ ছেড়ে গেলেও তিলাওয়াত চলছে; পাতাটি লুকানো থাকে, নিচে ছোট সারি (mini)
+let tiny = false, mini = null;
+export const isOpen = () => !!box && !U.inl && !tiny; // নোটের ভেতরের সারি আলাদা পর্দা নয়, তাই পেছনের বোতামে আগে সেটি বন্ধ করতে হয় না
 export const lastPage = () => P.p;
 // "যেখানে থেমেছিলেন" কার্ড: ফোনের শুরুর পাতা ও কুরআনের সূচিতে
 export const resume = () => h('button', { type: 'button', class: 'mkit', onclick: () => { P.a = false; mushaf(); } }, h('span', {}, h('strong', {}, t('madina')), h('small', {}, P.p > 1 ? t('mFrom').replace('#', num(P.p)) : t('mStart'))), h('i', { class: 'mbk', 'aria-hidden': 'true' }, h('i'), h('i')));
 export const byAyah = () => { P.a = true; mushaf(); }; // সূচির "আয়াত ধরে পড়ুন"
-export function close(stay) { if (stay !== true) full(false); if (!box) return; run++; au.pause(); wake?.(); const off = U.off; box.remove(); box = null; off?.(); playing = held = false; loop = null; S.hush(); lost(); wipe(); removeEventListener('keydown', esc, true); removeEventListener('keydown', keys, true); removeEventListener('resize', refit); document.body.classList.remove('tila'); if (mus && free) dispatchEvent(new Event('ilm-read')); if (noting && stay !== true) { const d = noting; noting = null; dispatchEvent(new CustomEvent('ilm-note-ayah', { detail: d })); } }
+// ফেরা: কুরআন চলতে থাকলে থামে না, ছোট হয়ে যায়
+export function away() {
+  if (!box || !mus || tiny || !playing || held) return close(); pan(false); full(false); tiny = true; box.style.display = 'none'; document.body.classList.remove('tila'); document.body.classList.add('chalu');
+  const on = playing && !held; mini = h('div', { id: 'chalu', role: 'group', 'aria-label': t('chOn') }, h('button', { type: 'button', class: 'chp', onclick: () => toggle() }), h('button', { type: 'button', class: 'cho', 'aria-label': t('chOpen'), onclick: grow }, h('strong', {}), h('small', {})), btn('x', t('close'), () => close(), { class: 'ib chx' })); document.body.append(mini); tellNow(); if (free) dispatchEvent(new Event('ilm-read')); return on;
+}
+function grow() { if (!tiny) return; tiny = false; mini?.remove(); mini = null; box.style.display = ''; document.body.classList.remove('chalu'); document.body.classList.add('tila'); full(true); try { history.pushState({ m: 1 }, ''); } catch {} refit(); if (aya()) U.av?.to(list[at]?.v ?? spot[1]); face(); mark(); }
+// অন্য নোট বা পাতা খোলার সময়: ছোট হয়ে চলতে থাকলে চলুক
+export const rest = () => { if (!tiny) close(); };
+const nameNow = () => { const x = list[at]; return x ? `${lang() === 'en' ? Q.enName(x.s) : lang() === 'ar' ? Q.arName(x.s) : 'সূরা ' + Q.nameOf(x.s)}, ${t('rpAyah')} ${num(x.v + 1)}` : ''; }, qariNow = () => { const q = QARI.find(k => k[0] === P.q); return q ? String(q[{ bn: 2, en: 3, ar: 4 }[lang()]] || q[2]) : ''; };
+function tellNow() { if (playing || mini) Chalu.show('quran', nameNow(), qariNow()); if (!mini) return; const p = mini.querySelector('.chp'), y = playing && !held, l = t(y ? 'tiPause' : 'tiPlay'); p.replaceChildren(icon(y ? 'pause' : 'play')); p.setAttribute('aria-label', l); mini.querySelector('strong').textContent = nameNow(); mini.querySelector('small').textContent = qariNow(); }
+const jumpTo = d => { const i = at + d; if (list[i]) play(i); else if (d > 0 && playing) wake?.(); };
+const ACT = { on: () => playing && !held, toggle: () => box && toggle(), next: () => box && jumpTo(1), prev: () => box && jumpTo(-1), stop: () => { if (tiny) close(); else if (box) stop(); } };
+export function close(stay) { if (stay !== true) full(false); if (!box) return; tiny = false; mini?.remove(); mini = null; document.body.classList.remove('chalu'); Chalu.off('quran'); run++; au.pause(); wake?.(); const off = U.off; box.remove(); box = null; off?.(); playing = held = false; loop = null; S.hush(); lost(); wipe(); removeEventListener('keydown', esc, true); removeEventListener('keydown', keys, true); removeEventListener('resize', refit); document.body.classList.remove('tila'); if (mus && free) dispatchEvent(new Event('ilm-read')); if (noting && stay !== true) { const d = noting; noting = null; dispatchEvent(new CustomEvent('ilm-note-ayah', { detail: d })); } }
 let noting = null;
-const esc = e => { if (e.key === 'Escape' && !document.querySelector('dialog[open],.menu')) { e.stopPropagation(); if (paned()) pan(false); else close(); } };
+const esc = e => { if (tiny) return; if (e.key === 'Escape' && !document.querySelector('dialog[open],.menu')) { e.stopPropagation(); if (paned()) pan(false); else if (mus) leave(); else close(); } };
 // নিচে এক সারি দরকারি বোতাম; বাকি সব (শোনা/মশক/হিফজ, সূরা, কারি) "আরও" চাপলে নিচ থেকে ওঠে
 const paned = () => !!box?.classList.contains('pan');
 function pan(on) { if (!box || !U.pan) return; box.classList.toggle('pan', on); U.pan.inert = !on; U.fab.setAttribute('aria-expanded', String(on)); if (!on) { U.set.hidden = true; U.gear.setAttribute('aria-expanded', 'false'); if (U.pan.contains(document.activeElement)) document.activeElement.blur(); } else { U.where.textContent = `${Q.nameOf(M.ayahs(page)[0].s)}, ${t('muPage')} ${num(page)}`; U.rpAt(); U.pan.scrollTop = 0; } }
 // ফোনের পেছনের বোতাম আগে ঘরটি বন্ধ করে, কুরআন নয়
 export const back = () => { if (!paned()) return false; pan(false); try { history.pushState({ m: 1 }, ''); } catch {} return true; };
-const face = () => { U.play.replaceChildren(icon(playing && !held ? 'pause' : 'play')); const l = t(playing && !held ? 'tiPause' : 'tiPlay'); U.play.setAttribute('aria-label', l); U.play.title = l; if (mus) { box?.classList.toggle('live', playing && !held); ends(); if (!aya()) rows(); if (aya()) U.av?.live(playing && list[at]?.s === U.av.s ? list[at].v : -1, !held); } else cards(); };
+const face = () => { U.play.replaceChildren(icon(playing && !held ? 'pause' : 'play')); const l = t(playing && !held ? 'tiPause' : 'tiPlay'); U.play.setAttribute('aria-label', l); U.play.title = l; if (mus) { box?.classList.toggle('live', playing && !held); ends(); if (!aya()) rows(); if (aya()) U.av?.live(playing && list[at]?.s === U.av.s ? list[at].v : -1, !held); } else cards(); tellNow(); };
 // শব্দার্থের পাতায় কোন আয়াত চলছে
 const rows = () => U.txt?.querySelectorAll('.mwb [data-ak]').forEach(e => { const y = playing && !!list[at] && keyOf(list[at]) === e.dataset.ak; e.classList.toggle('on', y); Av.playFace(e, y && !held); });
 // চলতি শব্দ এর উপরে থাকে: জানালার মাথা, বা নোটের ভেতরে হলে পর্দার নিচ ও সারিটির মধ্যে যেটি আগে
@@ -68,7 +83,7 @@ function cards() {
   if (!U.xs) return null; const x = list[at], many = U.xs.length > 1; let hit = null; U.txt.querySelectorAll('[data-at]').forEach(e => { const y = U.xs[+e.dataset.at] === x; if (y) hit = e; e.classList.toggle('on', y && playing); e.classList.toggle('cur', y && !playing && many); Av.playFace(e, y && playing && !held); });
   if (U.pr) { U.pr.disabled = !at; U.ne.disabled = at >= list.length - 1; } ink(playing ? x : null); return hit;
 }
-const mark = () => { if (mus) return shine(); const e = cards(), T = U.txt; if (!U.inl && e && U.xs.length > 1 && (e.offsetTop < T.scrollTop || e.offsetTop + Math.min(e.offsetHeight, T.clientHeight) > T.scrollTop + T.clientHeight)) T.scrollTo({ top: Math.max(0, e.offsetTop - 6), behavior: calm() }); };
+const mark = () => { tellNow(); if (mus) return shine(); const e = cards(), T = U.txt; if (!U.inl && e && U.xs.length > 1 && (e.offsetTop < T.scrollTop || e.offsetTop + Math.min(e.offsetHeight, T.clientHeight) > T.scrollTop + T.clientHeight)) T.scrollTo({ top: Math.max(0, e.offsetTop - 6), behavior: calm() }); };
 const say = s => { U.say.textContent = s; U.say.classList.toggle('turn', s === t('tiTurn')); };
 const until = (ms, me) => new Promise(ok => { const x = setTimeout(ok, ms); wake = () => { clearTimeout(x); ok(); }; }).then(() => { wake = null; if (me !== run) throw 0; });
 const sound = (b, me, from) => new Promise((ok, no) => {
@@ -110,7 +125,7 @@ const unloop = () => { if (loop) { loop = null; loopFace(); } };
 function endLoop() { const x = list[at]; unloop(); if (!x) return; if (!mus) { list = U.xs; at = list.indexOf(x); cards(); return; } free = true; list = aya() ? whole(x.s) : M.ayahs(M.pageOf(x.s, x.v)); at = Math.max(0, list.findIndex(y => y.s === x.s && y.v === x.v)); if (playing) say(''); }
 function range(L, a, b, n) { stop(); loop = { a: L[a], b: L[b], n, k: 1 }; list = L.slice(a, b + 1); at = 0; loopFace(); pan(false); play(0); }
 async function play(from) {
-  S.hush(); lost(); unlock(); const me = ++run; wake?.(); playing = true; held = false; at = from; face(); mark();
+  Chalu.take('quran', ACT); S.hush(); lost(); unlock(); const me = ++run; wake?.(); playing = true; held = false; at = from; face(); mark();
   try {
     for (; at < list.length; at++) {
       mark(); say(t('tiLoad')); if (opens(list[at]) && !(loop?.k > 1)) { const b = await blobOf(BASMALA); if (me !== run) return; say(''); await sound(b, me, FROM[P.q]); say(t('tiLoad')); }
@@ -276,7 +291,7 @@ async function showAya(s, v, auto) {
 const here = () => list[at] && (aya() || M.pageOf(list[at].s, list[at].v) === page) ? list[at] : M.ayahs(page)[0];
 function setView(a) { const x = here(); stop(); unloop(); P.a = a; keep(); viewFace(); pan(false); go(M.pageOf(x.s, x.v), false, x); }
 const viewFace = () => { box?.classList.toggle('aya', aya()); U.vw.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === 'aya') === aya()))); wbFace(); };
-const leave = () => history.state?.m ? history.back() : close();
+const leave = () => history.state?.m ? history.back() : away();
 const turnBy = d => aya() ? (stop(), showAya(Math.max(0, Math.min(113, (U.av?.s ?? 0) + d)), 0)) : go(page + d);
 // পৃষ্ঠা, পারা, সূরা বা শব্দ দিয়ে যাওয়া। খুঁজে পাওয়া আয়াতটি একটুক্ষণ রঙিন থাকে
 function jao() {
@@ -284,7 +299,7 @@ function jao() {
 }
 // নিচের দুই ধারের বোতাম: পাতা দেখার সময় পাতা; আয়াত ধরে পড়লে বা তিলাওয়াত চললে আয়াত
 const byA = () => aya() || playing && !held;
-function ends() {
+function ends() { if (U.hd) U.hd.textContent = `${Q.nameOf(M.ayahs(page || 1)[0].s)}, ${t('onPage').replace('#', num(page || 1))}`;
   if (!U.nx || !page) return; const a = byA(); if (U.nx.dataset.a !== String(+a)) { U.nx.dataset.a = +a; for (const [b, ic, l, w] of [[U.nx, a ? 'chevd' : 'chevl', a ? 'tiNext' : 'muNext'], [U.pv, a ? 'chevu' : 'chevr', a ? 'tiPrev' : 'muPrev']]) { b.replaceChildren(icon(ic), h('span', {}, t(a ? 'rpAyah' : 'muPage'))); b.setAttribute('aria-label', t(l)); b.title = t(l); } }
   const x = list[at]; U.nx.disabled = a ? !!x && x.s === 113 && x.v === Q.count(113) - 1 : page === M.PAGES; U.pv.disabled = a ? !!x && !x.s && !x.v : page === 1;
 }
@@ -334,7 +349,7 @@ function swipes(el) { // ডানে টানলে পরের পাতা,
 const mkFace = () => { if (!U.mk) return; const k = mode === 'hifz' ? 'hfOk' : Hf.active() ? 'khMark' : ''; U.mk.hidden = !k; if (k) U.mk.replaceChildren(icon('tick'), h('span', {}, t(k))); requestAnimationFrame(refit); }; // নিচের সারি বাড়লে-কমলে পাতার মাপ বদলায়
 export const hifzMode = () => { if (box && mus) setMode('hifz'); };
 export async function mushaf(xs, from, push) { // xs: রঙিন করার আয়াত; খালি হলে from {s, v} থেকে, তা-ও না থাকলে শেষ পড়া পাতা
-  if (matchMedia('(pointer:coarse)').matches) full(true); // আঙুলের চাপের ভেতরেই ডাকতে হয়
+  if (matchMedia('(pointer:coarse)').matches) full(true);
   try { await M.load(); } catch { if (xs?.length) return noteSheet(xs); full(false); toast(t('ayahNet')); return; }
   close(true); mus = true; U = {}; sel = xs || []; free = !sel.length; list = sel; at = 0; mode = 'hear'; page = 0; cover = () => false;
   const { lab } = parts(), jump = (p, x) => { pan(false); unloop(); if (playing) { run++; wake?.(); au.pause(); playing = held = false; say(''); face(); } go(p, false, x); };
@@ -354,7 +369,7 @@ export async function mushaf(xs, from, push) { // xs: রঙিন করার 
   U.go = h('button', { type: 'button', class: 'mgo', onclick: () => jao() }, icon('search'), h('span', {}, t('jaoB'))); U.where = h('strong', { class: 'mwhere' }); U.fab = h('button', { type: 'button', class: 'mfab', 'aria-label': t('muAll'), title: t('muAll'), 'aria-expanded': 'false', onclick: () => pan(!paned()) }, icon('mbMore'), h('span', {}, t('muMore')));
   U.lp = h('button', { type: 'button', class: 'mlp', hidden: true, title: t('rpStop'), onclick: endLoop }); U.rp = repeatBox();
   U.pan = h('div', { class: 'mpan', role: 'group', 'aria-label': t('muAll') }, h('div', { class: 'mptop' }, h('button', { type: 'button', class: 'mexit', onclick: shut }, icon('back'), h('span', {}, t('muExit'))), U.where, gear), U.go, U.vw, U.zm, U.seg, U.rp, U.set); U.pan.inert = true;
-  box = h('div', { id: 'tilabox', class: 'mus' }, h('div', { class: 'tscrim', onclick: shut }), h('section', { id: 'tilawat', 'data-mode': 'hear', 'aria-label': t('mushaf') }, U.txt, U.bn, h('div', { class: 'mdock' }, U.say, U.hide, U.mk, U.lp, h('div', { class: 'mbar', dir: 'ltr' }, U.nx, U.bb, U.wb, U.play, U.tf, U.fab, U.pv)), h('div', { class: 'mveil', onclick: () => pan(false) }), U.pan));
+  box = h('div', { id: 'tilabox', class: 'mus' }, h('div', { class: 'tscrim', onclick: shut }), h('section', { id: 'tilawat', 'data-mode': 'hear', 'aria-label': t('mushaf') }, h('div', { class: 'mhead' }, h('button', { type: 'button', class: 'mback', onclick: shut }, icon('back'), h('span', {}, t('back'))), U.hd = h('strong', {})), U.txt, U.bn, h('div', { class: 'mdock' }, U.say, U.hide, U.mk, U.lp, h('div', { class: 'mbar', dir: 'ltr' }, U.nx, U.bb, U.wb, U.play, U.tf, U.fab, U.pv)), h('div', { class: 'mveil', onclick: () => pan(false) }), U.pan));
   document.getElementById('toasts')?.replaceChildren(); document.body.append(box); document.body.classList.add('tila'); face(); addEventListener('keydown', esc, true); addEventListener('keydown', keys, true); addEventListener('resize', refit);
   box.style.setProperty('--az', P.z); viewFace();
   if (!xs || push) try { history.pushState({ m: 1 }, ''); } catch {}
@@ -362,7 +377,7 @@ export async function mushaf(xs, from, push) { // xs: রঙিন করার 
   const x0 = sel[0] || from || (P.at && P.at[0] < 114 && P.at[1] < Q.count(P.at[0]) && M.pageOf(...P.at) === P.p ? { s: P.at[0], v: P.at[1] } : null); await go(x0 ? M.pageOf(x0.s, x0.v) : P.p, false, x0);
   if (from && !playing) at = Math.max(0, list.findIndex(x => x.s === from.s && x.v === from.v)), nowBn(); // সূরা পাতার মাঝখানে শুরু হলে তিলাওয়াতও সেখান থেকেই
 }
-const refit = () => { const e = box && mus && U.txt.querySelector('.mp'); if (e) M.fit(e); }, keys = e => { if (!box || !mus || /^(INPUT|SELECT)$/.test(e.target.tagName)) return; if (e.key === 'ArrowLeft') aya() ? step(1) : turnBy(1); else if (e.key === 'ArrowRight') aya() ? step(-1) : turnBy(-1); else if (e.key === ' ' && !e.target.closest('button,.mgrip')) toggle(); else return; e.preventDefault(); e.stopPropagation(); };
+const refit = () => { const e = box && mus && U.txt.querySelector('.mp'); if (e) M.fit(e); }, keys = e => { if (!box || !mus || tiny || /^(INPUT|SELECT)$/.test(e.target.tagName)) return; if (e.key === 'ArrowLeft') aya() ? step(1) : turnBy(1); else if (e.key === 'ArrowRight') aya() ? step(-1) : turnBy(-1); else if (e.key === ' ' && !e.target.closest('button,.mgrip')) toggle(); else return; e.preventDefault(); e.stopPropagation(); };
 // একই আয়াতে আবার চাপলে থামে বা চলে; একই ঘরের অন্য আয়াতে চাপলে সেখান থেকে
 function tapped(xs, b, i, put) {
   if (box && U.inl && U.src === b && U.xs.length === xs.length) { along(); const x = U.xs[i]; if (list[at] === x) return toggle(); if (!list.includes(x)) { unloop(); list = U.xs; } return play(list.indexOf(x)); }
@@ -378,7 +393,7 @@ export function listen(view) {
   view.dom.addEventListener('mousedown', e => { if (e.button === 0 && touch.matches && !writing() && bq(e)?.textContent.includes('﴿')) { e.preventDefault(); e.stopPropagation(); if (view.hasFocus()) view.dom.blur(); } }, true);
   view.dom.addEventListener('click', async e => {
     const b = bq(e); if (!b || writing() || !getSelection().isCollapsed && view.hasFocus()) return; let text = '', note = ''; try { const n = view.state.doc.resolve(view.posAtDOM(b, 0)); for (let d = n.depth; d >= 0; d--) if (n.node(d).type.name === 'blockquote') { n.node(d).descendants(x => { if (x.isText) text += x.text; else if (x.type.name === 'cite') note ||= x.attrs.note || ''; else if (x.isTextblock) text += ' '; }); break; } } catch { return; }
-    if (!text) return; if (text.includes('﴿')) unlock(); try { await Q.load(); } catch { if (text.includes('﴿')) toast(t('ayahNet')); return; } const xs = refs(text, note); if (!xs.length || box && !U.inl || view.isDestroyed || !b.isConnected) return;
+    if (!text) return; if (text.includes('﴿')) unlock(); try { await Q.load(); } catch { if (text.includes('﴿')) toast(t('ayahNet')); return; } const xs = refs(text, note); if (!xs.length || isOpen() || view.isDestroyed || !b.isConnected) return;
     tapped(xs, b, hitOf(b, xs, e), (dom, gone) => {
       const u = under(b), $p = view.state.doc.resolve(view.posAtDOM(u, 0)); let d = $p.depth; while (d > 1 && view.nodeDOM($p.before(d)) !== u) d--;
       view.dispatch(view.state.tr.setMeta(underKey, { pos: $p.after(d), dom, key: 'tila' + ++nth_, gone: () => queueMicrotask(gone) }));
@@ -389,8 +404,8 @@ export function listen(view) {
 // পড়ার পর্দার আয়াতে চাপ: একই সারি, পড়া ছেড়ে কোথাও যায় না
 export function listenPage(root) {
   root.addEventListener('click', async e => {
-    const b = e.target.closest('.ayq'); if (!b || box && !U.inl || !getSelection().isCollapsed) return; const c = b.cloneNode(true); c.querySelectorAll('.cite').forEach(x => x.remove()); unlock();
-    try { await Q.load(); } catch { return toast(t('ayahNet')); } const xs = refs([...c.querySelectorAll('p')].map(p => p.textContent).join(' ') || c.textContent, b.dataset.ref || ''); if (!xs.length || box && !U.inl || !b.isConnected) return;
+    const b = e.target.closest('.ayq'); if (!b || isOpen() || !getSelection().isCollapsed) return; const c = b.cloneNode(true); c.querySelectorAll('.cite').forEach(x => x.remove()); unlock();
+    try { await Q.load(); } catch { return toast(t('ayahNet')); } const xs = refs([...c.querySelectorAll('p')].map(p => p.textContent).join(' ') || c.textContent, b.dataset.ref || ''); if (!xs.length || isOpen() || !b.isConnected) return;
     tapped(xs, b, hitOf(b, xs, e), dom => { under(b).after(dom); });
   });
 }
