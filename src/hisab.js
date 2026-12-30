@@ -51,9 +51,24 @@ function panel(at, mount) {
   // নিচের খোঁজার ঘর: শুধু হিসাবের মানুষের নাম (বা ফোন নম্বর); নোট বা অন্য কিছু নয়। একই ঘর বারবার বসে, তাই লিখতে লিখতে ছুটে যায় না
   const clear = h('button', { type: 'button', class: 'ib', hidden: true, 'aria-label': w('clear'), onclick: () => { inp.value = q = ''; rows(); inp.focus(); } }, icon('x')), inp = h('input', { type: 'search', class: 'hsq', dir: 'auto', autocomplete: 'off', enterkeyhint: 'search', placeholder: w('find'), 'aria-label': w('find'), oninput: e => { q = e.target.value; rows(); const x = scr(); if (x && q) x.scrollTop = Math.max(0, list.offsetTop - 70); }, onkeydown: e => { if (e.key === 'Enter') inp.blur(); } }), seek = h('div', { class: 'hsfind' }, icon('search'), inp, clear);
   const mine = () => people().filter(b => orgOf(b) === nowOrg());
-  // উপরে একটিই বাক্স: এখন কোন হিসাব। চাপলে সব প্রতিষ্ঠান, তালিকা নিজে স্ক্রল হয়
+  // উপরের বাক্সটি iPhone-এর চাকার মতো: ভেতরেই আঙুলে ঘোরে, যে নাম মাঝে থামে সেটির হিসাব খোলে। আলাদা জানালা লাগে না; ⋯ শুধু নতুন, নাম বদল ও মোছার জন্য।
+  // বাক্সটি একবারই তৈরি হয়, draw() এটি নতুন করে বসায় না, তাই সিঙ্ক এলেও ঘোরানো ছিঁড়ে যায় না
   const pickOrg = id => { goOrg(id); ty = null; inp.value = q = ''; draw(); const x = scr(); if (x) x.scrollTop = 0; };
-  const orgBox = () => h('button', { type: 'button', class: 'hsorg', 'aria-haspopup': 'dialog', 'aria-label': `${w('oPick')} ${orgName(nowOrg())}`, onclick: chooseOrg }, h('i', {}, icon(nowOrg() ? 'store' : 'user')), h('strong', { dir: 'auto' }, orgName(nowOrg())), icon('chevd'));
+  const ROW = 32, reel = h('div', { class: 'hsreel', role: 'listbox', tabindex: '0', 'aria-label': w('oPick') }), face = h('i', {}), more = h('button', { type: 'button', class: 'ib', 'aria-label': w('oEdit'), onclick: () => chooseOrg() }), orgBox = h('div', { class: 'hsorg' }, face, reel, more);
+  let held = false, still = 0, seen = -1, sig = '', turn = 0;
+  const at_ = () => Math.max(0, Math.min(reel.children.length - 1, Math.round(reel.scrollTop / ROW))), look_ = () => { const y = reel.scrollTop / ROW; [...reel.children].forEach((e, i) => { const d = Math.min(1.6, Math.abs(i - y)); e.style.transform = `scale(${1 - d * .13})`; e.style.opacity = 1 - d * .52; }); };
+  const roll = (i, smooth = true) => reel.scrollTo({ top: Math.max(0, Math.min(reel.children.length - 1, i)) * ROW, behavior: smooth && !matchMedia('(prefers-reduced-motion:reduce)').matches ? 'smooth' : 'instant' });
+  const settle = () => { if (held) return; const e = reel.children[at_()]; if (e && e.dataset.o !== nowOrg()) pickOrg(e.dataset.o); };
+  reel.addEventListener('scroll', () => { look_(); const i = at_(); if (i !== seen) { if (held || performance.now() - turn < 900) try { navigator.vibrate?.(6); } catch {} seen = i; } clearTimeout(still); still = setTimeout(settle, 140); }, { passive: true });
+  reel.addEventListener('touchstart', () => { held = true; }, { passive: true }); for (const k of ['touchend', 'touchcancel']) reel.addEventListener(k, () => { held = false; turn = performance.now(); clearTimeout(still); still = setTimeout(settle, 140); }, { passive: true });
+  let wheel = 0; reel.addEventListener('wheel', e => { if (reel.children.length < 2) return; e.preventDefault(); if (performance.now() - wheel < 160 || Math.abs(e.deltaY) < 4) return; wheel = performance.now(); roll(at_() + Math.sign(e.deltaY)); }, { passive: false });
+  reel.addEventListener('keydown', e => { const n = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (n) { e.preventDefault(); roll(at_() + n); } });
+  const spin = () => {
+    const O = [{ id: '', name: w('oMe') }, ...orgs()], on = nowOrg(), k = JSON.stringify(O.map(o => [o.id, o.name])), i = O.findIndex(o => o.id === on);
+    if (k !== sig) { sig = k; reel.replaceChildren(...O.map((o, n) => h('div', { role: 'option', 'data-o': o.id, dir: 'auto', onclick: () => roll(n) }, o.name))); orgBox.classList.toggle('one', O.length < 2); more.replaceChildren(icon(O.length < 2 ? 'plus' : 'dots')); }
+    [...reel.children].forEach(e => e.setAttribute('aria-selected', String(e.dataset.o === on))); if (face.dataset.k !== String(!!on)) { face.dataset.k = String(!!on); face.replaceChildren(icon(on ? 'store' : 'user')); }
+    if (!held && at_() !== i || seen < 0) { roll(i, false); seen = i; } look_();
+  };
   function chooseOrg() {
     const on = nowOrg(), P = people().filter(b => !b.del), box = h('div', { class: 'hsos' }, [{ id: '', name: w('oMe') }, ...orgs()].map(o => h('div', { class: 'hso', 'data-o': o.id, 'aria-current': o.id === on ? 'true' : null }, h('button', { type: 'button', class: 'hsoo', onclick: () => { d.close(); pickOrg(o.id); } }, h('i', {}, icon(o.id === on ? 'tick' : o.id ? 'store' : 'user')), h('span', {}, h('strong', { dir: 'auto' }, o.name), h('small', {}, w('oN', num(P.filter(b => orgOf(b) === o.id).length))))), o.id ? h('button', { type: 'button', class: 'ib', 'aria-label': `${w('oEdit')}: ${o.name}`, onclick: () => { d.close(); firm(o.id); } }, icon('pencil')) : null)));
     const d = sheet(w('oPick'), [box, h('button', { type: 'button', class: 'plain hsnew', onclick: () => { d.close(); firm('', pickOrg); } }, icon('plus'), h('span', {}, w('oNew'))), mine().some(b => !b.del) ? h('button', { type: 'button', class: 'plain hsim', onclick: () => { d.close(); bring(); } }, w('im')) : null], { class: 'hspick1' });
@@ -83,10 +98,11 @@ function panel(at, mount) {
   const seal = () => [h('section', { class: 'pkin hsno' }, h('h3', {}, w('kSeal')), h('p', {}, w('kSealW')), h('button', { type: 'button', class: 'main hsk', onclick: () => Pk.open() }, icon('handshake'), h('span', {}, w('kGo')))), h('p', { class: 'pkf' }, w('kMine'))];
   const fb = (k, ic, l, f) => h('button', { type: 'button', class: 'pk-' + k, onclick: f }, icon(ic), h('span', {}, w(l)));
   const draw = () => {
-    for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.dataset.k === tab)); body.replaceChildren(...[tab === 'k' ? null : orgBox(), tabs].filter(Boolean), ...(tab === 'p' ? pList() : tab === 'd' ? daily() : seal()).flat().filter(Boolean));
+    for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.dataset.k === tab)); orgBox.hidden = tab === 'k'; if (!orgBox.parentNode) body.append(orgBox, tabs); while (body.children.length > 2) body.lastChild.remove(); body.append(...(tab === 'p' ? pList() : tab === 'd' ? daily() : seal()).flat().filter(Boolean));
     foot.hidden = tab === 'k'; foot.replaceChildren(...tab === 'p' ? [...(mine().some(b => !b.del) ? [seek] : []), fb('new', 'plus', 'addC', addWho)] : [fb('gave', 'moneyout', 'out', () => write('d', null, -1)), fb('got', 'moneyin', 'inn', () => write('d', null, 1))].filter(Boolean));
+    if (tab !== 'k') spin();
   };
-  redraw = draw; const scr = mount([body, foot]); draw(); look(); prune();
+  draw(); redraw = draw; const scr = mount([body, foot]); spin(); requestAnimationFrame(() => { if (!held) roll([...reel.children].findIndex(e => e.dataset.o === nowOrg()), false); look_(); }); look(); prune();
 }
 // ৩০ দিন আগে মোছা খাতা চিরতরে যায়
 async function prune() { const old = Object.entries(B).filter(([, b]) => b.del && Date.now() - b.del > 30 * DAY).map(x => x[0]); if (!old.length) return; for (const id of old) { await db.edit('kv', 'hisab', all => { const o = { ...all }; delete o[id]; return o; }); const s = await db.get('sync', 'hisab:' + id); if (s && !s.gone) await db.put('sync', { ...s, gone: 1, done: 0 }); } await load(); Y.schedule(); }
