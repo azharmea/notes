@@ -8,6 +8,7 @@ import * as Kh from './khobor.js';
 import { say, dur as durOf } from './paka-words.js';
 import { t, num, when, lang } from './i18n.js';
 import { h, icon, btn, sheet, ask, form, toast, menu } from './ui.js';
+import { dmy, dateBox } from './tarikh.js';
 const api = Y.api, w = (k, a, b) => say(lang(), k, a, b), HOME = 'https://notes.ilmchat.com', CURS = ['৳', 'SR', '₹', 'Rs', '$', '€', 'AED', 'RM', 'QR', 'KD', 'OMR', 'BD'];
 const bell = redo => Kh.askable() ? h('section', { class: 'pkcta pkbell' }, h('i', {}, icon('bell')), h('div', {}, h('strong', {}, w('bellT')), h('p', {}, w('bellW'))), h('button', { type: 'button', class: 'main', onclick: async () => { await Kh.turn(true); redo(); X.list?.(); } }, w('bellGo'))) : null;
 let showing = null; // এখন যে খাতা খোলা
@@ -122,7 +123,7 @@ export async function book(id) {
       const c = sheet(w('sureT'), [h('div', { class: 'pksure' }, cash ? h('strong', {}, money(a, cur)) : k === 'ot' ? h('strong', {}, dur(data.min)) : k === 'del' ? h('strong', {}, w('nDel', num(data.cnt))) : null, dir ? h('p', {}, dir === 'ab' ? w('sGave', s.names.a, s.names.b) : w('sGave', s.names.b, s.names.a)) : k === 'pay' ? h('p', {}, w('paid', s.names.a)) : k === 'ot' ? h('p', {}, `${w('ot')}, ${clock(data.from)} – ${clock(data.to)}`) : null, v ? h('p', {}, money(v, cur)) : null, n ? h('p', { class: 'pknt', dir: 'auto' }, n) : null, day.value ? h('small', {}, `${w(k === 'pay' ? 'pDay' : k && !plain ? 'kDay' : k ? 'day' : 'happened')}: ${dayOf(day.value)}`) : null), h('p', { class: 'pkwarn' }, icon('lock'), h('span', {}, w('sureW'))), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => c.close() }, w('sureBack')), yes)], { class: 'pkcf' });
     } }, w('next'));
     const L = (l, el, c = 'full') => h('label', { class: c }, h('span', {}, l), el);
-    const d = sheet(fix ? w('fix') : w(k || (dir ? ((dir === 'ab') === (r.book.me === 'a') ? 'gave' : 'got') : 'word')), h('div', { class: 'fields pkfm' }, amt && L(`${w('amt')} (${cur})`, amt, 'full pkmny'), cnt && L(w('cnt'), cnt, 'full pkmny'), k && !plain ? L(w(k === 'pay' ? 'pDay' : 'kDay'), day) : null, from && L(w('tFrom'), from, 'pktm'), to && L(w('tTo'), to, 'pktm'), k ? tip : null, L(w(k && !plain ? 'where' : dir ? 'whatQ' : 'text'), note), k && !plain ? null : L(w('day'), day), err, h('div', { class: 'acts full' }, go))); (amt || cnt || (k === 'ot' ? go : note)).focus(); if (k === 'ot') go.blur(); see();
+    const d = sheet(fix ? w('fix') : w(k || (dir ? ((dir === 'ab') === (r.book.me === 'a') ? 'gave' : 'got') : 'word')), h('div', { class: 'fields pkfm' }, amt && L(`${w('amt')} (${cur})`, amt, 'full pkmny'), cnt && L(w('cnt'), cnt, 'full pkmny'), k && !plain ? L(w(k === 'pay' ? 'pDay' : 'kDay'), dateBox(day, lang())) : null, from && L(w('tFrom'), from, 'pktm'), to && L(w('tTo'), to, 'pktm'), k ? tip : null, L(w(k && !plain ? 'where' : dir ? 'whatQ' : 'text'), note), k && !plain ? null : L(w('day'), dateBox(day, lang())), err, h('div', { class: 'acts full' }, go))); (amt || cnt || (k === 'ot' ? go : note)).focus(); if (k === 'ot') go.blur(); see();
   };
   const seal = s => sheet(w('seal'), [h('p', {}, w('sealW')), h('p', { class: 'pkcode' }, w('sealCode'), h('code', { dir: 'ltr' }, sealOf(r.book.head))), h('p', {}, w('sealTip')), h('p', { class: 'pkf' }, w('legal'))]);
   const newRate = s => { const b = rateBox(s.rates.at(-1)), err = h('p', { class: 'err', role: 'alert' }), d = sheet(w('rate'), [h('p', {}, w('rateW')), h('div', { class: 'fields' }, b.el), err, h('div', { class: 'acts' }, h('button', { type: 'button', class: 'main', onclick: async () => { const x = b.read(); if (!x) { err.textContent = w('rBad'); return; } if (await act('rate', 0, { ...x, from: dayAt(1) })) d.close(); } }, w('rate')))]); };
@@ -132,7 +133,7 @@ export async function book(id) {
 }
 const late = e => e.d?.day && e.d.k !== 'word' && e.d.k !== 'pay' ? Math.round((Date.parse(iso(new Date(e.at))) - Date.parse(e.d.day)) / 864e5) : 0;
 const today = () => iso(new Date()), iso = d => { const p = x => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
-const dayOf = s => new Intl.DateTimeFormat({ bn: 'bn-BD', en: 'en-GB', ar: 'ar-u-ca-gregory-nu-arab' }[lang()], { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(s));
+const dayOf = s => dmy(lang(), s, { tz: 'UTC' });
 export function parse(v) { const s = v.replace(/[০-৯]/g, c => c.charCodeAt(0) - 0x9e6).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 0x6f0).replace(/٫/g, '.').replace(/[,٬\s]/g, ''); const m = /^(\d{1,11})(?:\.(\d{1,2}))?$/.exec(s); if (!m) return 0; const n = +m[1] * 100 + +(m[2] || '').padEnd(2, '0'); return n > 0 && n <= R.MAX ? n : 0; }
 export const setup = x => { X = { ...X, ...x }; };
 export const card = () => { const n = waiting(); return n ? h('button', { type: 'button', class: 'kcard pkn1', onclick: open }, h('i', {}, icon('handshake')), h('span', {}, h('strong', {}, w('name')), h('p', {}, w('ans', num(n))))) : null; };

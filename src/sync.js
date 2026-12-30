@@ -97,8 +97,8 @@ async function applyRemote(it, redo = false) { // redo: একই সংস্�
 }
 
 async function pull() {
-  // অ্যাপ হালনাগাদের আগে অন্য ফোনে লেখা হিসাব: seq ততক্ষণে পেরিয়ে গেছে, তাই একবার শুধু হিসাবগুলো আনা (২: প্রতিষ্ঠান ও ধরন আসার পর আবার একবার, আগের অ্যাপ এ দুটি ফেলে দিয়েছিল)
-  for (let c = 0; acct.hs !== 2;) { const r = await api('pull?v=3&only=hisab&since=' + c); for (const it of r.items) await applyRemote(it, true); c = r.seq; if (!r.more) { acct.hs = 2; await saveAcct(); } }
+  // অ্যাপ হালনাগাদের আগে অন্য ফোনে লেখা হিসাব: seq ততক্ষণে পেরিয়ে গেছে, তাই একবার শুধু হিসাবগুলো আনা (২: প্রতিষ্ঠান ও ধরন আসার পর আবার একবার, আগের অ্যাপ এ দুটি ফেলে দিয়েছিল; ৩: কাগজ আসার পর)
+  for (let c = 0; acct.hs !== 3;) { const r = await api('pull?v=3&only=hisab&since=' + c); for (const it of r.items) await applyRemote(it, true); c = r.seq; if (!r.more) { acct.hs = 3; await saveAcct(); } }
   for (;;) {
     const r = await api('pull?v=3&since=' + acct.seq);
     if (r.items.length) news = true;
@@ -152,6 +152,16 @@ export async function fetchAsset(id, note) {
   if (!acct || none.has(id)) return null;
   try { const blob = await api('asset/' + id, null, { blob: 1 }), a = { id, note, blob, up: 1 }; if (await db.get('notes', note)) await db.put('assets', a); return a; } catch (e) { if (e.status === 404) none.add(id); return null; }
 }
+// হিসাবের কাগজ: লেনদেনের আগে ওঠে, যাতে অন্য ফোন খুঁজে পায়। অন্য ফোনেরটি নামে শুধু দেখতে চাইলে
+export async function fetchBill(id, note) { if (!acct) return null; try { const blob = await api('asset/' + id, null, { blob: 1 }), a = { id, note, blob, up: 1 }; await db.put('assets', a); return a; } catch { return null; } }
+const upped = new Set();
+async function bills() {
+  let full = false; for (const [note, b] of Object.entries(await db.get('kv', 'hisab') || {})) for (const l of Object.values(b.lines || {})) for (const { i } of l.f || []) {
+    if (upped.has(i)) continue; const a = await db.get('assets', i); if (!a) continue; if (a.up) { upped.add(i); continue; }
+    try { await api(`asset/${i}?note=${note}`, null, { method: 'POST', headers: { 'content-type': a.blob.type, 'x-app': '1' }, body: a.blob }); await db.put('assets', { ...a, up: 1 }); upped.add(i); } catch (e) { if (e.code === 'full' || e.code === 'big') full = true; else throw e; }
+  }
+  return full;
+}
 async function images() { const have = new Set(await db.keys('assets')); for (const n of await db.all('notes')) for (const id of n.assets || []) if (!have.has(id) && !none.has(id)) { await fetchAsset(id, n.id); if (!navigator.onLine) return; } }
 
 const lock = f => navigator.locks ? navigator.locks.request('qalam-sync', { ifAvailable: true }, l => l ? f() : null) : f();
@@ -161,8 +171,8 @@ export function sync() {
     try {
       const g = gen; news = false; again = false; await pull(); last = Date.now();
       if (!news && !again && clean === g && !(st === 'full' && last - fullAt > 300e3)) { set(st === 'full' ? 'full' : 'ok'); return; }
-      let full = await push(), n = 0; while (again && ++n < 6) { again = false; await pull(); full = await push(); }
-      const left = await pending(); set(full ? 'full' : left ? 'busy' : 'ok'); if (full) fullAt = Date.now(); if (!left || full) clean = g; else timer = setTimeout(sync, 3000);
+      const heavy = await bills(); let full = await push(), n = 0; while (again && ++n < 6) { again = false; await pull(); full = await push(); }
+      full ||= heavy; const left = await pending(); set(full ? 'full' : left ? 'busy' : 'ok'); if (full) fullAt = Date.now(); if (!left || full) clean = g; else timer = setTimeout(sync, 3000);
       images().catch(console.error);
     } catch (e) {
       if (e.code === 'wiped') { await db.wipe(); H.wiped(); return; }

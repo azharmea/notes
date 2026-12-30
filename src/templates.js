@@ -2,6 +2,7 @@
 // হিসাবের লাইনের শব্দ ("মোট আয়=", "নগদ দিলাম", "বাকি থাকল=") calc.js-এর তালিকার সাথে বাঁধা: বদলালে tests/unit.mjs চালান।
 import { h, icon, sheet, toast } from './ui.js';
 import { t, num } from './i18n.js';
+import { dmy } from './tarikh.js';
 
 export const LANGS = [['bn', 'বাংলা'], ['en', 'English'], ['ar', 'العربية']];
 const H = (...x) => ['h', x], P = (...x) => ['p', x], K = (...x) => ['k', x], I = (...x) => ['li', x], Q = (...x) => ['task', x]; // শিরোনাম, লাইন, মোটা লাইন, বিন্দু, টিক
@@ -83,7 +84,7 @@ export function build(T, l, day = new Date()) {
   }
   return { title: named(T.name[i], T.w, l, day), doc: { type: 'doc', content: out }, color: T.c, paper: T.p || 0, tpl: `${T.id}:${LANGS[i][0]}` };
 }
-export const named = (name, w, l, day = new Date()) => !w ? name : `${name}${l === 'ar' ? '،' : ','} ${new Intl.DateTimeFormat({ bn: 'bn-BD', ar: 'ar-SA-u-ca-gregory-nu-arab', en: 'en-GB' }[l], w === 'month' ? { month: 'long', year: 'numeric' } : { day: 'numeric', month: 'long' }).format(day)}`;
+export const named = (name, w, l, day = new Date()) => !w ? name : `${name}${l === 'ar' ? '،' : ','} ${w === 'month' ? new Intl.DateTimeFormat({ bn: 'bn-BD', ar: 'ar-SA-u-ca-gregory-nu-arab', en: 'en-GB' }[l], { month: 'long', year: 'numeric' }).format(day) : dmy(l, day)}`;
 
 // ফুল স্ক্রিন তালিকা। use({title, doc, color, paper, tpl}), mine: নিজের টেমপ্লেট (নোট), edit(id), drop(id)
 export function gallery(lang, { mine, use, edit, drop }) {

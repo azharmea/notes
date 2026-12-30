@@ -15,7 +15,7 @@ async function pushOne(env, u, room, it) {
   const id = okId(it.id), gone = it.gone ? 1 : 0; let data = gone ? null : JSON.stringify(it.data); if (!gone && (!it.data || typeof it.data !== 'object')) throw new Bad('input');
   const cur = await env.DB.prepare('SELECT rev,size,gone,file,data FROM items WHERE user=? AND kind=? AND id=?').bind(u.id, it.kind, id).first();
   if ((cur?.rev || 0) !== it.base) return { id, kind: it.kind, status: 'conflict', rev: cur?.rev || 0, gone: cur ? cur.gone : 1, data: cur && !cur.gone ? JSON.parse(await load(env, cur)) : null };
-  if (it.kind === 'hisab' && cur && !cur.gone && !gone && it.data.hisab?.k === 'p' && !it.data.hisab.tu) { const was = JSON.parse(await load(env, cur) || '{}').hisab, h = keep(it.data.hisab, was); if (h !== it.data.hisab) data = JSON.stringify({ ...it.data, hisab: h }); } // পুরনো অ্যাপ প্রতিষ্ঠান চেনে না
+  if (it.kind === 'hisab' && cur && !cur.gone && !gone && it.data.hisab) { const was = JSON.parse(await load(env, cur) || '{}').hisab, h = keep(it.data.hisab, was); if (h !== it.data.hisab) data = JSON.stringify({ ...it.data, hisab: h }); } // পুরনো অ্যাপ প্রতিষ্ঠান ও কাগজ চেনে না
   const size = gone ? 0 : bytes(data); if (size > MAX) return { id, kind: it.kind, status: 'big' };
   const grow = size - (cur?.size || 0); if (grow > 0 && grow > room.left) return { id, kind: it.kind, status: 'full' };
   const rev = it.base + 1; let file = null;
@@ -24,7 +24,7 @@ async function pushOne(env, u, room, it) {
   if (cur && secret) await drop(env, u.id, id); // গোপন বা মোছা নোটের প্রকাশিত পাতা আগে নামে, তারপর বাকি কাজ
   else if (cur && it.kind === 'note') await env.DB.prepare('UPDATE shares SET hidden=?1 WHERE user=?2 AND note=?3 AND hidden!=?1').bind(it.data.deleted ? 1 : 0, u.id, id).run(); // ট্র্যাশে গেলে আড়াল, ফিরলে আবার দেখা যায়
   if (gone && it.kind === 'hisab') await env.DB.prepare('DELETE FROM hlinks WHERE user=? AND book=? AND blocked=0').bind(u.id, id).run(); // খাতা চিরতরে মুছলে তার লিঙ্কও
-  const shots = secret ? (await env.DB.prepare('SELECT id FROM assets WHERE user=? AND note=?').bind(u.id, id).all()).results : [];
+  const shots = secret || gone && it.kind === 'hisab' ? (await env.DB.prepare('SELECT id FROM assets WHERE user=? AND note=?').bind(u.id, id).all()).results : [];
   const r = await env.DB.batch([
     env.DB.prepare('UPDATE users SET seq=seq+1 WHERE id=?').bind(u.id),
     env.DB.prepare('INSERT INTO items (user,kind,id,seq,rev,gone,data,file,size) SELECT ?1,?2,?3,(SELECT seq FROM users WHERE id=?1),?4,?5,?6,?7,?8 WHERE ?9 > 0 OR NOT EXISTS (SELECT 1 FROM items WHERE user=?1 AND kind=?2 AND id=?3) ON CONFLICT(user,kind,id) DO UPDATE SET seq=excluded.seq, rev=excluded.rev, gone=excluded.gone, data=excluded.data, file=excluded.file, size=excluded.size WHERE items.rev=?9').bind(u.id, it.kind, id, rev, gone, file ? null : data, file, size, it.base),
@@ -59,7 +59,7 @@ export const routes = {
     const more = take.length < heads.length; return { items, more, seq: take.length ? take.at(-1).seq : u.seq, top: u.seq };
   },
 };
-const TYPES = /^image\/(jpeg|png|webp|gif)$/;
+const TYPES = /^(image\/(jpeg|png|webp|gif)|application\/pdf)$/;
 export async function asset(env, req, id) {
   const u = await who(env, req), key = `u/${u.id}/a/${okId(id)}`;
   if (req.method === 'GET') {
@@ -70,8 +70,17 @@ export async function asset(env, req, id) {
   await limit(env, 'asset:' + u.id, 300, 300);
   if (+req.headers.get('content-length') > 12e6) throw new Bad('big', 413);
   const buf = await req.arrayBuffer(); if (!buf.byteLength || buf.byteLength > 12e6) throw new Bad('big', 413);
+  if (type === 'application/pdf' && !new TextDecoder('latin1').decode(buf.slice(0, 1024)).includes('%PDF-')) throw new Bad('input');
   if (await env.DB.prepare('SELECT 1 FROM assets WHERE user=? AND id=?').bind(u.id, id).first()) return {};
   if (u.used + buf.byteLength > quota(u, await settings(env))) throw new Bad('full', 413);
   await env.FILES.put(key, buf); await env.DB.prepare('INSERT OR IGNORE INTO assets (user,id,note,type,size) VALUES (?,?,?,?,?)').bind(u.id, id, note, type, buf.byteLength).run();
   return {};
+}
+// রাতে: যে কাগজ কোনো লেনদেনে আর নেই এবং ওঠার ৩০ দিন পেরিয়েছে, তা মোছে, যাতে জায়গা আটকে না থাকে। একজনের কাগজ তার সব খাতা মিলিয়ে দেখা হয়
+export async function sweep(env) {
+  const list = (await env.DB.prepare("SELECT a.user, a.id FROM assets a JOIN items i ON i.user=a.user AND i.kind='hisab' AND i.id=a.note").all()).results, by = new Map(); for (const a of list) (by.get(a.user) || by.set(a.user, []).get(a.user)).push(a.id);
+  for (const [user, ids] of by) {
+    const used = new Set(); let sure = true; for (const r of (await env.DB.prepare("SELECT data,file FROM items WHERE user=? AND kind='hisab' AND gone=0").bind(user).all()).results) { const d = await load(env, r); if (!d) { sure = false; break; } for (const l of Object.values(JSON.parse(d).hisab?.lines || {})) for (const f of l.f || []) used.add(f.i); }
+    if (sure) for (const id of ids) if (!used.has(id)) { const k = `u/${user}/a/${id}`, o = await env.FILES.head(k); if (o && Date.now() - +o.uploaded < 30 * 864e5) continue; await env.FILES.delete(k); await env.DB.prepare('DELETE FROM assets WHERE user=? AND id=?').bind(user, id).run(); }
+  }
 }

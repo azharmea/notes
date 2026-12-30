@@ -1,5 +1,6 @@
 // notes.ilmchat.com/statement?id=<লিঙ্ক>: যাঁর হিসাব তিনি লগইন ছাড়াই PDF নামান। শুধু এই ছোট পাতা, পুরো অ্যাপ নামে না
 import { say } from './hisab-words.js';
+import { dateBox } from './tarikh.js';
 import * as R from './hisab-rules.js';
 import { span, statement, fileName } from './bibrito.js';
 const m = document.getElementById('m'), id = new URLSearchParams(location.search).get('id') || '';
@@ -10,7 +11,7 @@ const GONE = { bn: 'হিসাবটি পাওয়া গেল না।
   if (!d) return m.replaceChildren(...Object.values(GONE).map(s => h('p', { dir: 'auto' }, s)));
   const l = d.lang, w = (k, a, b) => say(l, k, a, b), book = { lines: Object.fromEntries(d.lines.map((x, i) => [String(i).padStart(6, '0'), x])) }, end = R.balance(book); let per = 'all', url = '';
   document.documentElement.lang = l; document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr'; document.title = `${w('stT')}: ${d.who}`;
-  const T = span('now')[1], a = h('input', { type: 'date', max: T, value: span('now')[0] }), z = h('input', { type: 'date', max: T, value: T }), own = h('div', { class: 'own', hidden: true }, h('label', {}, w('sFrom'), a), h('label', {}, w('sTo'), z)), tell = h('p', { class: 'say', role: 'status' });
+  const T = span('now')[1], a = h('input', { type: 'date', max: T, value: span('now')[0] }), z = h('input', { type: 'date', max: T, value: T }), own = h('div', { class: 'own', hidden: true }, h('label', {}, w('sFrom'), dateBox(a, l)), h('label', {}, w('sTo'), dateBox(z, l))), tell = h('p', { class: 'say', role: 'status' });
   const ch = h('div', { class: 'ch', role: 'group', 'aria-label': w('stPer') }, ...['all', 'now', 'last', 'own'].map(k => h('button', { type: 'button', 'data-v': k, 'aria-pressed': String(k === per), onclick: e => { per = k; own.hidden = k !== 'own'; tell.replaceChildren(); for (const b of ch.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } }, w('s_' + k))));
   const go = h('button', { type: 'button', class: 'go', onclick: async () => {
     const [from, to] = per === 'own' ? [a.value, z.value] : span(per); if (per === 'own' && !(R.okDay(from) && R.okDay(to) && from <= to)) return tell.replaceChildren(w('sBad')); go.disabled = true; tell.replaceChildren(w('sBusy'));

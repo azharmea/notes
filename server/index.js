@@ -1,7 +1,7 @@
 // দরজা: /api/* এখানে আসে, বাকি সব অ্যাপের ফাইল
 import { Bad, json } from './util.js';
 import { routes as auth } from './auth.js';
-import { routes as sync, asset } from './sync.js';
+import { routes as sync, asset, sweep } from './sync.js';
 import { routes as pay } from './pay.js';
 import { routes as share, view, READER, lost } from './share.js';
 import { routes as paka } from './paka.js';
@@ -62,6 +62,6 @@ export default {
   async scheduled(e, env) { // প্রতি ১০ মিনিটে ইলমের বাক্সের ঘড়ি; রাত ১:১৭-তে (UTC) রোজকার পরিষ্কার ও ব্যাকআপ। একটিই ঘড়ি, কারণ ফ্রি প্ল্যানে ঘড়ির সংখ্যা সীমিত
     const now = Date.now(), at = new Date(e.scheduledTime || now); await tick(env).catch(x => console.error('ilm', x.stack || x.message)); if (e.cron !== '17 1 * * *' && !(at.getUTCHours() === 1 && at.getUTCMinutes() === 17)) return;
     await env.DB.batch([env.DB.prepare('DELETE FROM limits WHERE until<?').bind(now), env.DB.prepare('DELETE FROM codes WHERE expires<?').bind(now), env.DB.prepare('DELETE FROM sessions WHERE seen<?').bind(now - 400 * 864e5)]);
-    await nightly(env); await remind(env).catch(e => console.error('remind', e.message)); await weekly(env); await tafsirs(env);
+    await nightly(env); await sweep(env).catch(e => console.error('sweep', e.message)); await remind(env).catch(e => console.error('remind', e.message)); await weekly(env); await tafsirs(env);
   },
 };

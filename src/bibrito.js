@@ -16,18 +16,18 @@ const p2 = n => String(n).padStart(2, '0'), iso = d => `${d.getFullYear()}-${p2(
 export const span = (k, d = new Date()) => k === 'now' ? [iso(new Date(d.getFullYear(), d.getMonth(), 1)), iso(d)] : k === 'last' ? [iso(new Date(d.getFullYear(), d.getMonth() - 1, 1)), iso(new Date(d.getFullYear(), d.getMonth(), 0))] : ['', ''];
 // সময়ের ভেতরের লেখা, আগের জের আর যোগফল। আগের জের + দেওয়া − পাওয়া = শেষ জের, সবসময়
 export function slice(b, from = '', to = '') { const all = R.running(b), rows = all.filter(l => (!from || l.day >= from) && (!to || l.day <= to)), open = from ? all.filter(l => l.day < from).reduce((n, l) => n + l.d * l.a, 0) : 0, gave = rows.reduce((n, l) => n + (l.d > 0 ? l.a : 0), 0), got = rows.reduce((n, l) => n + (l.d < 0 ? l.a : 0), 0); return { rows, open, gave, got, end: open + gave - got }; }
-export const fileName = (lang, name) => `${say(lang, 'stT')} - ${name} - ${iso(new Date())}`;
+export const fileName = (lang, name) => `${say(lang, 'stT')} - ${name} - ${iso(new Date()).split('-').reverse().join('-')}`;
 export async function statement({ lang, who, name, cur, book, from = '', to = '', step }) {
   const t = (k, a, c) => say(lang, k, a, c), day = (d, o) => R.dayText(lang, d, o), n = v => R.money(lang, v, '').trim(), sg = v => (v < 0 ? '−' : '') + n(v), m = v => (v < 0 ? '− ' : '') + R.money(lang, v, cur), S = slice(book, from, to), first = R.list(book)[0]?.day;
-  const short = { month: 'short' }, per = from && to ? `${day(from)} – ${day(to)}` : first ? `${day(first)} – ${day(to || iso(new Date()))}` : t('stAll'), box = (k, v, c) => el('div', c, el('small', '', t(k)), el('b', '', m(v)));
+  const per = from && to ? `${day(from)} – ${day(to)}` : first ? `${day(first)} – ${day(to || iso(new Date()))}` : t('stAll'), box = (k, v, c) => el('div', c, el('small', '', t(k)), el('b', '', m(v)));
   const line = (c, ...x) => el('div', c, ...x.map(v => v instanceof Node ? v : el('span', '', v ?? ''))), what = l => { const p = auto('p', l.n || t(l.d > 0 ? 'stGave' : 'stGot')); if (l.e) p.append(` (${t('edited')})`); return p; };
   const root = el('div', 'pdfdoc',
     el('div', 'sh', auto('h1', who), el('div', '', el('b', '', t('stT')), el('small', '', per))),
     el('div', 'sp', el('div', '', el('small', '', t('stFor')), auto('strong', name)), el('div', '', el('small', '', t('fCur')), el('strong', '', cur))),
     el('div', 'ss', box('stOpen', S.open), box('stGave', S.gave), box('stGot', S.got), box('stEnd', S.end, 'z')),
     line('pt', t('day'), t('what'), t('stGave'), t('stGot'), t('stBal')),
-    S.open ? line('pr o', from ? day(from, short) : '', t('stOpen'), '', '', sg(S.open)) : null,
-    ...S.rows.map(l => line('pr', day(l.day, short), what(l), l.d > 0 ? n(l.a) : '', l.d < 0 ? n(l.a) : '', sg(l.run))),
+    S.open ? line('pr o', from ? day(from) : '', t('stOpen'), '', '', sg(S.open)) : null,
+    ...S.rows.map(l => line('pr', day(l.day), what(l), l.d > 0 ? n(l.a) : '', l.d < 0 ? n(l.a) : '', sg(l.run))),
     S.rows.length ? null : line('pr', '', t('stNone'), '', '', ''),
     line('pr t', '', t('stEnd'), n(S.gave), n(S.got), sg(S.end)),
     el('p', 'sx', S.end ? `${t('pubOwe', iso_(S.end > 0 ? who : name), iso_(S.end > 0 ? name : who))}: ${iso_(R.money(lang, S.end, cur))}` : t('even')),

@@ -8,6 +8,7 @@ import { load } from './sync.js';
 import { page as paka } from './paka.js';
 import { page as hisab } from './hisab.js';
 import { esc, dirOf, plain, images, render, citeText } from './html.js';
+import { dmy } from '../src/tarikh.js';
 
 const LANGS = ['bn', 'en', 'ar'], NEW_A_DAY = 20, MAX = 1000, BIG = 2e6;
 const stampOf = d => sha(JSON.stringify([d.title, d.doc]));
@@ -89,7 +90,7 @@ const T = {
   en: { hear: 'Listen to the verse', app: 'Ilm Daftar', tag: 'Notebook for learning', src: 'Sources', vol: 'vol.', page: 'p.', none: 'Untitled', more: 'More from this writer', own: 'Start your own notebook', ownWhy: 'Notes in Bangla, Arabic and English, with book sources.', rep: 'Report this page', repT: 'What is wrong?', repW: 'Tell us briefly (optional)', repGo: 'Send report', repOk: 'Report received. We will look into it.', back: 'Back to the page', slow: 'Too many reports. Try again in an hour.', gone: 'Page not found', goneWhy: 'The link is wrong, or the writer took the page down.', empty: 'Nothing published yet.', r: { fake: 'Scam or harmful link', false: 'Fabricated hadith or false quotation', abuse: 'Abuse, backbiting or indecency', copy: 'Uses someone else’s writing or name', other: 'Something else' } },
   ar: { hear: 'استمع إلى الآية', app: 'دفتر العلم', tag: 'دفتر ملاحظات العلم', src: 'المصادر', vol: 'ج', page: 'ص', none: 'بلا عنوان', more: 'المزيد من الكاتب', own: 'ابدأ دفترك', ownWhy: 'ملاحظات بالعربية والبنغالية والإنجليزية مع مصادر الكتب.', rep: 'الإبلاغ عن هذه الصفحة', repT: 'ما المشكلة؟', repW: 'اشرح باختصار (اختياري)', repGo: 'إرسال البلاغ', repOk: 'وصل البلاغ وسننظر فيه إن شاء الله.', back: 'العودة إلى الصفحة', slow: 'بلاغات كثيرة. حاول بعد ساعة.', gone: 'الصفحة غير موجودة', goneWhy: 'الرابط خاطئ أو أن الكاتب أزال الصفحة.', empty: 'لم يُنشر شيء بعد.', r: { fake: 'احتيال أو رابط ضار', false: 'حديث موضوع أو نقل غير صحيح', abuse: 'إساءة أو غيبة أو فحش', copy: 'استعمال كتابة غيره أو اسمه', other: 'أمر آخر' } },
 };
-const LOC = { bn: 'bn-BD', en: 'en-GB', ar: 'ar-EG' }, numOf = l => n => new Intl.NumberFormat(LOC[l]).format(n), dateOf = (l, ts) => new Intl.DateTimeFormat(LOC[l], { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Riyadh' }).format(ts);
+const LOC = { bn: 'bn-BD', en: 'en-GB', ar: 'ar-EG' }, numOf = l => n => new Intl.NumberFormat(LOC[l]).format(n), dateOf = (l, ts) => dmy(l, ts, { tz: 'Asia/Riyadh' });
 const HEAD = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=()', 'content-security-policy': "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; media-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" };
 const d_ = s => { const d = dirOf(s); return d ? ` dir="${d}"` : ''; };
 const go = (to, status = 302) => new Response(null, { status, headers: { location: to, 'cache-control': 'no-cache', 'referrer-policy': 'no-referrer' } });

@@ -11,6 +11,7 @@ import { zoneOf, landName, lands, keepZone } from './zone.js';
 import { told } from './dak.js';
 import * as R from '../src/paka-rules.js';
 import { say, dur } from '../src/paka-words.js';
+import { dmy } from '../src/tarikh.js';
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', code = n => Array.from({ length: n }, () => ABC[randomInt(ABC.length)]).join('');
 const CUR = /^[^\s\d<>"'&]{1,6}$/u, KEY = /^[\w-]{16,64}$/, BOOKS = 300, LINES = 5000, DAY = 864e5;
 const key = v => { if (typeof v !== 'string' || !KEY.test(v)) throw new Bad('input'); return v; };
@@ -102,7 +103,7 @@ export async function forget(env, user) {
 const LOC = { bn: 'bn-BD', en: 'en-GB', ar: 'ar-u-ca-gregory-nu-arab' }, dir = s => { const d = dirOf(s); return d ? ` dir="${d}"` : ''; };
 export async function page(env, link, req) {
   const p = await env.DB.prepare('SELECT id FROM paka WHERE link=? AND blocked=0 AND pub=1').bind(link).first(); if (!p) return lost(env);
-  const Z = zoneOf(req), { book, st: s } = await load(env, p.id), l = book.lang, t = (k, a, b) => esc(say(l, k, a, b)), nm = x => s.names[x], when = (ts, short) => new Intl.DateTimeFormat(LOC[l], { day: 'numeric', month: 'long', year: 'numeric', ...(!short && { hour: 'numeric', minute: '2-digit' }), timeZone: short === 'day' ? 'UTC' : Z.tz }).format(ts), time = ts => `<time datetime="${new Date(ts).toISOString()}">${when(ts)}</time>`;
+  const Z = zoneOf(req), { book, st: s } = await load(env, p.id), l = book.lang, t = (k, a, b) => esc(say(l, k, a, b)), nm = x => s.names[x], when = (ts, short) => dmy(l, ts, { tz: short === 'day' ? 'UTC' : Z.tz }) + (short ? '' : ', ' + new Intl.DateTimeFormat(LOC[l], { hour: 'numeric', minute: '2-digit', timeZone: Z.tz }).format(ts)), time = ts => `<time datetime="${new Date(ts).toISOString()}">${when(ts)}</time>`;
   const money = v => esc(book.cur + ' ' + new Intl.NumberFormat(LOC[l], { minimumFractionDigits: v % 100 ? 2 : 0 }).format(Math.abs(v) / 100)), bal = R.balance(s), wait = s.list.filter(R.open).length;
   const chip = (k, c) => `<span class="ch ${c}">${t(k)}</span>`, body = (d, e) => !d ? '' : d.k ? work(d, e) : `${d.dir ? `<strong class="am">${money(d.amt)}</strong><p class="wh">${d.dir === 'ab' ? t('sGave', nm('a'), nm('b')) : t('sGave', nm('b'), nm('a'))}</p>` : ''}${d.note ? `<p class="nt"${dir(d.note)}>${esc(d.note)}</p>` : ''}${d.day ? `<p class="dt">${t('happened')}: ${when(Date.parse(d.day), 'day')}</p>` : ''}`;
   const nf = v => new Intl.NumberFormat(LOC[l]).format(v), clock = v => new Intl.DateTimeFormat(LOC[l], { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(Date.parse('2026-01-01T' + v + ':00Z')), mon = m => new Intl.DateTimeFormat(LOC[l], { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(m + '-01')), tk = v => new Intl.NumberFormat(LOC[l], { minimumFractionDigits: v % 100 ? 2 : 0 }).format(v / 100), staff = s.type === 'staff';

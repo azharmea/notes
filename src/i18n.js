@@ -1,4 +1,5 @@
 // তিন ভাষার লেখা: [বাংলা, English, العربية]
+import { dmy } from './tarikh.js';
 const T = {
  nmz:['নামাজের সময়','Prayer times','مواقيت الصلاة'],
  fajr:['ফজর','Fajr','الفجر'],
@@ -162,10 +163,10 @@ export function when(ts, full) {
   if (!full && gap === 0) return time;
   if (gap === 0) return t('today') + ', ' + time;
   if (gap === 1) return t('yesterday') + (full ? ', ' + time : '');
-  const date = new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', ...(d.getFullYear() !== n.getFullYear() && { year: 'numeric' }) }).format(d);
+  const date = dmy(lang(), d);
   return full ? date + ', ' + time : date;
 }
-export const dayName = short => new Intl.DateTimeFormat(loc, { weekday: 'long', day: 'numeric', month: 'long', ...(!short && { year: 'numeric' }) }).format(new Date());
+export const dayName = () => dmy(lang(), new Date(), { wk: 1 });
 export function period(ts) {
   const d = new Date(ts), n = new Date(), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), gap = Math.round((day(n) - day(d)) / 864e5);
   return gap <= 0 ? t('today') : gap === 1 ? t('yesterday') : gap < 7 ? t('week') : new Intl.DateTimeFormat(loc, { month: 'long', year: 'numeric' }).format(d);

@@ -5,6 +5,7 @@ import * as Reader from './reader.js';
 import { digest, dirOf, mapImages, assetBlob } from './editor.js';
 import { t, num, lang, when } from './i18n.js';
 import { h, icon, sheet, ask, toast } from './ui.js';
+import { dmy, dateBox } from './tarikh.js';
 export const LINK = /\/?ilm-(\d{1,9})\/?$/;
 let go = { keep: async () => {}, note: async () => {}, write: async () => {}, mark: async () => {} };
 export const setup = x => { go = { ...go, ...x }; };
@@ -18,7 +19,7 @@ async function pull(path) {
 export const list = before => before ? fetch('/api/ilm?before=' + before).then(r => r.ok ? r.json() : Promise.reject(new Error('net'))) : pull('ilm');
 export const seen = () => { try { return JSON.parse(localStorage.getItem('ilm-read') || '[]'); } catch { return []; } };
 const read = id => { try { localStorage.setItem('ilm-read', JSON.stringify([...new Set([...seen(), id])].slice(-2000))); } catch {} };
-const mins = n => t('ilMins').replace('#', num(n)), day = at => new Intl.DateTimeFormat({ bn: 'bn-BD', en: 'en-GB', ar: 'ar-u-ca-gregory-nu-arab' }[lang()], { day: 'numeric', month: 'long', year: 'numeric' }).format(at);
+const mins = n => t('ilMins').replace('#', num(n)), day = at => dmy(lang(), at);
 // শব্দ গুনে আন্দাজ: মিনিটে ১৪০ শব্দ, ধীরে পড়ার হিসাবে
 export const long = text => Math.max(1, Math.round(text.split(/\s+/).filter(Boolean).length / 140));
 export const url = id => `${location.protocol === 'https:' ? location.origin : 'https://notes.ilmchat.com'}/ilm-${id}`;
@@ -55,7 +56,7 @@ export async function send(note, { title, doc }) {
   const id = Number.isInteger(note.ilm) ? note.ilm : null; let was = null; if (id) try { was = await api('admin/ilm/one?id=' + id); } catch (e) { if (e.code !== 'none') return toast(why(e), null, null, 8000); }
   const sent = was?.st === 'sent', len = long(c.text), err = h('p', { class: 'err', role: 'alert' }), st = h('p', { class: 'sy', role: 'status' }), n = h('small', {}), pb = h('span', { dir: 'auto' });
   const ex = h('textarea', { id: 'il-ex', rows: '3', maxlength: '200', dir: 'auto', oninput: () => { n.textContent = `${num(ex.value.length)}/${num(200)}`; pb.textContent = ex.value; err.textContent = ''; } }); ex.value = was?.x || lead(doc);
-  const time = h('input', { id: 'il-due', type: 'datetime-local', min: local(Date.now() + 6e5), value: local(was?.due || new Date(Date.now() + 864e5).setHours(6, 0, 0, 0)) }), box = h('label', { class: 'full', hidden: !was?.due }, h('span', {}, 'কখন যাবে (আপনার ফোনের সময়)'), time); let late = !!was?.due;
+  const time = h('input', { id: 'il-due', type: 'datetime-local', min: local(Date.now() + 6e5), value: local(was?.due || new Date(Date.now() + 864e5).setHours(6, 0, 0, 0)) }), box = h('label', { class: 'full', hidden: !was?.due }, h('span', {}, 'কখন যাবে (আপনার ফোনের সময়)'), dateBox(time, lang())); let late = !!was?.due;
   const pick = h('div', { class: 'seg', role: 'group', 'aria-label': 'কখন' }, [['এখনই', false], ['সময় বেঁধে', true]].map(([l, v]) => h('button', { type: 'button', 'aria-pressed': String(v === late), onclick: e => { late = v; box.hidden = !v; for (const b of pick.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); go_.lastChild.textContent = label(); } }, l)));
   const label = () => sent ? 'সংশোধন প্রকাশ করো' : late ? 'সময় বেঁধে রাখো' : 'সবাইকে পাঠাও';
   const go_ = h('button', { type: 'button', class: 'main', id: 'il-go', onclick: async () => {

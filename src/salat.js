@@ -4,6 +4,7 @@ import { CITIES } from './cities.js';
 import { t, num as fmt } from './i18n.js';
 import { h, icon, sheet, toast } from './ui.js';
 import * as N from './native.js';
+import { dmy } from './tarikh.js';
 
 export const KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 export const METHODS = ['UmmAlQura', 'Karachi', 'Egyptian', 'MuslimWorldLeague', 'Dubai', 'Kuwait', 'Qatar', 'Singapore', 'Turkey', 'NorthAmerica'];
@@ -71,7 +72,7 @@ export function open() {
     const pl = place(), now = new Date(), d = plus(dayIn(now, pl.z), day), x = times(d, pl), n = next(now, pl), c = pl.c || zoneCountry(pl.z), who = pl.n ? pl.n[li()] : t('myPlace');
     const nav = (dir, l) => h('button', { type: 'button', class: 'ib' + (dir < 0 ? '' : ' fwd'), 'aria-label': l, title: l, onclick: () => { day += dir; paint(); } }, icon('back'));
     const row = k => { const i = KEYS.indexOf(k), nx = n.k === k && +n.day === +d; return h('li', { class: nx ? 'nx' : null }, h('span', {}, label(k, d), nx ? h('small', {}, left(n.at - now) + ' ' + t('leftS')) : null), h('b', {}, clock(x[k], pl.z)), P.notify && i >= 0 ? h('button', { type: 'button', class: 'bell', 'aria-pressed': String(P.on[i]), 'aria-label': `${t(k)}: ${t('nmzNote')}`, onclick: () => { P.on[i] = !P.on[i]; keep(); paint(); } }, icon(P.on[i] ? 'bell' : 'belloff')) : null); };
-    box.replaceChildren(h('div', { class: 'nday' }, nav(-1, t('dayBack')), h('div', {}, h('strong', {}, hijriText(d, c)), h('span', {}, new Intl.DateTimeFormat({ bn: 'bn-BD', ar: 'ar-SA-u-ca-gregory', en: 'en-GB' }[document.documentElement.lang], { weekday: 'long', day: 'numeric', month: 'long' }).format(d))), nav(1, t('dayNext'))),
+    box.replaceChildren(h('div', { class: 'nday' }, nav(-1, t('dayBack')), h('div', {}, h('strong', {}, hijriText(d, c)), h('span', {}, dmy(document.documentElement.lang, d, { wk: 1 }))), nav(1, t('dayNext'))),
       h('button', { type: 'button', class: 'nplace', onclick: pick }, icon('pinmap'), h('span', {}, who, pl.guess ? h('small', {}, t('guess')) : null), h('em', {}, t('cityCh'))),
       h('ul', { class: 'ntab' }, ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'].map(row)), bells(), tune(paint, c));
   };

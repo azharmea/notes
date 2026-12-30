@@ -5,6 +5,7 @@ import { api, account } from './sync.js';
 import { t, num, lang, when } from './i18n.js';
 import { h, icon, btn, sheet, toast } from './ui.js';
 import * as Ilm from './ilm.js';
+import { dmy } from './tarikh.js';
 const C = { on: null, seen: 0, opens: 0, no: false, first: false, sub: 0, dak: null }; let list = [], draw = () => {}, last = 0, mine = { me: null, rung: 0, list: [] }, go = { book() {}, login() {} };
 const web = () => !N.app && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const can = () => N.app ? typeof N.app.news === 'function' : web();
@@ -52,7 +53,7 @@ export function ring() { const b = document.getElementById('bell'); if (!b) retu
 export const button = () => { const b = btn('bell', t('bell'), () => open(), { class: 'ib bellb', id: 'bell' }); b.append(h('b')); setTimeout(ring); return b; };
 export async function pulse() { const me = account()?.id; if (!me) return ring(); try { const r = await api('dak/box?lang=' + lang()); mine = { me, rung: r.rung, list: r.list }; await db.put('kv', mine, 'dakbox'); } catch (e) { if (e.code !== 'offline') console.error(e); } ring(); }
 const FACE = { ilm: ['ilm', 'i'], news: ['megaphone', 'n'], msg: ['mail', 'n'], word: ['mail', 'n'], ot: ['clock', 'n'], del: ['truck', 'n'], pay: ['wallet', 'n'], money: ['wallet', 'n'], fix: ['pencil', 'n'], rate: ['calc', 'n'], join: ['users', 'g'], ok: ['tick', 'g'], oks: ['tick', 'g'], month_ok: ['tick', 'g'], close_ok: ['tick', 'g'], wipe_ok: ['tick', 'g'], no: ['x', 'r'], month_no: ['x', 'r'], close_no: ['x', 'r'], wipe_no: ['x', 'r'], month_ask: ['calendar', 'a'], close_ask: ['lock', 'a'], wipe_ask: ['trash', 'a'] };
-const dayOf = at => { const d = new Date(at), n = new Date(), gap = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); return gap <= 0 ? t('today') : gap === 1 ? t('yesterday') : new Intl.DateTimeFormat({ bn: 'bn-BD', en: 'en-GB', ar: 'ar-u-ca-gregory-nu-arab' }[lang()], { day: 'numeric', month: 'long', ...(d.getFullYear() !== n.getFullYear() && { year: 'numeric' }) }).format(d); };
+const dayOf = at => { const d = new Date(at), n = new Date(), gap = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); return gap <= 0 ? t('today') : gap === 1 ? t('yesterday') : dmy(lang(), d); };
 const clock = at => new Intl.DateTimeFormat({ bn: 'bn-BD', en: 'en-GB', ar: 'ar-u-nu-arab' }[lang()], { hour: 'numeric', minute: '2-digit', hour12: true }).format(at);
 export function open(at) {
   let tab = at === 'ilm' ? 'ilm' : 'all', news = list, path = null, more = false; const was = { news: C.seen, mine: own().rung }, box = h('div', { class: 'ghlist' }), seg = h('div', { class: 'seg ghseg', role: 'group' }), top_ = h('div', {}), on = () => account()?.id;

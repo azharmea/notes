@@ -132,7 +132,7 @@ export async function readBackup(text) {
     else if (n.updated < cur.updated && !n.enc === !cur.enc) versions.push(db.versionOf(n));
   }
   for (const v of b.versions || []) if (v && !skip.has(v.note)) try { versions.push({ id: str(v.id, 64), note: str(v.note, 64), at: +v.at || 0, title: str(v.title), doc: v.enc ? null : PMNode.fromJSON(schema, v.doc).toJSON(), enc: sealed(v.enc), size: v.size | 0 }); } catch {}
-  const assets = (b.assets || []).filter(a => a && !skip.has(a.note) && /^image\/(jpeg|png|webp|gif)$/.test(a.type)).map(a => ({ id: str(a.id, 64), note: str(a.note, 64), blob: new Blob([unb64(a.data)], { type: a.type }) }));
+  const assets = (b.assets || []).filter(a => a && !skip.has(a.note) && /^(image\/(jpeg|png|webp|gif)|application\/pdf)$/.test(a.type)).map(a => ({ id: str(a.id, 64), note: str(a.note, 64), blob: new Blob([unb64(a.data)], { type: a.type }) }));
   const folders = (b.folders || []).filter(f => f?.id).map(f => ({ id: str(f.id, 64), name: str(f.name, 80), order: +f.order || 0, rev: (f.rev | 0) + 1 }));
   await db.bulk({ notes, versions, assets, folders });
   if (!vault && b.vault?.pw && b.vault?.rc) await db.put('kv', b.vault, 'vault');
