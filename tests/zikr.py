@@ -1,5 +1,5 @@
 # যিক্‌রের পাতা (notes.ilmchat.com/zikr) ও অ্যাপের ভেতরের একই পাতা। tests/dev.sh চলা অবস্থায়
-import re,sys,json,subprocess
+import re,sys,json,subprocess,time
 from playwright.sync_api import sync_playwright
 V='http://localhost:8788'; bad=[]; errs=[]
 def ok(c,m):
@@ -36,7 +36,9 @@ with sync_playwright() as p:
     k,q=dev(None); rg=[]; q.on('request',lambda r:rg.append(r.headers.get('range')) if '/api/zikr/' in r.url else None); q.add_init_script("const p=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){window.AU=this;return p.call(this)}")
     q.goto(V+'/zikr#m-13'); q.wait_for_selector('.ply'); q.click('.ply'); seen=set(); t0=[]
     for _ in range(145):
-        q.wait_for_timeout(100); x=q.evaluate('[AU.currentTime,AU.paused]'); t0.append(x); seen|=set(q.locator('.w.on').evaluate_all('x=>x.map(e=>+e.dataset.i)'))
+        q.wait_for_timeout(100); x=q.evaluate("[AU.currentTime,AU.paused,document.querySelector('#zikr').shadowRoot.querySelector('.sec b').textContent]")
+        if x[2]!='১৩/১৮': break
+        t0.append(x); seen|=set(q.locator('.w.on').evaluate_all('x=>x.map(e=>+e.dataset.i)'))
         if x[1] and x[0]>460 and q.inner_text('.ply').strip()=='শুনুন': break
     v=[x[0] for x in t0 if x[0]>1]; ok(v and 456<=v[0]<458.5 and 467<=v[-1]<467.6,'রদ্বীতু: শুরু ও শেষ ঠিক %.2f-%.2f'%(v[0],v[-1])); ok(seen==set(range(7)),'সাতটি শব্দই রঙিন হয় '+str(seen)); r_=q.request.get(V+'/api/zikr/hisn-027.mp3',headers={'Range':'bytes=3000000-3000099'}); ok(rg[0]=='bytes=0-' and r_.status==206 and r_.headers['content-range']=='bytes 3000000-3000099/5235926' and len(r_.body())==100,'পুরো ফাইলের অপেক্ষা নয়, টুকরো করে আসে')
     for _ in range(50):
@@ -54,7 +56,7 @@ with sync_playwright() as p:
         for i in range(1,n+1):
             r=g.evaluate("()=>{const s="+SH+",q=x=>s.querySelector(x).getBoundingClientRect();return [q('.mn').bottom,q('.bar').top,parseFloat(getComputedStyle(s.querySelector('.ar p:last-child')).fontSize),s.querySelector('h2').textContent]}"); mn.append(r[2])
             if r[0]>r[1]+15: miss.append((k,i,r[3],round(r[0]-r[1])))
-            if i<n: g.click('.nx'); g.wait_for_timeout(40)
+            if i<n: g.keyboard.press('ArrowRight'); g.wait_for_timeout(40)
     print('এক পাতায় ধরেনি',miss); ok(len(miss)<=2 and min(mn)>=23,'আরবি ও পুরো অর্থ এক পাতায়, হরফ অন্তত ২৩ '+str((len(miss),min(mn),max(mn))))
     g.goto(V+'/zikr#m-5'); g.reload(); g.wait_for_selector('.zk'); g.wait_for_timeout(300); FF=lambda:float(g.evaluate(SH+".querySelector('.ar').style.getPropertyValue('--f')")[:-2]); f0=FF(); g.click('.aa'); g.click('.lk .seg >> nth=0 >> button >> nth=3'); f1=FF(); ok(f1>f0,'Aa থেকে লেখা সঙ্গে সঙ্গে বড় %s %s'%(f0,f1)); g.click('.lk .seg >> nth=0 >> button >> nth=1')
     for t in ('light','kagoj','sobuj','rat','dark'):
@@ -64,6 +66,23 @@ with sync_playwright() as p:
     c,g=dev(None,393,800)
     for i in (1,2,5,6,10,13,15): g.goto(V+f'/zikr#m-{i}'); g.reload(); g.wait_for_selector('.zk'); g.wait_for_timeout(350); g.screenshot(path=f'/tmp/s/zp{i}.png')
     g.click('.seg button >> nth=1'); g.wait_for_timeout(200); g.screenshot(path='/tmp/s/zpw.png'); g.click('.aa'); g.wait_for_timeout(300); g.screenshot(path='/tmp/s/zpa.png'); c.close()
+    # ডানে-বামে টানা, আর একটানা আওয়াজ
+    c,g=dev(None); cdp=c.new_cdp_session(g); g.goto(V+'/zikr#m-1'); g.wait_for_selector('.zk'); ok('বাঁ দিকে টানুন' in T('.tst'),'প্রথমবার একবার বলে দেয়'); ok(g.evaluate("(()=>{const s=document.querySelector('#zikr').shadowRoot;return [...s.querySelectorAll('.nb')].every(b=>b.getBoundingClientRect().width<=1)&&s.querySelector('.cnt').getBoundingClientRect().width>70})()"),'ফোনে নিচে শুধু গোনার বোতাম')
+    def drag(x0,x1,y0=400,y1=400,slow=12):
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x0,'y':y0}]})
+        for q_ in range(1,slow+1): cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x0+(x1-x0)*q_/slow,'y':y0+(y1-y0)*q_/slow}]}); g.wait_for_timeout(16)
+        if drag.shot: g.screenshot(path='/tmp/s/z-drag.png'); drag.shot=False
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]}); g.wait_for_timeout(520)
+    drag.shot=True; drag(320,80); ok(T('.sec b')=='২/১৮','বাঁ দিকে টানলে পরেরটি'); drag(80,320); ok(T('.sec b')=='১/১৮','ডান দিকে টানলে আগেরটি'); drag(80,320); ok(T('.sec b')=='১/১৮' and g.evaluate("document.querySelector('#zikr').shadowRoot.querySelector('main').style.transform")=='','প্রথমটিতে আগে কিছু নেই, পাতা জায়গায় ফেরে'); drag(220,180,slow=30); ok(T('.sec b')=='১/১৮','অল্প টানলে বদলায় না'); drag(200,170,600,250); ok(T('.sec b')=='১/১৮' and g.evaluate("document.querySelector('#zikr').shadowRoot.querySelector('.z').scrollTop")>100,'ওপর-নিচের স্ক্রল আগের মতো')
+    g.goto(V+'/zikr#m-18'); g.reload(); g.wait_for_selector('.zk'); drag(320,80); ok(g.locator('.fin').count()==1,'শেষেরটির পরে শেষের পাতা'); drag(80,320); ok(T('.sec b')=='১৮/১৮','সেখান থেকেও ফেরা যায়'); c.close()
+    c,g=dev(None); g.add_init_script("const o=HTMLMediaElement.prototype.play;window.N=[];HTMLMediaElement.prototype.play=function(){if(!this.src.startsWith('data:'))N.push(document.querySelector('#zikr').shadowRoot.querySelector('.sec b')?.textContent);const r=o.call(this);this.playbackRate=16;return r}"); g.goto(V+'/zikr#e-4'); g.wait_for_selector('.ply'); g.evaluate("localStorage.zikr=JSON.stringify({...JSON.parse(localStorage.zikr),done:{}})"); g.click('.ply'); got=[]; t0=time.time()
+    while time.time()-t0<100:
+        x=T('.sec b') if g.locator('.sec b').count() else '-'; 
+        if not got or got[-1]!=x: got.append(x)
+        if x=='৯/১৬': break
+        g.wait_for_timeout(100)
+    N=g.evaluate('N'); d=json.loads(g.evaluate('localStorage.zikr'))['done']; ok(got==['৪/১৬','৫/১৬','৬/১৬','৭/১৬','৮/১৬','৯/১৬'],'একটানা নিজেই পরেরটিতে যায় '+str(got)); ok(d.get('e3')==3 and d.get('e4')==1 and d.get('e6')==1 and 'e5' not in d and 'e7' not in d,'তিনবারেরটি তিনবার বাজে ও গোনে; আওয়াজ নেই এমনটি না-পড়া থাকে '+str(d)); ok(N.count('৪/১৬')==21 and '৬/১৬' not in N,'বারের সংখ্যা ঠিক '+str(N.count('৪/১৬')))
+    g.wait_for_selector('.ply[aria-pressed=true]'); g.click('.ply'); g.wait_for_timeout(1500); x=T('.sec b'); g.wait_for_timeout(3000); ok(T('.sec b')==x and T('.ply').strip()=='শুনুন','থামালে থামেই থাকে'); g.click('.ply'); g.wait_for_timeout(400); g.keyboard.press('ArrowRight'); g.wait_for_timeout(500); ok(T('.sec b')=='১০/১৬' and T('.ply').strip()=='থামান','শোনার মধ্যে সামনে গেলে সেটি বাজে'); g.click('.w >> nth=1'); g.wait_for_timeout(2500); ok(T('.sec b')=='১০/১৬' and T('.ply').strip()=='শুনুন','এক শব্দে চাপলে টানা শোনা থামে'); g.go_back(); g.wait_for_timeout(1500); ok(g.locator('.home').count()==1 and g.evaluate('N.length')==g.evaluate('new Promise(r=>setTimeout(()=>r(N.length),1500))'),'বাইরে গেলে আওয়াজ থামে'); c.close()
     # মাপ
     for w,h in ((320,568),(393,851),(768,1024),(1280,800)):
         for z in (1,1.36):
@@ -73,7 +92,7 @@ with sync_playwright() as p:
                     if i==1 and k=='m': g.goto(V+'/zikr#m-1'); g.wait_for_selector('.zk')
                     r=g.evaluate("()=>{const z=document.querySelector('#zikr').shadowRoot.querySelector('.z'),R=[...z.querySelectorAll('*')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&!e.closest('svg')&&(r.right>innerWidth+1||r.left<-1)});return R.slice(0,2).map(e=>e.className+':'+e.textContent.slice(0,20))}"); r and wide.append((k,i,r)); 
                     if i==n: g.goto(V+'/zikr#'+{'m':'e-1','e':'d-1','d':'m-1'}[k]); g.reload(); g.wait_for_selector('.zk')
-                    else: g.click('.nx')
+                    else: g.keyboard.press('ArrowRight')
             ok(not wide,f'{w} মাপ {z}: কিছু বাইরে যায় না {wide[:2]}'); c.close()
     # অ্যাপের ভেতরে
     c,g=dev('2026-12-30T05:30:00Z'); g.goto(V+'/'); g.wait_for_selector('.row'); g.wait_for_selector('.zkc'); W(800); g.screenshot(path='/tmp/s/zk4.png'); ok('সকালের যিক্‌র' in T('.zkc') and '১৮টি' in T('.zkc'),'শুরুর পাতায় কার্ড'); g.click('.zkc'); g.wait_for_selector('#zikr .zk'); ok(T('#zikr h2')=='আয়াতুল কুরসী' and '#' not in g.url,'কার্ডে চাপলে সোজা যিক্‌র'); g.click('.cnt'); W(500); g.go_back(); g.wait_for_selector('#zikr .home'); g.go_back(); W(300); ok(g.locator('#zikr').count()==0 and g.locator('.row').first.is_visible() and '১৮টির মধ্যে ১টি' in T('.zkc'),'পেছনে সূচি, তারপর অ্যাপ; কার্ডে অগ্রগতি')

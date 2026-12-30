@@ -35,12 +35,14 @@ let coming = null; const have_ = async u => { try { return !!await (await caches
 const bring = u => { if (coming || navigator.connection?.saveData) return; coming = blob(u).catch(() => {}).finally(() => { coming = null; }); };
 async function blob(u) { let c = null; try { c = await caches.open('zikr-awaz'); const m = await c.match(u); if (m) return await m.blob(); } catch {} const r = await fetch(u); if (!r.ok) throw new Error('audio'); const b = await r.blob(); if (!b.size) throw new Error('audio'); try { await c?.put(u, new Response(b, { headers: { 'content-type': 'audio/mpeg' } })); } catch {} return b; }
 const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+let roll = false; // একটানা শোনা: এটি শেষ হলে নিজেই পরেরটি
 let au = null, run = 0, url = '', open_ = false, end = null;
 function hush() { run++; au?.pause(); end?.(); end = null; }
 async function part(x, me, from, to, tick) { // একটি ফাইল, বা তার একটি শব্দ
   const far = x.live && !await have_(x.u), b = far ? null : await blob(x.u); if (me !== run) return; if (url) URL.revokeObjectURL(url); url = ''; au.src = far ? x.u : url = URL.createObjectURL(b);
-  await new Promise((ok, no) => { let raf = 0; const stop = () => { cancelAnimationFrame(raf); au.onended = au.onerror = au.onloadedmetadata = null; end = null; ok(); }; end = stop; au.onended = stop; au.onerror = () => { cancelAnimationFrame(raf); no(new Error('audio')); };
+  await new Promise((ok, no) => { let raf = 0; const stop = () => { cancelAnimationFrame(raf); au.ontimeupdate = au.onended = au.onerror = au.onloadedmetadata = null; end = null; ok(); }; end = stop; au.onended = stop; au.onerror = () => { cancelAnimationFrame(raf); no(new Error('audio')); };
     if (far) au.addEventListener('playing', () => setTimeout(() => bring(x.u), 1500), { once: true });
+    if (to) au.ontimeupdate = () => { if (au.currentTime >= to) { au.pause(); stop(); } }; // পর্দা নিভলে rAF থামে, এটি থামে না
     const beat = () => { const t = au.currentTime; if (to && t >= to) { au.pause(); return stop(); } tick?.(t * 100 + 2); raf = requestAnimationFrame(beat); };
     au.onloadedmetadata = () => { if (from) au.currentTime = from; au.play().then(beat, e => e.name === 'NotAllowedError' && no(e)); }; });
 }
@@ -60,7 +62,7 @@ let after = null; // জানালা বন্ধ হওয়ার পর �
 const push = () => { try { history.pushState({ z: 1 }, ''); } catch {} }, leave = () => history.state?.z ? history.back() : at[0] === 'home' ? own?.solo || close() : show(['home']);
 export function target() { const m = /^#([med])(?:-(\d+))?$/.exec(location.hash); return m && (!m[2] || S[m[1]][m[2] - 1]) ? m[2] ? [m[1], m[2] - 1] : [m[1]] : null; } // #m-5 = সকালের ৫ নম্বর, #e = বিকাল
 export function open({ into = document.body, solo = false, done, go } = {}) {
-  if (host) return; fresh(); own = { solo, done }; host = h('div', { id: 'zikr', role: solo ? null : 'dialog', 'aria-modal': solo ? null : 'true', 'aria-label': 'সকাল ও বিকালের যিক্‌র' }); root = host.attachShadow({ mode: 'open' }); box = h('div', { class: 'z' }); root.append(h('style', { html: css }), box); into.append(host); document.documentElement.classList.add('zikr-on'); face();
+  if (host) return; fresh(); own = { solo, done }; host = h('div', { id: 'zikr', role: solo ? null : 'dialog', 'aria-modal': solo ? null : 'true', 'aria-label': 'সকাল ও বিকালের যিক্‌র' }); root = host.attachShadow({ mode: 'open' }); box = h('div', { class: 'z' }); root.append(h('style', { html: css }), box); swipe(); into.append(host); document.documentElement.classList.add('zikr-on'); face();
   const kd = e => { if (root.querySelector('.sht')) { if (e.key === 'Escape') leave(); return; } if (e.key === 'Escape' && !(solo && at[0] === 'home')) { e.preventDefault(); e.stopPropagation(); leave(); } else if (at[0] === 'read') { if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1); else if (e.key === ' ' && !root.activeElement?.closest?.('button')) { e.preventDefault(); tap(); } } };
   addEventListener('keydown', kd, true); const pp = solo ? () => { if (root.querySelector('.sht')) return pop(); const x = target(); if (x) show(['read', x[0], x[1] ?? next(x[0])]); else if (at[0] !== 'home') show(['home']); } : null;
   // আলাদা পাতায় ঠিকানাই বলে কোথায় (আগে-পিছে, বা অন্য যিক্‌রের লিঙ্কে চাপলে)
@@ -72,7 +74,7 @@ let lock = null; const wakeOn = async () => { try { lock ||= await navigator.wak
 const toast = s => { root.querySelector('.tst')?.remove(); const e = h('p', { class: 'tst', role: 'status' }, s); box.append(e); setTimeout(() => e.remove(), 2600); };
 const next = k => { const i = S[k].findIndex((_, i) => !full(k, i)); return i < 0 ? 0 : i; };
 const read = (k, i) => { push(); show(['read', k, i]); };
-function show(v) { hush(); at = v; if (own.solo) try { history.replaceState(history.state, '', v[0] === 'read' ? `#${v[1]}-${v[2] + 1}` : location.pathname + location.search); } catch {} box.replaceChildren(...{ home, read: page, end: fin, text }[v[0]](...v.slice(1))); box.scrollTop = 0; box.dataset.at = v[0]; if (v[0] === 'read') fit(); v[0] === 'read' ? wakeOn() : wakeOff(); }
+function show(v) { roll = false; hush(); at = v; if (own.solo) try { history.replaceState(history.state, '', v[0] === 'read' ? `#${v[1]}-${v[2] + 1}` : location.pathname + location.search); } catch {} box.replaceChildren(...{ home, read: page, end: fin, text }[v[0]](...v.slice(1))); box.scrollTop = 0; box.dataset.at = v[0]; if (v[0] === 'read') { fit(); hint(); } v[0] === 'read' ? wakeOn() : wakeOff(); }
 const ib = (k, l, f, c = '') => h('button', { type: 'button', class: 'ib ' + c, 'aria-label': l, title: l, onclick: f }, ico(k));
 
 function home() {
@@ -90,15 +92,15 @@ let U = {};
 function page(k, i) {
   const id = S[k][i], z = A[id], n = S[k].length, ar = pick(z.ar, k), G = pick(W[id], k).split(';').map(x => x.split('=')), L = track(id, k), f = (k === 'e' ? z.fe : z.fm) || z.f; U = { k, i, id, z };
   const tw = i => L && playWord(i), W_ = t => { const m = /^(.*?)\u00a0(﴿.*﴾|[٠-٩]+)$/.exec(t); return [m ? m[1] : t, m ? h('small', {}, m[2]) : null]; };
-  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'পড়ার ধরন' }, [[false, 'পুরো', 'পুরো দোয়া'], [true, 'শব্দে', 'শব্দে শব্দে']].map(([v, l, full]) => h('button', { type: 'button', 'aria-label': full, 'aria-pressed': String(P.w === v), onclick: () => { if (P.w === v) return; P.w = v; keep(); const y = box.scrollTop; hush(); U.play?.(false); seg.querySelectorAll('button').forEach((b, q) => b.setAttribute('aria-pressed', String(!!q === v))); body.replaceChildren(...draw()); fit(); box.scrollTop = Math.min(y, 150); } }, l)));
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'পড়ার ধরন' }, [[false, 'পুরো', 'পুরো দোয়া'], [true, 'শব্দে', 'শব্দে শব্দে']].map(([v, l, full]) => h('button', { type: 'button', 'aria-label': full, 'aria-pressed': String(P.w === v), onclick: () => { if (P.w === v) return; roll = false; P.w = v; keep(); const y = box.scrollTop; hush(); U.play?.(false); seg.querySelectorAll('button').forEach((b, q) => b.setAttribute('aria-pressed', String(!!q === v))); body.replaceChildren(...draw()); fit(); box.scrollTop = Math.min(y, 150); } }, l)));
   const draw = () => { const T = words(P.sc === 'u' ? pick(M[id], k) : ar); return P.w ? [h('div', { class: 'wg' }, T.map((t, j) => h(L ? 'button' : 'div', { type: L ? 'button' : null, class: 'wc', 'data-i': j, onclick: L ? () => tw(j) : null }, h('b', { lang: 'ar', dir: 'rtl' }, W_(t.replace(/[،:]/g, ''))), h('span', {}, sal(G[j][0])), h('i', {}, G[j][1]))))]
     : [h('div', { class: 'ar', lang: 'ar', dir: 'rtl' }, z.pa ? h('p', { class: 'bis' }, P.sc === 'u' ? BISM : z.pa) : null, h('p', {}, T.flatMap((t, j) => [h('span', { class: 'w', 'data-i': j, onclick: L ? () => tw(j) : null }, W_(t)), ' ']))),
       h('section', { class: 'mn', 'aria-label': 'অর্থ' }, h('p', {}, sal(pick(z.bn, k)))), h('section', {}, h('h3', {}, 'উচ্চারণ'), h('p', { class: 'tr' }, pick(z.tr, k).replace(/-(?=[^\s-])/g, '-\u2060')))]; };
-  const body = h('div', { class: 'bd' }); body.append(...draw()); U.redraw = () => { hush(); U.play?.(false); body.replaceChildren(...draw()); };
-  const pb = L ? h('button', { type: 'button', class: 'ply', onclick: () => { if (U.on) { hush(); U.play(false); } else playAll(); } }) : null; U.play = on => { U.on = on; if (!on) lit(-1); if (pb) { pb.replaceChildren(ico(on ? 'pause' : 'play'), h('span', { class: 'sr' }, on ? 'থামান' : 'শুনুন')); pb.setAttribute('aria-pressed', String(on)); } }; U.play(false);
+  const body = h('div', { class: 'bd' }); body.append(...draw()); U.redraw = () => { roll = false; hush(); U.play?.(false); body.replaceChildren(...draw()); };
+  const pb = L ? h('button', { type: 'button', class: 'ply', title: 'শেষ পর্যন্ত একটানা শুনুন', onclick: () => { if (U.on) { roll = false; hush(); U.play(false); } else playAll(); } }) : null; U.play = on => { U.on = on; if (!on) lit(-1); if (pb) { pb.replaceChildren(ico(on ? 'pause' : 'play'), h('span', { class: 'sr' }, on ? 'থামান' : 'শুনুন')); pb.setAttribute('aria-pressed', String(on)); } }; U.play(false);
   const C = 2 * Math.PI * 38, cn = U.cn = h('button', { type: 'button', class: 'cnt', onclick: tap }), dc = () => { const g = Math.min(got(k, i), z.n), ok = g >= z.n; cn.classList.toggle('ok', ok); cn.setAttribute('aria-label', ok ? 'পড়া হয়েছে' : `${num(z.n)} বারের মধ্যে ${num(g)} বার। পড়া হলে চাপুন`); cn.innerHTML = `<svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="38"/><circle cx="42" cy="42" r="38" class="p" stroke-dasharray="${C * g / z.n} ${C}"/></svg>`; cn.append(h('span', {}, ok ? ico('tick') : z.n === 1 ? h('b', { class: 'one' }, 'পড়েছি') : [h('b', {}, num(g)), h('small', {}, '/' + num(z.n))])); }; U.dc = dc; dc();
   return [h('header', { class: 'top rd' }, ib('back', 'সূচিপত্র', leave), h('span', { class: 'sec' }, NAME[k], h('b', {}, `${num(i + 1)}/${num(n)}`)), ib('share', 'এই যিক্‌রটি পাঠান', () => share(`${pick(z.t, k)} (${num(z.n)} বার)\n\n${ar}\n\nঅর্থ: ${pick(z.bn, k)}\n\n${z.g}: ${z.s}\n${HOST}#${k}-${i + 1}`)), h('button', { type: 'button', class: 'ib aa', 'aria-label': 'লেখার আকার ও রং', title: 'লেখার আকার ও রং', onclick: looks }, 'Aa'), ib('list', 'তালিকা', () => toc(k))),
-    h('i', { class: 'way', 'aria-hidden': 'true', style: `--p:${(i + 1) / n}` }), h('main', { class: 'zk' }, h('div', { class: 'hd' }, h('div', { class: 'ttl' }, h('h2', {}, pick(z.t, k)), z.n > 1 ? h('small', {}, num(z.n) + ' বার') : null), pb, seg), z.pre ? h('p', { class: 'pre' }, z.pre) : null, body,
+    h('i', { class: 'way', 'aria-hidden': 'true', style: `--p:${(i + 1) / n}` }), h('main', { class: 'zk' }, h('div', { class: 'hd' }, h('div', { class: 'ttl' }, h('h2', {}, pick(z.t, k).split(' ').flatMap(x => [h('span', { class: 'nw' }, x), ' ']).slice(0, -1)), z.n > 1 ? h('small', {}, num(z.n) + ' বার') : null), pb, seg), z.pre ? h('p', { class: 'pre' }, z.pre) : null, body,
       h('section', { class: 'fz' }, h('h3', {}, 'হাদীসের কথা'), h('p', {}, sal(f)), h('p', { class: 'src' }, h('b', {}, z.g), z.s)), h('p', { class: 'cr' }, !L ? 'এ দোয়ার বিকালের শব্দগুলো রেকর্ডে নেই, তাই আওয়াজ দেওয়া হয়নি।' : L[0].live ? ['আওয়াজ: হামাদ আদ-দুরাইহিম, হিসনুল মুসলিম। সূত্র: ', h('a', { href: 'https://islamhouse.com/ar/audios/263352', target: '_blank', rel: 'noopener' }, 'islamhouse.com')] : 'তিলাওয়াত: শাইখ হানি আর-রিফাই')),
     h('footer', { class: 'bar' }, h('button', { type: 'button', class: 'nb', disabled: !i, onclick: () => step(-1) }, ico('back'), 'আগের'), cn, h('button', { type: 'button', class: 'nb nx', onclick: () => step(1) }, i === n - 1 ? 'শেষ' : 'পরের', ico('next')))];
 }
@@ -109,14 +111,38 @@ function fit() {
   box.classList.remove('tight'); for (const t of [0, 1]) { box.classList.toggle('tight', !!t); let f = Math.min(hi, wide * P.z + 9); while (f > lo && !put(f)) f -= .5; if (put(Math.max(f, lo))) return; } box.classList.remove('tight'); put(easy);
 }
 document.fonts?.addEventListener?.('loadingdone', () => { if (host && at[0] === 'read' && !box.scrollTop) fit(); }); addEventListener('resize', () => { if (host && at[0] === 'read') fit(); });
-const step = d => { const { k, i } = U, j = i + d; if (j < 0) return; clearTimeout(U.t); show(j >= S[k].length ? ['end', k] : ['read', k, j]); };
+// টানা শোনার মধ্যে পরেরটিতে গেলে সেটিও বাজে
+const step = d => { const { k, i } = U, j = i + d, r = roll; if (j < 0) return; clearTimeout(U.t); show(j >= S[k].length ? ['end', k] : ['read', k, j]); if (r && at[0] === 'read') { roll = true; playOne(); } };
+// ডানে-বামে টেনে আগের-পরেরটি। পাতা আঙুলের সঙ্গে সরে; ওপর-নিচের স্ক্রল আগের মতোই
+const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches, touch = matchMedia('(hover:none),(pointer:coarse)');
+const hint = () => { if (P.hint || !touch.matches) return; P.hint = 1; keep(); toast('পরের যিক্‌রে যেতে পাতাটি বাঁ দিকে টানুন, আগেরটিতে ডান দিকে'); };
+function swipe() {
+  let s = null; const el = () => box.querySelector('main'), back = m => { const f = m.style.transform; m.style.transform = ''; if (!calm()) m.animate([{ transform: f }, { transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' }); };
+  box.addEventListener('touchstart', e => { s = null; if (e.touches.length > 1 || !['read', 'end'].includes(at[0]) || root.querySelector('.sht')) return; const t = e.touches[0]; s = { x: t.clientX, y: t.clientY, t: performance.now(), d: 0, on: 0 }; }, { passive: true });
+  box.addEventListener('touchmove', e => { if (!s) return; if (e.touches.length > 1) { if (s.on) back(el()); s = null; return; } const t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y; if (!s.on) { if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) { s = null; return; } if (Math.abs(dx) < 12 || Math.abs(dx) < 1.3 * Math.abs(dy)) return; s.on = 1; } const wall = dx > 0 ? at[0] === 'read' && !U.i : at[0] === 'end'; s.d = dx; el().style.transform = `translateX(${wall ? dx / 5 : dx}px)`; s.wall = wall; }, { passive: true });
+  const up = e => { const q = s; s = null; if (!q?.on) return; const m = el(), fast = Math.abs(q.d) / (performance.now() - q.t) > .45; if (e.type === 'touchcancel' || q.wall || Math.abs(q.d) < (fast ? 32 : innerWidth * .24)) return back(m);
+    const dir = q.d < 0 ? 1 : -1, w = innerWidth, me = at, go = () => { if (at !== me) return; if (at[0] === 'end') show(['read', at[1], S[at[1]].length - 1]); else step(dir); if (!calm()) el().animate([{ transform: `translateX(${dir * w * .45}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 210, easing: 'cubic-bezier(.2,.8,.2,1)' }); };
+    if (calm()) return go(); m.animate([{ transform: m.style.transform, opacity: 1 }, { transform: `translateX(${-dir * w}px)`, opacity: .3 }], { duration: 130, easing: 'ease-in', fill: 'forwards' }).onfinish = go; };
+  box.addEventListener('touchend', up); box.addEventListener('touchcancel', up);
+}
 function tap() { const { k, i, z } = U; if (full(k, i)) return step(1); P.done[k + i] = got(k, i) + 1; keep(); U.dc(); const ok = full(k, i); try { navigator.vibrate?.(ok ? [18, 60, 28] : 12); } catch {} U.cn.classList.remove('hit'); void U.cn.offsetWidth; U.cn.classList.add('hit'); if (ok) { const me = at; U.t = setTimeout(() => { if (at === me) step(1); }, z.n === 1 ? 420 : 700); } }
 // তালিকায় যেসব শব্দের সময় আলাদা করা নেই (যেমন قل هو) সেগুলো একসঙ্গে রঙিন হয়, একসঙ্গে বাজে
 const mates = (x, q) => x.at.flatMap((t, i) => t === x.at[q] ? [x.w + i] : []);
 const lit = (j, all = [j]) => { box?.querySelectorAll('[data-i].on').forEach(e => e.classList.remove('on')); if (j < 0) return; const e = box.querySelector(`[data-i="${j}"]`); if (!e) return; for (const i of all) box.querySelector(`[data-i="${i}"]`)?.classList.add('on'); const r = e.getBoundingClientRect(), low = innerHeight - 130; if (r.bottom > low || r.top < 70) box.scrollBy({ top: r.top - innerHeight * .4, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
-const fail = e => { U.play(false); if (e) toast(navigator.onLine ? 'আওয়াজ আসেনি, আবার চাপুন' : 'নেট নেই। একবার শোনা থাকলে নেট ছাড়াও বাজে'); };
-async function playAll() { ready(); hush(); const me = run, L = track(U.id, U.k); U.play(true); try { for (const x of L) { let was = -1; await part(x, me, x.live ? x.at[0] / 100 : 0, x.live ? x.to / 100 : 0, t => { if (!x.at) return; let b = 0; while (b + 1 < x.at.length && x.at[b + 1] <= t) b++; if (b !== was) { was = b; lit(x.w + b, mates(x, b)); } }); if (me !== run) return; } U.play(false); } catch (e) { if (me === run) fail(e); } }
-async function playWord(j) { ready(); hush(); U.play(false); const me = run, x = track(U.id, U.k).find(y => y.at && j >= y.w && j < y.w + y.at.length), q = j - x.w; lit(j, mates(x, q)); try { await part(x, me, Math.max(0, x.at[q] / 100 - .02), (x.at.find(t => t > x.at[q]) ?? x.to ?? 0) / 100); if (me === run) lit(-1); } catch (e) { if (me === run) fail(e); } }
+const fail = e => { roll = false; U.play(false); if (e) toast(navigator.onLine ? 'আওয়াজ আসেনি, আবার চাপুন' : 'নেট নেই। একবার শোনা থাকলে নেট ছাড়াও বাজে'); };
+const playAll = () => { roll = true; playOne(); }, rest = ms => new Promise(r => setTimeout(r, ms));
+// একটি যিক্‌র যতবার পড়ার, ততবার বাজে (আগে কয়েকবার পড়া থাকলে বাকিটুকু), প্রতিবারে গোনাও এগোয়; তারপর পরেরটি
+async function playOne() {
+  ready(); hush(); const me = run, { k, i, id, z } = U, L = track(id, k); if (!L) { toast('এটির আওয়াজ নেই, নিজে পড়ে নিন। পরেরটি আসছে'); await rest(3200); if (me === run && roll) step(1); return; }
+  U.play(true); try {
+    for (let n = Math.max(1, z.n - got(k, i)); n > 0 && me === run; n--) {
+      for (const x of L) { let was = -1; await part(x, me, x.live ? x.at[0] / 100 : 0, x.live ? x.to / 100 : 0, t => { if (!x.at) return; let b = 0; while (b + 1 < x.at.length && x.at[b + 1] <= t) b++; if (b !== was) { was = b; lit(x.w + b, mates(x, b)); } }); if (me !== run) return; }
+      if (!full(k, i)) { P.done[k + i] = got(k, i) + 1; keep(); U.dc(); } await rest(n > 1 ? 350 : 800);
+    }
+    if (me !== run) return; if (roll) step(1); else U.play(false);
+  } catch (e) { if (me === run) fail(e); }
+}
+async function playWord(j) { roll = false; ready(); hush(); U.play(false); const me = run, x = track(U.id, U.k).find(y => y.at && j >= y.w && j < y.w + y.at.length), q = j - x.w; lit(j, mates(x, q)); try { await part(x, me, Math.max(0, x.at[q] / 100 - .02), (x.at.find(t => t > x.at[q]) ?? x.to ?? 0) / 100); if (me === run) lit(-1); } catch (e) { if (me === run) fail(e); } }
 
 function fin(k) {
   const left = S[k].length - count(k); return [h('header', { class: 'top' }, ib('back', 'সূচিপত্র', leave)), h('main', { class: 'fin ' + k }, scene(k), h('h2', {}, left ? 'আরেকটু বাকি' : 'আলহামদুলিল্লাহ'), h('p', {}, left ? `${NAME[k]}ের ${num(left)}টি এখনো পড়া হয়নি।` : `${NAME[k]} আজকের মতো শেষ। আল্লাহ কবুল করুন।`),
