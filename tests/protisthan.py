@@ -33,7 +33,7 @@ with sync_playwright() as p:
         g.click('#hs-go'); g.wait_for_selector('#hs-amt',state='detached'); g.wait_for_timeout(150)
     def back(g): g.click('.hsone > header .ib'); g.wait_for_selector('.hsone',state='detached'); g.wait_for_timeout(200)
     now=lambda g:g.inner_text('.hsreel [aria-selected=true]').strip()
-    def org(g,n): g.wait_for_selector('.hsreel'); g.wait_for_timeout(150); g.evaluate('n=>{document.querySelector(".hsreel").scrollTop=n*32}',n); g.wait_for_selector(f'.hsreel div:nth-child({n+1})[aria-selected=true]'); g.wait_for_timeout(200)
+    def org(g,n): g.wait_for_selector('.hsreel'); g.wait_for_timeout(150); g.evaluate('n=>{document.querySelector(".hsreel").scrollTop=n*30}',n); g.wait_for_selector(f'.hsreel div:nth-child({n+1})[aria-selected=true]'); g.wait_for_timeout(200)
     def pen(g): g.click('.hsorg .ib'); g.click('.hso[aria-current] .ib'); g.wait_for_selector('#hs-firm')
     def many(g):
         g.click('.hsorg .ib'); g.wait_for_selector('.hsos'); k=g.locator('.hso').count(); g.keyboard.press('Escape'); g.wait_for_selector('.hsos',state='detached'); return k
@@ -102,11 +102,11 @@ with sync_playwright() as p:
         for i in range(1,11): s.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x,'y':y+dy*i/10}]}); g.wait_for_timeout(16)
         if hold: hold()
         s.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]}); g.wait_for_timeout(1300)
-    org(g,0); drag(-60); n1=now(g); ok(n1!='ব্যক্তিগত' and g.locator('dialog').count()==0 and ST()%32==0,'আঙুলে ঘোরালে প্রতিষ্ঠান বদলায়, জানালা খোলে না: '+n1)
+    org(g,0); drag(-60); n1=now(g); ok(n1!='ব্যক্তিগত' and g.locator('dialog').count()==0 and ST()%30==0,'আঙুলে ঘোরালে প্রতিষ্ঠান বদলায়, জানালা খোলে না: '+n1)
     st=[]; drag(-70,lambda:(st.append(ST()),g.evaluate("dispatchEvent(new Event('ilm-hisab'))"),g.wait_for_timeout(500),st.append(ST()))); ok(abs(st[0]-st[1])<2 and st[0]>0,'আঙুল রাখা অবস্থায় সিঙ্ক এলেও ছেঁড়ে না '+str(st)); n2=now(g); ok(n2!=n1,'আবার ঘোরালে আরও এগোয়: '+n2); shot(g,'reel'); drag(400); drag(400); ok(now(g)=='ব্যক্তিগত','উল্টো টানে শুরুতে')
     g.locator('.hsreel div >> nth=1').click(position={'x':30,'y':3},force=True); ok(until(lambda:now(g)=='প্রতিষ্ঠান নম্বর 1'),'নিচের আবছা নামে চাপলেও যায়'); g.focus('.hsreel'); g.keyboard.press('ArrowDown'); ok(until(lambda:now(g)=='প্রতিষ্ঠান নম্বর 2'),'তীর চিহ্নেও'); g.reload(); g.wait_for_selector('#dock'); g.wait_for_timeout(500)
     if not g.locator('.hsorg').count(): g.click('#dock [data-k="1"]')
-    g.wait_for_timeout(400); ok(now(g)=='প্রতিষ্ঠান নম্বর 2' and ST()==64,'আবার খুললে চাকা ঠিক জায়গায়'); g.click('.hstab [data-k=k]'); g.click('.hstab [data-k=p]'); g.wait_for_timeout(300); ok(ST()==64,'পাকা খাতা ঘুরে এলেও'); org(g,9)
+    g.wait_for_timeout(400); ok(now(g)=='প্রতিষ্ঠান নম্বর 2' and ST()==60,'আবার খুললে চাকা ঠিক জায়গায়'); g.click('.hstab [data-k=k]'); g.click('.hstab [data-k=p]'); g.wait_for_timeout(300); ok(ST()==60,'পাকা খাতা ঘুরে এলেও'); org(g,9)
     g.click('.hsorg .ib'); g.wait_for_timeout(400); r=g.locator('.hsos').bounding_box(); s=cc.new_cdp_session(g); T=lambda:g.evaluate("document.querySelector('.hsos').scrollTop"); ok(T()>0 and g.locator('.hso[aria-current]').is_visible(),'খোলার সময় বাছাটি চোখের সামনে'); g.evaluate("document.querySelector('.hsos').scrollTop=0"); y=r['y']+r['height']-30
     s.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':180,'y':y}]})
     for i in range(1,11): s.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':180,'y':y-i*18}]}); g.wait_for_timeout(16)
