@@ -14,7 +14,11 @@ export const nextMonth = s => s.list.reduce((m, e) => { const x = work(e) && !e.
 export const span = d => { const p = t => +t.slice(0, 2) * 60 + +t.slice(3), a = Date.parse(d.day) / 6e4 + p(d.from); let b = Date.parse(d.day) / 6e4 + p(d.to); if (b <= a) b += 1440; return [a, b]; };
 const clash = (s, d, skip) => { const [a, b] = span(d); return s.list.some(e => e.d?.k === 'ot' && !e.dead && !e.wiped && e.st !== 'no' && !skip.includes(e.n) && (([c, z]) => a < z && c < b)(span(e.d))); };
 const shut = (s, e) => s.type === 'staff' && work(e) && (e.d.day.slice(0, 7) <= s.lock || !!s.monthAsk && e.d.day.slice(0, 7) <= s.monthAsk.m);
-export const balance = (s, on = counts) => s.type === 'staff' ? s.list.reduce((t, e) => t + (!on(e) || !e.d ? 0 : e.d.k === 'pay' ? e.d.amt : -worth(e)), 0) : s.list.reduce((t, e) => t + (on(e) && e.d ? (e.d.dir === 'ab' ? e.d.amt : e.d.dir === 'ba' ? -e.d.amt : 0) : 0), 0);
+// একটি লেখা হিসাব কতটা নাড়ায়; balance ও জের দুটোই এটি থেকে, তাই কখনো আলাদা হয় না
+export const moves = e => !e.d ? 0 : e.d.k === 'pay' ? e.d.amt : e.d.k ? 0 - worth(e) : e.d.dir === 'ab' ? e.d.amt : e.d.dir === 'ba' ? -e.d.amt : 0;
+export const balance = (s, on = counts) => s.list.reduce((t, e) => t + (on(e) ? moves(e) : 0), 0);
+// জের: শুধু মানা লেখা, পর্দার ক্রমেই: কর্মচারীর খাতা মাস ধরে দেখায়, তাই আগে কাজের মাস, তারপর লেখার ক্রম। n → [আগের, পরের]; শেষেরটির "পরের" = balance। পুরনো লেখা পরে মানলে তার পরের জেরগুলো নতুন করে বসে
+export const jer = s => { let t = 0; const m = new Map(); const mo = e => s.type === 'staff' && e.d?.day ? e.d.day.slice(0, 7) : ''; for (const e of s.list.filter(e => counts(e) && moves(e)).sort((a, b) => mo(a) < mo(b) ? -1 : mo(a) > mo(b) ? 1 : a.n - b.n)) { const v = moves(e); if (v) m.set(e.n, [t, t += v]); } return m; };
 export const news = s => s.list.some(e => e.d?.k === 'oth'); // পুরনো অ্যাপ এ ধরন চেনে না, ভুল পাওনা দেখাত; সার্ভার তাকে আটকায়
 export const open = e => !e.dead && !e.wiped && e.st === 'wait';
 // ঝুলে থাকা সব লেখা মানলে কত হবে; টাকার কিছু ঝুলে না থাকলে null। সংশোধন ঝুলে থাকলে পুরনোটির বদলে নতুনটি ধরা হয়
