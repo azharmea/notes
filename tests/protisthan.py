@@ -19,7 +19,7 @@ def pages(f):
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome')
     def dev(w=390,h=844,lang=None,dark=False,**k):
-        c=b.new_context(viewport={'width':w,'height':h},device_scale_factor=2,has_touch=w<900,is_mobile=w<900,timezone_id='Asia/Riyadh',color_scheme='dark' if dark else 'light',accept_downloads=True,**k); c.add_init_script("delete Navigator.prototype.share;delete Navigator.prototype.canShare;window.open=u=>{window.__open=u}"); g=c.new_page(); g.on('pageerror',lambda e:errs.append(str(e))); g.on('console',lambda m:errs.append(m.text) if m.type=='error' and 'net::' not in m.text and 'status of' not in m.text else None); g.goto(U); g.wait_for_selector('.row'); g.wait_for_timeout(400)
+        c=b.new_context(viewport={'width':w,'height':h},device_scale_factor=2,has_touch=w<900,is_mobile=w<900,timezone_id='Asia/Riyadh',color_scheme='dark' if dark else 'light',accept_downloads=True,**k); c.add_init_script("window.__chokh=1"); c.add_init_script("delete Navigator.prototype.share;delete Navigator.prototype.canShare;window.open=u=>{window.__open=u}"); g=c.new_page(); g.on('pageerror',lambda e:errs.append(str(e))); g.on('console',lambda m:errs.append(m.text) if m.type=='error' and 'net::' not in m.text and 'status of' not in m.text else None); g.goto(U); g.wait_for_selector('.row'); g.wait_for_timeout(400)
         if lang:
             g.evaluate("async([l,dk])=>{const d=await new Promise(k=>{const r=indexedDB.open('qalam');r.onsuccess=()=>k(r.result)});const t=d.transaction('kv','readwrite'),s=t.objectStore('kv'),q=s.get('prefs');q.onsuccess=()=>s.put({...q.result,lang:l,...(dk&&{theme:'dark'})},'prefs');await new Promise(k=>t.oncomplete=k)}",[lang,dark]); g.goto(U); g.wait_for_selector('.row'); g.wait_for_timeout(400)
         return c,g
@@ -31,7 +31,7 @@ with sync_playwright() as p:
         (g.locator('dialog >> nth=-1') if g.locator('dialog').count() else g.locator('#list')).locator(f'.pk-{side}').click(); g.wait_for_selector('#hs-amt'); g.fill('#hs-amt',amt); g.fill('#hs-what',what)
         if day: g.fill('#hs-day',day)
         g.click('#hs-go'); g.wait_for_selector('#hs-amt',state='detached'); g.wait_for_timeout(150)
-    def back(g): g.click('.hsone > header .ib'); g.wait_for_selector('.hsone',state='detached'); g.wait_for_timeout(200)
+    def back(g): g.click('.hsone > header .ib:last-child'); g.wait_for_selector('.hsone',state='detached'); g.wait_for_timeout(200)
     now=lambda g:g.inner_text('.hsreel [aria-selected=true]').strip()
     def org(g,n): g.wait_for_selector('.hsreel'); g.wait_for_timeout(150); g.evaluate('n=>{document.querySelector(".hsreel").scrollTop=n*30}',n); g.wait_for_selector(f'.hsreel div:nth-child({n+1})[aria-selected=true]'); g.wait_for_timeout(200)
     def pen(g): g.click('.hsorg .ib'); g.click('.hso[aria-current] .ib'); g.wait_for_selector('#hs-firm')

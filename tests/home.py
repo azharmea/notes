@@ -9,7 +9,7 @@ try:
   with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome')
     for w,hh,dark in ((412,750,0),(360,600,1)):
-        n=f'{w}: '; c=b.new_context(viewport={'width':w,'height':hh},device_scale_factor=2,has_touch=True,is_mobile=True,color_scheme='dark' if dark else 'light'); g=c.new_page(); g.on('pageerror',lambda e:errs.append(str(e)))
+        n=f'{w}: '; c=b.new_context(viewport={'width':w,'height':hh},device_scale_factor=2,has_touch=True,is_mobile=True,color_scheme='dark' if dark else 'light'); c.add_init_script("window.__chokh=1"); g=c.new_page(); g.on('pageerror',lambda e:errs.append(str(e)))
         g.on('console',lambda m:errs.append(m.text) if m.type=='error' and 'Failed to load' not in m.text else None)
         g.goto('http://localhost:8123/'); g.wait_for_selector('.row'); g.wait_for_timeout(260); g.screenshot(path=f'/tmp/s/home{w}-anim.png'); g.wait_for_timeout(1100); g.screenshot(path=f'/tmp/s/home{w}-0.png')
         back=lambda:(g.go_back(),g.wait_for_timeout(450))

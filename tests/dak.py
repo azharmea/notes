@@ -17,7 +17,7 @@ FAKE="""(()=>{const say=(k,v)=>setTimeout(()=>dispatchEvent(new CustomEvent('ilm
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome')
     def dev(notif='false',push='true',w=390,apk=True):
-        c=b.new_context(viewport={'width':w,'height':844},device_scale_factor=2,has_touch=True,is_mobile=True,user_agent='Mozilla/5.0 (Linux; Android 14) Chrome/140 Mobile IlmDaftarApp/2.0.11',service_workers='block'); c.add_init_script(FAKE.replace('NOTIF',notif).replace('PUSH',push)); g=c.new_page(); g.on('pageerror',lambda e:errs.append(str(e)))
+        c=b.new_context(viewport={'width':w,'height':844},device_scale_factor=2,has_touch=True,is_mobile=True,user_agent='Mozilla/5.0 (Linux; Android 14) Chrome/140 Mobile IlmDaftarApp/2.0.11',service_workers='block'); c.add_init_script("window.__chokh=1"); c.add_init_script(FAKE.replace('NOTIF',notif).replace('PUSH',push)); g=c.new_page(); g.on('pageerror',lambda e:errs.append(str(e)))
         g.route('**/apk.json',lambda r:r.fulfill(json={'code':115,'name':'2.0.15','sha':'x','size':9} if apk else {'code':111,'sha':'x'})); return c,g
     def signup(g,u):
         g.click('text=নতুন খুলুন'); g.wait_for_timeout(500); g.locator('dialog input').nth(0).fill(u); g.locator('dialog input').nth(1).fill('sonar1234'); g.click('dialog .acts .main >> visible=true')

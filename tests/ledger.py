@@ -7,7 +7,7 @@ def ok(c,m):
     if not c: bad.append(m)
 try:
   with sync_playwright() as p:
-    b=p.chromium.launch(executable_path='/usr/bin/google-chrome'); c=b.new_context(viewport={'width':412,'height':750},device_scale_factor=2,has_touch=True,is_mobile=True); g=c.new_page(); g.on('pageerror',lambda e:errs.append(str(e))); g.on('console',lambda m:errs.append(m.text) if m.type=='error' and 'Failed to load' not in m.text else None)
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome'); c=b.new_context(viewport={'width':412,'height':750},device_scale_factor=2,has_touch=True,is_mobile=True); c.add_init_script("window.__chokh=1"); g=c.new_page(); g.on('pageerror',lambda e:errs.append(str(e))); g.on('console',lambda m:errs.append(m.text) if m.type=='error' and 'Failed to load' not in m.text else None)
     K=g.keyboard; cd=c.new_cdp_session(g); P=lambda:[x.replace('\n','') for x in g.locator('.prose p').all_inner_texts()]
     def new(t,ls):
         g.click('#new'); g.wait_for_selector('#title:focus'); K.type(t); K.press('Enter')

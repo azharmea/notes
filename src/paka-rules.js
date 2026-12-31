@@ -14,9 +14,13 @@ export const nextMonth = s => s.list.reduce((m, e) => { const x = work(e) && !e.
 export const span = d => { const p = t => +t.slice(0, 2) * 60 + +t.slice(3), a = Date.parse(d.day) / 6e4 + p(d.from); let b = Date.parse(d.day) / 6e4 + p(d.to); if (b <= a) b += 1440; return [a, b]; };
 const clash = (s, d, skip) => { const [a, b] = span(d); return s.list.some(e => e.d?.k === 'ot' && !e.dead && !e.wiped && e.st !== 'no' && !skip.includes(e.n) && (([c, z]) => a < z && c < b)(span(e.d))); };
 const shut = (s, e) => s.type === 'staff' && work(e) && (e.d.day.slice(0, 7) <= s.lock || !!s.monthAsk && e.d.day.slice(0, 7) <= s.monthAsk.m);
-export const balance = s => s.type === 'staff' ? s.list.reduce((t, e) => t + (!counts(e) || !e.d ? 0 : e.d.k === 'pay' ? e.d.amt : -worth(e)), 0) : s.list.reduce((t, e) => t + (counts(e) && e.d ? (e.d.dir === 'ab' ? e.d.amt : e.d.dir === 'ba' ? -e.d.amt : 0) : 0), 0);
+export const balance = (s, on = counts) => s.type === 'staff' ? s.list.reduce((t, e) => t + (!on(e) || !e.d ? 0 : e.d.k === 'pay' ? e.d.amt : -worth(e)), 0) : s.list.reduce((t, e) => t + (on(e) && e.d ? (e.d.dir === 'ab' ? e.d.amt : e.d.dir === 'ba' ? -e.d.amt : 0) : 0), 0);
 export const news = s => s.list.some(e => e.d?.k === 'oth'); // পুরনো অ্যাপ এ ধরন চেনে না, ভুল পাওনা দেখাত; সার্ভার তাকে আটকায়
 export const open = e => !e.dead && !e.wiped && e.st === 'wait';
+// ঝুলে থাকা সব লেখা মানলে কত হবে; টাকার কিছু ঝুলে না থাকলে null। সংশোধন ঝুলে থাকলে পুরনোটির বদলে নতুনটি ধরা হয়
+export const ifAll = s => s.list.some(e => (open(e) || e.pend) && e.d && (e.d.dir || e.d.k === 'pay' || worth(e))) && s.list.some(open) ? balance(s, e => open(e) || counts(e) && !(e.pend && open(s.by.get(e.pend)))) : null;
+// মোট লেনদেন, শুধু দুজনের মানা লেখা। from: এই দিন থেকে ('' মানে শুরু থেকে); dayOf: তারিখ ছাড়া লেখার দিন
+export const totals = (s, from, dayOf) => s.list.reduce((t, e) => { const d = e.d; if (!counts(e) || !d || (d.day || dayOf(e.at)) < from) return t; if (d.k === 'ot') { t.ot += worth(e); t.min += d.min; } else if (d.k === 'del') { t.del += worth(e); t.cnt += d.cnt; } else if (d.k === 'oth') t.oth += worth(e); else if (d.k === 'pay') t.pay += d.amt; else if (d.dir) t[d.dir] += d.amt; return t; }, { ot: 0, min: 0, del: 0, cnt: 0, oth: 0, pay: 0, ab: 0, ba: 0 });
 // x-এর কাছে কী কী উত্তর চাওয়া আছে
 export const todo = (s, x) => s.closed ? 0 : s.list.filter(e => open(e) && e.by !== x || e.ask && e.ask !== x && !e.wiped).length + (s.monthAsk && s.monthAsk.by !== x ? 1 : 0) + (s.closeAsk && s.closeAsk !== x ? 1 : 0);
 
