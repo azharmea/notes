@@ -4,15 +4,18 @@ export const MAX = 1e13, OTHER = { a: 'b', b: 'a' };
 export const start = () => ({ n: 0, list: [], ev: [], by: new Map(), names: { a: '', b: '' }, title: '', joined: false, acted: false, closed: 0, closeAsk: '', last: 0, type: 'duo', rates: [], lock: '', monthAsk: null, months: {} });
 const counts = e => e.st === 'ok' && !e.dead && !e.wiped;
 // কর্মচারীর খাতায় একটি লেখার দাম: লেখার মুহূর্তে জানা দর ধরে, তাই পরে দর বদলালেও পুরনো হিসাব নড়ে না
-export const worth = e => !e.d || !e.r ? 0 : e.d.k === 'ot' ? Math.round(e.d.min * e.r.ot / 60) : e.d.k === 'del' ? e.d.cnt * e.r.del : 0;
+export const worth = e => e.d?.k === 'oth' ? (e.d.sg === 'cut' ? -e.d.amt : e.d.amt) : !e.d || !e.r ? 0 : e.d.k === 'ot' ? Math.round(e.d.min * e.r.ot / 60) : e.d.k === 'del' ? e.d.cnt * e.r.del : 0;
+// oth (অন্যান্য): বেতন, বোনাস, মাল নেওয়া। sg 'add' কর্মচারীর পাওনা বাড়ায়, 'cut' কমায়; দরের সঙ্গে সম্পর্ক নেই
 export const rateOn = (s, day) => s.rates.reduce((r, x) => !x.from || x.from <= day ? x : r, s.rates[0] || { ot: 0, del: 0 });
-const work = e => e.d && (e.d.k === 'ot' || e.d.k === 'del');
-export const month = (s, m) => s.list.reduce((t, e) => { if (counts(e) && work(e) && e.d.day.slice(0, 7) === m) { if (e.d.k === 'ot') t.min += e.d.min; else t.cnt += e.d.cnt; t.sum += worth(e); } return t; }, { min: 0, cnt: 0, sum: 0 });
+const work = e => e.d && (e.d.k === 'ot' || e.d.k === 'del' || e.d.k === 'oth');
+// more: অন্যান্যর যোগ-বিয়োগ, sum থেকে আলাদা, যাতে কাজের আয় পরিষ্কার থাকে; না থাকলে ঘরটিই নেই
+export const month = (s, m) => s.list.reduce((t, e) => { if (counts(e) && work(e) && e.d.day.slice(0, 7) === m) { if (e.d.k === 'oth') { t.more = (t.more || 0) + worth(e); return t; } if (e.d.k === 'ot') t.min += e.d.min; else t.cnt += e.d.cnt; t.sum += worth(e); } return t; }, { min: 0, cnt: 0, sum: 0 });
 export const nextMonth = s => s.list.reduce((m, e) => { const x = work(e) && !e.dead && !e.wiped && e.st !== 'no' ? e.d.day.slice(0, 7) : ''; return x && x > s.lock && (!m || x < m) ? x : m; }, ''); // মাস একটার পর একটা বন্ধ হয়
 export const span = d => { const p = t => +t.slice(0, 2) * 60 + +t.slice(3), a = Date.parse(d.day) / 6e4 + p(d.from); let b = Date.parse(d.day) / 6e4 + p(d.to); if (b <= a) b += 1440; return [a, b]; };
 const clash = (s, d, skip) => { const [a, b] = span(d); return s.list.some(e => e.d?.k === 'ot' && !e.dead && !e.wiped && e.st !== 'no' && !skip.includes(e.n) && (([c, z]) => a < z && c < b)(span(e.d))); };
 const shut = (s, e) => s.type === 'staff' && work(e) && (e.d.day.slice(0, 7) <= s.lock || !!s.monthAsk && e.d.day.slice(0, 7) <= s.monthAsk.m);
 export const balance = s => s.type === 'staff' ? s.list.reduce((t, e) => t + (!counts(e) || !e.d ? 0 : e.d.k === 'pay' ? e.d.amt : -worth(e)), 0) : s.list.reduce((t, e) => t + (counts(e) && e.d ? (e.d.dir === 'ab' ? e.d.amt : e.d.dir === 'ba' ? -e.d.amt : 0) : 0), 0);
+export const news = s => s.list.some(e => e.d?.k === 'oth'); // পুরনো অ্যাপ এ ধরন চেনে না, ভুল পাওনা দেখাত; সার্ভার তাকে আটকায়
 export const open = e => !e.dead && !e.wiped && e.st === 'wait';
 // x-এর কাছে কী কী উত্তর চাওয়া আছে
 export const todo = (s, x) => s.closed ? 0 : s.list.filter(e => open(e) && e.by !== x || e.ask && e.ask !== x && !e.wiped).length + (s.monthAsk && s.monthAsk.by !== x ? 1 : 0) + (s.closeAsk && s.closeAsk !== x ? 1 : 0);
@@ -21,10 +24,11 @@ export function clean(d) { // একটি লেখার যাচাই; ভ�
   if (!d || typeof d !== 'object') return null; const dir = d.dir === 'ab' || d.dir === 'ba' ? d.dir : '', note = typeof d.note === 'string' ? d.note.normalize('NFC').trim() : '', day = d.day || '';
   if (note.length > 500 || day && !(/^\d{4}-\d\d-\d\d$/.test(day) && !isNaN(Date.parse(day)) && new Date(day).toISOString().slice(0, 10) === day && day >= '1950-01-01')) return null;
   if (d.k !== undefined) { // কর্মচারীর খাতার লেখা
-    if (!['ot', 'del', 'pay', 'word'].includes(d.k) || d.k !== 'word' && !day) return null; const T = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (!['ot', 'del', 'pay', 'oth', 'word'].includes(d.k) || d.k !== 'word' && !day) return null; const T = /^([01]\d|2[0-3]):[0-5]\d$/;
     if (d.k === 'ot') { if (!T.test(d.from) || !T.test(d.to) || d.from === d.to) return null; const [a, b] = span({ day, from: d.from, to: d.to }); return b - a > 960 ? null : { k: 'ot', day, from: d.from, to: d.to, min: b - a, note }; }
     if (d.k === 'del') return Number.isInteger(d.cnt) && d.cnt > 0 && d.cnt <= 500 ? { k: 'del', day, cnt: d.cnt, note } : null;
     if (d.k === 'pay') return Number.isSafeInteger(d.amt) && d.amt > 0 && d.amt <= MAX ? { k: 'pay', day, amt: d.amt, note } : null;
+    if (d.k === 'oth') { const what = typeof d.what === 'string' ? d.what.normalize('NFC').trim() : ''; return what && what.length <= 60 && (d.sg === 'add' || d.sg === 'cut') && Number.isSafeInteger(d.amt) && d.amt > 0 && d.amt <= MAX ? { k: 'oth', day, sg: d.sg, amt: d.amt, what, note } : null; }
     return note ? { k: 'word', day, note } : null;
   }
   if (dir ? !(Number.isSafeInteger(d.amt) && d.amt > 0 && d.amt <= MAX) : !note) return null; return { dir, amt: dir ? d.amt : 0, note, day };
