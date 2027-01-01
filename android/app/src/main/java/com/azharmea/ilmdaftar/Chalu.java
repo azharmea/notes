@@ -52,10 +52,11 @@ public class Chalu extends Service {
     private static PendingIntent kat(Context c) { return PendingIntent.getBroadcast(c, 712, new Intent(c, Kat.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE); }
     /** নিজের হাতে কাটা: ঘরটি আর ফেরে না, যতক্ষণ না আবার তিলাওয়াত চালানো হয়। যিক্‌রের ঘর কাটলে কুরআনেরটি থাকে */
     public static class Kat extends BroadcastReceiver {
-        @Override public void onReceive(Context c, Intent i) {
+        @Override public void onReceive(Context c, Intent i) { cut(c); }
+    }
+    private static void cut(Context c) {
             if (!live || title.equals(store(c).getString("t", ""))) { store(c).edit().putBoolean("ghor", false).commit(); c.getSystemService(NotificationManager.class).cancel(GHOR); }
             if (live) { press("stop"); off(c); }
-        }
     }
     private static void press(String k) { MainActivity m = MainActivity.last; if (m != null) m.tell("media", "\"" + k + "\""); }
 
@@ -65,7 +66,7 @@ public class Chalu extends Service {
         if (MainActivity.last == null) { stopSelf(); return; } // অ্যাপ মারা যাওয়ার পর Android নিজে ফেরালে: বাজানোর পাতা নেই, onDestroy রেখে দেওয়া ঘরটি বসায়
         channel(this); ses = new MediaSession(this, "ilm"); if (Build.VERSION.SDK_INT < 26) ses.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
         ses.setCallback(new MediaSession.Callback() {
-            @Override public void onPlay() { press("play"); } @Override public void onPause() { press("pause"); } @Override public void onSkipToNext() { press("next"); } @Override public void onSkipToPrevious() { press("prev"); } @Override public void onStop() { press("stop"); }
+            @Override public void onPlay() { press("play"); } @Override public void onPause() { press("pause"); } @Override public void onSkipToNext() { press("next"); } @Override public void onSkipToPrevious() { press("prev"); } @Override public void onStop() { press("stop"); } @Override public void onCustomAction(String a, android.os.Bundle x) { if ("kato".equals(a)) cut(Chalu.this); }
         });
         ses.setActive(true); paint();
     }
@@ -75,7 +76,7 @@ public class Chalu extends Service {
     @SuppressWarnings("deprecation") private synchronized void paint() {
         if (ses == null) return; boolean y = on; getSystemService(NotificationManager.class).cancel(GHOR);
         ses.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title).putString(MediaMetadata.METADATA_KEY_ARTIST, sub).build());
-        ses.setPlaybackState(new PlaybackState.Builder().setState(y ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f).setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_STOP).build());
+        ses.setPlaybackState(new PlaybackState.Builder().setState(y ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f).setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_STOP).addCustomAction(new PlaybackState.CustomAction.Builder("kato", "কাটুন", android.R.drawable.ic_menu_close_clear_cancel).build()).build()); // Android 13+ ঘরের বোতাম এখান থেকেই নেয়
         Intent open = new Intent(this, MainActivity.class).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this).setPriority(Notification.PRIORITY_LOW);
         b.setSmallIcon(R.drawable.ic_note).setLargeIcon(BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher)).setColor(0xFF0F6B52).setContentTitle(title).setContentText(sub).setShowWhen(false).setOnlyAlertOnce(true).setOngoing(true).setVisibility(Notification.VISIBILITY_PUBLIC).setCategory(Notification.CATEGORY_TRANSPORT)
