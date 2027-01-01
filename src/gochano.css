@@ -1,0 +1,45 @@
+/* "গোছানো" চেহারার সাজ। data/gochano.mjs প্রতিটি নিয়মের আগে :root[data-look=snug] বসায় ও শুধু ফোনে চালায়; লেখার মাপ সেখানেই নামে।
+   চাপার জায়গা ৪৪px-এর কম নয় (সারি ধরে), যদিও লেখা ছোট। */
+/* মাথা ও তালিকার কিনারা */
+.top header{padding:2px 6px 3px}.top .ntop{padding-bottom:0}.top header .ib svg{width:20px;height:20px}
+#list{padding:4px 14px 40px}#list .grp{padding:12px 2px 2px;font-size:12.5px}
+/* শুরুর পাতা: দুটি কার্ড পাশাপাশি */
+.mtop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mtop>*{grid-column:1/-1}.mtop>.mkit:not(:last-child):has(+.zkc),.mtop>.mkit+.zkc{grid-column:auto}
+.mtop>.mkit,.mtop>.zkc{margin:0;min-height:54px;padding:0 12px;border-radius:13px;gap:9px}.mtop>.mkit:has(+.zkc) .mbk{display:none}.mtop>*>span{min-width:0}
+.mkit strong,.zkc strong,.sfcard strong,.hfc strong{display:block;font-size:14px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mkit small,.zkc small,.sfcard small,.hfc small{display:block;font-size:11.5px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.zkc>i{zoom:.76}
+.mtop .mqs{margin:2px 0 0}.mtop .mq{padding:0 0 2px;gap:3px;min-height:58px}.mtop .mq i{width:38px;height:38px}.mtop .mq svg{width:18px;height:18px}
+/* নোটের সারি: নাম ও সময় এক লাইনে, নিচে এক লাইনের সারাংশ */
+#list .row{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t m" "x x";gap:0 10px;padding:8px 2px 9px;min-height:0;align-items:center}
+#list .row>.rt{grid-area:t;min-width:0}#list .row>.rx{grid-area:x}#list .row>.rm{grid-area:m;margin:0;justify-self:end}
+#list .row.hasno{grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"n t m" "n x x";column-gap:12px}
+#list .row.hasno>.rno{grid-area:n;align-self:center;width:32px;height:32px;margin:0;border-radius:10px}#list .rno small{display:none}#list .rno b{font-size:14px;line-height:1}
+#list .row>.rt strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}#list .row>.rx{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;line-height:1.55}
+#list .row .rm{font-size:11.5px;gap:6px}#list .row .rm .bkm,#list .row .rm>span[dir]{display:none}#list .row .rm svg{width:12px;height:12px}
+#list .row:has(>.thumb){grid-template-columns:minmax(0,1fr) auto 42px;grid-template-areas:"t m p" "x x p"}#list .row.hasno:has(>.thumb){grid-template-columns:32px minmax(0,1fr) auto 42px;grid-template-areas:"n t m p" "n x x p"}#list .row>.thumb{grid-area:p;width:42px;height:42px;margin:0;align-self:center;border-radius:9px}
+/* কুরআনের সূচি */
+.qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}.qgrid>*{margin:0;min-height:54px;padding:6px 12px;border-radius:13px;gap:10px;justify-content:flex-start}.qgrid>*>span{min-width:0;flex:1}.qgrid .mbk,.qgrid .sfcard>i{display:none}.qgrid svg{width:20px;height:20px}
+#list>.zkc{min-height:54px;margin:0 0 8px;border-radius:13px}#list .qtab{margin-bottom:4px}
+.sura{padding:5px 2px;min-height:48px}.sura .sno{zoom:.82}.sura strong{line-height:1.45}.sura:not(.vr) em{font-size:19px;line-height:1.5}
+/* ভাগের বোতাম */
+.seg{border-radius:12px}.seg button{min-height:38px;border-radius:9px}
+/* হিসাব ও পাকা নোট: তালিকা */
+.hspage{padding-top:0}.hspage .pk.hs{padding-top:6px}.hsorg{margin-bottom:8px}.hstop{margin-bottom:10px}
+.hssum{margin-bottom:4px;border-radius:13px}.hssum>*{padding:8px 14px}.hssum strong{line-height:1.4}
+.pkb{min-height:0;padding:7px 2px;gap:11px}.pkb .pkav{width:36px;height:36px;font-size:15px}.pkb strong,.pkb small{line-height:1.45}
+.hspage>footer.pkbar:has(.hsfind){display:flex;align-items:center;gap:8px;padding:8px 0 14px}.hspage>footer.pkbar .hsfind{flex:1;min-width:0;min-height:46px;border-radius:12px;padding-inline-start:12px;gap:8px}.hspage>footer.pkbar:has(.hsfind) .pk-new{flex:none;width:auto;min-height:46px;height:46px;padding:0 14px;border-radius:12px;white-space:nowrap}
+/* খাতার ভেতর */
+.dlg.full>header{padding-block:6px;min-height:0}.pkhd{padding:12px 14px;border-radius:16px}.pkhd>strong{font-size:28px;line-height:1.35}.pkmo{padding:12px 14px;border-radius:16px;margin-top:10px}.pkif b{font-size:18px}
+.pke{padding-bottom:14px}.pke .pkact,.pke .pka{gap:8px;margin-top:6px}.pkj{margin:4px 0 5px;padding:5px 12px 6px;border-radius:11px}.pkj b{font-size:14px}
+.pkbar>button{min-height:46px;border-radius:13px}.pkbar.four{gap:8px}
+/* সেটিংস ও ফরম */
+.sets section{padding:10px 0}.sets h3{margin-bottom:5px}.sets p{margin-bottom:4px;line-height:1.6}
+.fields{gap:10px}
+/* নিচের মেনু */
+#dock svg{width:20px;height:20px}
+/* কর্মচারীর খাতার চার বোতাম এক সারিতে: উপরে চিহ্ন, নিচে নাম */
+.pkbar.four{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.pkbar.four>button{flex-direction:column;gap:3px;min-height:52px;padding:4px 2px;font-size:12px;line-height:1.25}
+.pkpk{gap:7px}.pkpk button{min-height:38px;padding:0 13px}.pke .pka button{min-height:38px;border-radius:11px}
+body:has(#list .pkbar:not([hidden])) #toasts{bottom:calc(150px + env(safe-area-inset-bottom))}
+/* উপরের তারিখ-ওয়াক্তের লেখা ছোট, কিন্তু চাপার জায়গা আঙুলের মাপে */
+.top .ntop{position:relative}.top .ntop::after{content:'';position:absolute;inset:-14px 0 -10px}
+@media(max-width:350px){.mtop>.zkc>i{display:none}}

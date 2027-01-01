@@ -1,4 +1,5 @@
 // বিল্ড: src/ থেকে public/ (সার্ভারে শুধু public/ যায়)। চালাতে: npm run build
+import { snug } from './data/gochano.mjs';
 import { build } from 'esbuild';
 import fs from 'node:fs'; import crypto from 'node:crypto';
 import { ayaKey } from './server/awaz.js';
@@ -16,7 +17,7 @@ const ZARAB = '\n@font-face{font-family:"Z Arab";src:url(fonts/scheherazade.woff
 const ZBANG = css.split('\n').filter(l => /tiro-bangla/.test(l)).join('\n').replaceAll('"Q Head"', '"Z Bangla"'); // যিক্‌রের বাংলা অর্থ: বইয়ের হরফ
 const HAFS = '\n@font-face{font-family:"Q Hafs";src:url(fonts/hafs.woff2) format("woff2");font-weight:400;font-display:swap}\n', AYQ = fs.readFileSync('src/ayq.css', 'utf8'); // মদিনা মুসহাফের হরফ: ফাইলটি হুবহু রাখতে হবে (শর্ত: বদলানো ও বেচা যাবে না)
 fs.copyFileSync('static/fonts/hafs.woff2', O + '/fonts/hafs.woff2');
-fs.writeFileSync(O + '/style.css', css + HAFS + ZARAB + ZBANG + fs.readFileSync('src/guilloche.css', 'utf8') + fs.readFileSync('src/style.css', 'utf8') + fs.readFileSync('src/makhtuta.css', 'utf8') + fs.readFileSync('src/premium.css', 'utf8') + fs.readFileSync('src/shanto.css', 'utf8') + AYQ);
+const SKIN = ['guilloche', 'style', 'makhtuta', 'premium', 'shanto'].map(f => fs.readFileSync(`src/${f}.css`, 'utf8')).join(''); fs.writeFileSync(O + '/style.css', css + HAFS + ZARAB + ZBANG + SKIN + snug(SKIN, fs.readFileSync('src/gochano.css', 'utf8')) + AYQ);
 await build({ define: { HAS_APK: String(fs.existsSync('static/ilm-daftar.apk')) }, entryPoints: { app: 'src/app.js', zikr: 'src/zikr-page.js', statement: 'src/bibrito-page.js' }, bundle: true, loader: { '.css': 'text' }, splitting: true, format: 'esm', outdir: O, minify: true, target: 'es2022', entryNames: '[name]-[hash]', chunkNames: 'chunk-[hash]', legalComments: 'none' });
 fs.cpSync('static', O, { recursive: true }); fs.copyFileSync('src/start.js', O + '/start.js');
 // নামে হ্যাশ: নতুন সংস্করণ ওঠার সময় নতুন আর পুরনো ফাইল কখনো মিশে যেতে পারে না

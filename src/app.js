@@ -37,7 +37,7 @@ const cut = (s, n) => { if (s.length <= n) return s; const i = s.lastIndexOf(' '
 const small = () => innerWidth < 760;
 const DAY = 864e5, SNAP = 5 * 60e3, COLORS = 7;
 let installer = null, installed = false; addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; drawInst(); }); addEventListener('appinstalled', () => { installed = true; installer = null; drawInst(); });
-const S = { notes: new Map(), folders: [], view: { type: 'all' }, q: '', cur: null, ed: null, dirty: false, key: null, dec: new Map(), vault: null, limit: 80, snap: new Map(), prefs: { lang: 'bn', theme: 'auto', size: 'medium' }, lastBackup: 0 };
+const S = { notes: new Map(), folders: [], view: { type: 'all' }, q: '', cur: null, ed: null, dirty: false, key: null, dec: new Map(), vault: null, limit: 80, snap: new Map(), prefs: { lang: 'bn', theme: 'auto', size: 'medium', look: 'snug' }, lastBackup: 0 };
 const bus = 'BroadcastChannel' in self ? new BroadcastChannel('qalam') : null;
 const tell = m => { bus?.postMessage(m); if (!m.remote) Y.schedule(); };
 const fail = e => { console.error(e); toast(t('saveErr'), null, null, 12000); status('saveErr'); };
@@ -570,7 +570,7 @@ let upEl; const upCard = () => { if (!newer) return null; if (upEl?.lang === S.p
   const el = h('div', { class: 'kcard upc' }, h('i', {}, icon('download')), h('div', {}, h('strong', {}, t('upT')), p, h('div', { class: 'kact' }, go))); upEl = { lang: S.prefs.lang, el }; return el; };
 /* ---------- সেটিংস ও পিন ---------- */
 function apply() {
-  const p = S.prefs, r = document.documentElement; setLang(p.lang); r.dataset.size = p.size;
+  const p = S.prefs, r = document.documentElement; setLang(p.lang); r.dataset.size = p.size; r.dataset.look = p.look === 'roomy' ? 'roomy' : 'snug';
   const dark = p.theme === 'dark' || p.theme === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches; r.dataset.theme = dark ? 'dark' : 'light';
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#14161c' : '#ffffff');
 }
@@ -593,7 +593,7 @@ async function setsBody(shut) {
   const d = { close: shut }, pin = await db.get('kv', 'pin');
   const seg = (k, opts) => h('div', { class: 'seg', role: 'group', 'aria-label': t(k === 'lang' ? 'language' : k) }, opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(S.prefs[k] === v), onclick: async () => { d.close(); await pref(k, v); settings(); } }, l)));
   return h('div', { class: 'sets' },
-    h('section', {}, h('h3', {}, t('language')), seg('lang', Object.entries(LANGS))), h('section', {}, h('h3', {}, t('theme')), seg('theme', ['auto', 'light', 'dark'].map(x => [x, t(x)]))), h('section', {}, h('h3', {}, t('size')), seg('size', ['small', 'medium', 'large'].map(x => [x, t(x)]))),
+    h('section', {}, h('h3', {}, t('language')), seg('lang', Object.entries(LANGS))), h('section', {}, h('h3', {}, t('theme')), seg('theme', ['auto', 'light', 'dark'].map(x => [x, t(x)]))), small() ? h('section', {}, h('h3', {}, t('look')), seg('look', [['snug', t('snug')], ['roomy', t('roomy')]])) : null, h('section', {}, h('h3', {}, t('size')), seg('size', ['small', 'medium', 'large'].map(x => [x, t(x)]))),
     h('section', {}, h('h3', {}, t('backup')), h('p', {}, t(Y.account() ? 'backWhy2' : 'backWhy')), h('p', {}, t('last') + ' ' + (S.lastBackup ? when(S.lastBackup, true) : t('never'))), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: restore }, t('backPut')), h('button', { type: 'button', class: 'main', onclick: () => { d.close(); backup(); } }, t('backGet')))),
     h('section', {}, h('h3', {}, t('bring')), h('p', {}, t('bringWhy')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); bring(); } }, t('bringOpen')))),
     h('section', {}, h('h3', {}, t('nmz')), h('p', {}, t(N.app ? 'nmzWhy' : 'nmzShow')), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'plain', onclick: () => { d.close(); Salat.open(); } }, t('nmz')))),
