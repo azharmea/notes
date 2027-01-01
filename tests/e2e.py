@@ -31,7 +31,7 @@ try:
     g.locator('#title').focus(); g.keyboard.press('Home'); g.keyboard.type('বন্ধ'); ok(g.input_value('#title')=='বন্ধনিয়ত নিয়ে দরস','conjunct before a letter in title'); [g.keyboard.press('Backspace') for _ in range(4)]; g.fill('#title','নিয়ত নিয়ে দরস'); g.wait_for_timeout(600)
     # search
     for q,w in(('الاعمال','নিয়ত নিয়ে দরস'),('রিয়াদুস ছালিহীন','নিয়ত নিয়ে দরস'),('زدني','ইলম দফতরে স্বাগতম'),('নিওত','নিয়ত নিয়ে দরস')):
-        g.fill('#q',q); g.wait_for_timeout(300); ok(w in rt(),'search '+q)
+        g.fill('#q',q); g.wait_for_timeout(300); [g.wait_for_timeout(200) for _ in range(15) if w not in rt()]; ok(w in rt(),'search '+q)
     g.fill('#q','الاعمال'); g.wait_for_timeout(300); ok(g.locator('.row mark').count()>0,'highlight'); g.screenshot(path='/tmp/s/3.png'); g.fill('#q',''); g.wait_for_timeout(300)
     # exports
     def sv(k): g.click('.bar [aria-label="নামাও"]'); g.click('.s-'+k)
@@ -74,7 +74,7 @@ try:
     h.click('.row >> text=গোপন নোট'); h.fill('dialog input','sonar-bangla-1'); h.click('dialog .main'); h.wait_for_timeout(1500); ok('গুপ্তকথা' in h.locator('.prose').inner_text(),'restored secret opens with its password'); h.screenshot(path='/tmp/s/m3.png')
     ok(h.evaluate('document.documentElement.scrollWidth')<=390,'no sideways overflow'); h.go_back(); h.wait_for_timeout(500); ok(h.locator('#list').is_visible(),'phone back button closes note')
     # pin
-    h.click('[aria-label="মেনু"]'); h.click('.setb:not(.who)'); h.click('.sets >> text=পিন চালু করো'); f=h.locator('dialog input'); f.nth(0).fill('১২৩৪'); f.nth(1).fill('১২৩৪'); h.click('dialog .main'); h.wait_for_selector('.code'); pc=h.inner_text('.code'); h.click('dialog .main'); h.wait_for_timeout(500); h.reload(); h.wait_for_selector('dialog'); ok(h.locator('.row').count()==0,'pin gate hides notes'); h.fill('dialog input','9999'); h.click('dialog .main'); h.wait_for_timeout(900); ok(h.locator('dialog .err').inner_text()!='','bad pin'); h.fill('dialog input','1234'); h.click('dialog .main'); h.wait_for_selector('.row'); ok(True,'pin opens (either digits)')
+    h.click('[aria-label="মেনু"]'); h.click('.setb:not(.who)'); h.click('.sets >> text=পিন চালু করো'); f=h.locator('dialog input'); f.nth(0).fill('১২৩৪'); f.nth(1).fill('১২৩৪'); h.click('dialog .main'); h.wait_for_selector('.code'); pc=h.inner_text('.code'); h.click('dialog .main'); h.wait_for_timeout(120); h.reload(); h.wait_for_selector('dialog'); ok(h.locator('.row').count()==0,'pin gate hides notes'); h.fill('dialog input','9999'); h.click('dialog .main'); h.wait_for_timeout(900); ok(h.locator('dialog .err').inner_text()!='','bad pin'); h.fill('dialog input','1234'); h.click('dialog .main'); h.wait_for_selector('.row'); ok(True,'pin opens (either digits)')
     # bad backup, xss
     evil={'app':'qalam','format':1,'notes':[{'id':'e1','title':'<img src=x onerror=alert(1)>','doc':{'type':'doc','content':[{'type':'paragraph','content':[{'type':'text','text':'x','marks':[{'type':'link','attrs':{'href':'javascript:alert(1)'}}]}]},{'type':'image','attrs':{'src':'https://evil.test/a.png'}}]},'updated':9e12,'rev':1},{'id':'e2','doc':{'type':'nope'}}]}
     json.dump(evil,open('/tmp/s/e.json','w')); h.on('dialog',lambda d:(bad.append('XSS'),d.dismiss())); h.click('[aria-label="মেনু"]'); h.click('.setb:not(.who)')

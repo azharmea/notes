@@ -605,7 +605,8 @@ const latin = s => fold(s).out;
 const pinField = (k, l) => ({ k, label: l, type: 'password', inputmode: 'numeric', autocomplete: 'off', w: 'full' });
 async function pinOn() {
   const v = await form(t('setPin'), { fields: [pinField('p', t('pinL')), pinField('p2', t('pass2'))], check: v => !/^\d{4,8}$/.test(latin(v.p)) ? t('pinBad') : v.p !== v.p2 ? t('nomatch') : '' }); if (!v) return;
-  const code = C.newCode(); await showCode(code); await db.put('kv', { pin: await C.hashPin(latin(v.p)), code: await C.hashPin(C.cleanCode(code)), fails: 0, until: 0 }, 'pin'); settings();
+  // হিসাবে সময় লাগে; আগে সেরে রাখি, যাতে "লিখে রেখেছি" চেপেই অ্যাপ বন্ধ করলেও পিন সেভ থাকে
+  const code = C.newCode(), kv = { pin: await C.hashPin(latin(v.p)), code: await C.hashPin(C.cleanCode(code)), fails: 0, until: 0 }; await showCode(code); await db.put('kv', kv, 'pin'); settings();
 }
 async function tryPin(text, isCode) {
   const p = await db.get('kv', 'pin'); if (!p) return ''; const left = Math.ceil((p.until - Date.now()) / 1000); if (left > 0) return t('wait') + ' ' + num(left);
