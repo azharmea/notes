@@ -107,7 +107,7 @@ let came = 0; // তালিকার কার্ড একে একে ও�
 const enter = () => { came = performance.now(); setTimeout(() => $('list')?.classList.remove('enter'), 1000); };
 const ORDER = { all: 0, hisab: 1, quran: 2, settings: 3 };
 function go(v) { const a = ORDER[S.view.type] ?? 0, b = ORDER[v.type] ?? 0; if (!small() || a === b || S.q || document.body.classList.contains('drawer')) return into(v); document.documentElement.dataset.way = (b > a) === (document.dir !== 'rtl') ? 'on' : 'back'; morph('tab', null, () => into(v)).catch(console.error); }
-function into(v) { if (S.view.type === 'hisab') Hsb.leavePage(); S.pageEl = v.type === 'hisab' ? Hsb.page(v.key) : null; S.view = v; if (v.type === 'settings') setsPage(); S.q = ''; S.limit = 80; enter(); $('pane').classList.remove('seek'); document.body.classList.remove('drawer'); draw(); $('list').scrollTop = 0; }
+function into(v) { if (S.view.type === 'hisab') Hsb.leavePage(); S.pageEl = v.type === 'hisab' ? Hsb.page(v.key) : null; S.view = v; if (v.type === 'settings') setsPage(); if (v.type === 'quran') Tila.peek(); S.q = ''; S.limit = 80; enter(); $('pane').classList.remove('seek'); document.body.classList.remove('drawer'); draw(); $('list').scrollTop = 0; }
 const books = () => {
   const m = new Map();
   for (const n of live()) if (!n.enc) for (const c of n.cites || []) { if (!c.book) continue; const k = fold(c.book).out.trim(); const b = m.get(k) || m.set(k, { key: k, book: c.book, author: '', ids: new Set() }).get(k); b.author ||= c.author; b.ids.add(n.id); }
@@ -302,7 +302,7 @@ function blankPage() {
   const wall = h('div', { class: 'wall' }), rest = ns.filter(n => n !== last || ns.length === 1).sort((a, b) => b.pin - a.pin);
   const box = h('div', { class: 'home' }, h('div', { class: 'hin' + (homeSeen ? ' calm' : '') }, h('p', { class: 'hday' }, dayName()),
     h('button', { type: 'button', class: 'unwan', onclick: () => last ? openNote(last.id) : newNote() }, h('span', { class: 'uk' }, t(last ? 'resume' : 'begin')), h('strong', { dir: last ? dirOf(name(last)) : null }, last ? name(last) : t('newNote')), h('p', { dir: last ? dirOf(flat(last)) : null }, last ? cut(flat(last), 260) : t('pick')), seal),
-    h('div', { class: 'quicks', role: 'group', 'aria-label': t('quick') }, h('button', { type: 'button', class: 'qk q-mushaf', onclick: () => Tila.mushaf() }, h('i', {}, icon('mushaf')), h('span', {}, t('mushaf'))), q('ayah', 'book', 'qAyah'), q('tpl', 'tpl', 'tpls'), q('list', 'check', 'qList'), q('file', 'scan', 'qFile'), q('hisab', 'wallet', 'hsN')),
+    h('div', { class: 'quicks', role: 'group', 'aria-label': t('quick') }, h('button', { type: 'button', class: 'qk q-mushaf', onclick: () => Tila.reopen() }, h('i', {}, icon('mushaf')), h('span', {}, t('mushaf'))), q('ayah', 'book', 'qAyah'), q('tpl', 'tpl', 'tpls'), q('list', 'check', 'qList'), q('file', 'scan', 'qFile'), q('hisab', 'wallet', 'hsN')),
     bs.length ? [h('h2', {}, t('shelf')), h('div', { class: 'shelf' }, bs.map(b => cover(b, num(b.ids.size), () => go({ type: 'book', key: b.key })))), h('div', { class: 'plank' })] : null,
     rest.length ? [h('h2', {}, t('all')), wall] : null));
   layWall(box, wall, rest, name, flat, old ? Math.max(40, Math.ceil(at / 90)) : 40);
@@ -721,7 +721,7 @@ async function boot() {
   if (!framed()) {
     const q = new URLSearchParams(location.search).get('login'), ad = new URLSearchParams(location.search).has('admin'); if (q || ad) history.replaceState(null, '', location.pathname);
     await Y.init(hooks); draw();
-    if (N.app) { const back = () => { const c = N.call('pending'); if (c) A.fromBrowser(c); }; addEventListener('ilm-app', e => e.detail?.k === 'login' && back()); back(); freshApk(); const jump = () => { const p = typeof N.app.link === 'function' && N.call('link'); if (p) enterBy(p); }; addEventListener('ilm-app', e => { if (e.detail?.k === 'aya') jump(); if (e.detail?.k === 'dak') Pk.came(e.detail.v); }); jump(); }
+    if (N.app) { const back = () => { const c = N.call('pending'); if (c) A.fromBrowser(c); }; addEventListener('ilm-app', e => e.detail?.k === 'login' && back()); back(); freshApk(); const jump = () => { const p = typeof N.app.link === 'function' && N.call('link'); if (p === '/chalao') Tila.goOn().catch(console.error); else if (p) enterBy(p); }; addEventListener('ilm-app', e => { if (e.detail?.k === 'aya') jump(); if (e.detail?.k === 'dak') Pk.came(e.detail.v); }); jump(); }
     navigator.serviceWorker?.addEventListener('message', e => { if (/^\/(p-[\w-]{16,64}|ilm-\d{1,9})$/.test(e.data?.to)) enterBy(e.data.to); });
     if (q === 'fail') toast(t('googleFail')); if (q === 'ok') A.arrived(); if (ad) A.adminGate();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { Y.poke(); Y.wake(); } }); addEventListener('online', Y.wake); addEventListener('focus', Y.wake);

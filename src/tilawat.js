@@ -46,25 +46,37 @@ async function blobOf(x) {
 /* ---------- পর্দা ---------- */
 let mus = false, page = 0, sel = [], free = false, box = null, list = [], at = 0, mode = 'hear', playing = false, held = false, U = {}, wake = null;
 // tiny: মুসহাফ ছেড়ে গেলেও তিলাওয়াত চলছে; পাতাটি লুকানো থাকে, নিচে ছোট সারি (mini)
-let tiny = false, mini = null;
+let tiny = false, mini = null; const LAST = 'ilm-tila-last';
 export const isOpen = () => !!box && !U.inl && !tiny; // নোটের ভেতরের সারি আলাদা পর্দা নয়, তাই পেছনের বোতামে আগে সেটি বন্ধ করতে হয় না
 export const lastPage = () => P.p;
 // "যেখানে থেমেছিলেন" কার্ড: ফোনের শুরুর পাতা ও কুরআনের সূচিতে
-export const resume = () => h('button', { type: 'button', class: 'mkit', onclick: () => { P.a = false; mushaf(); } }, h('span', {}, h('strong', {}, t('madina')), h('small', {}, P.p > 1 ? t('mFrom').replace('#', num(P.p)) : t('mStart'))), h('i', { class: 'mbk', 'aria-hidden': 'true' }, h('i'), h('i')));
+export const resume = () => h('button', { type: 'button', class: 'mkit', onclick: () => { if (tiny) return grow(); P.a = false; mushaf(); } }, h('span', {}, h('strong', {}, t('madina')), h('small', {}, P.p > 1 ? t('mFrom').replace('#', num(P.p)) : t('mStart'))), h('i', { class: 'mbk', 'aria-hidden': 'true' }, h('i'), h('i')));
+export const reopen = () => tiny ? grow() : mushaf();
 export const byAyah = () => { P.a = true; mushaf(); }; // সূচির "আয়াত ধরে পড়ুন"
 // ফেরা: কুরআন চলতে থাকলে থামে না, ছোট হয়ে যায়
 export function away() {
-  if (!box || !mus || tiny || !playing || held) return close(); pan(false); full(false); tiny = true; box.style.display = 'none'; document.body.classList.remove('tila'); document.body.classList.add('chalu');
-  const on = playing && !held; mini = h('div', { id: 'chalu', role: 'group', 'aria-label': t('chOn') }, h('button', { type: 'button', class: 'chp', onclick: () => toggle() }), h('button', { type: 'button', class: 'cho', 'aria-label': t('chOpen'), onclick: grow }, h('strong', {}), h('small', {})), btn('x', t('close'), () => close(), { class: 'ib chx' })); document.body.append(mini); tellNow(); if (free) dispatchEvent(new Event('ilm-read')); return on;
+  if (!box || !mus || tiny || !playing || held) return close(); pan(false); full(false); tiny = true; box.style.display = 'none'; document.body.classList.remove('tila');
+  const on = playing && !held; bar(); tellNow(); if (free) dispatchEvent(new Event('ilm-read')); return on;
 }
-function grow() { if (!tiny) return; tiny = false; mini?.remove(); mini = null; box.style.display = ''; document.body.classList.remove('chalu'); document.body.classList.add('tila'); full(true); try { history.pushState({ m: 1 }, ''); } catch {} refit(); if (aya()) U.av?.to(list[at]?.v ?? spot[1]); face(); mark(); }
+function bar() {
+  document.body.classList.add('chalu'); mini = h('div', { id: 'chalu', role: 'group', 'aria-label': t('chOn') }, h('button', { type: 'button', class: 'chp', onclick: () => toggle() }), h('button', { type: 'button', class: 'cho', 'aria-label': t('chOpen'), onclick: grow }, h('strong', {}), h('small', {})), btn('x', t('chHide'), hide, { class: 'ib chx' })); document.body.append(mini);
+}
+// ✕: চলতে থাকলে শুধু সারিটি সরে, তিলাওয়াত চলে; থামানো থাকলে পুরো বন্ধ। কুরআনের পাতায় গেলে সারি ফেরে (peek)
+function hide() { if (!playing || held) return close(); mini.remove(); mini = null; document.body.classList.remove('chalu'); tellNow(); toast(t('chBg'), t('chStop'), () => { if (tiny) close(); }, 6000); }
+export function peek() { if (tiny && !mini) { bar(); tellNow(); } }
+// নোটিফিকেশনের রেখে দেওয়া ঘর থেকে "চালাও": শেষ শোনা আয়াত থেকে শুরু
+export async function goOn() {
+  if (tiny && box) { if (!playing || held) toggle(); return; } let x = null; try { x = JSON.parse(localStorage.getItem(LAST)); } catch {}
+  await mushaf(null, Array.isArray(x) ? { s: x[0], v: x[1] } : null); if (box && mus && !playing) toggle();
+}
+function grow() { if (!tiny) return; tiny = false; mini?.remove(); mini = null; box.style.display = ''; document.body.classList.remove('chalu', 'chbg'); document.body.classList.add('tila'); full(true); try { history.pushState({ m: 1 }, ''); } catch {} refit(); if (aya()) U.av?.to(list[at]?.v ?? spot[1]); face(); mark(); }
 // অন্য নোট বা পাতা খোলার সময়: ছোট হয়ে চলতে থাকলে চলুক
 export const rest = () => { if (!tiny) close(); };
 const nameNow = () => { const x = list[at]; return x ? `${lang() === 'en' ? Q.enName(x.s) : lang() === 'ar' ? Q.arName(x.s) : 'সূরা ' + Q.nameOf(x.s)}, ${t('rpAyah')} ${num(x.v + 1)}` : ''; }, qariNow = () => { const q = QARI.find(k => k[0] === P.q); return q ? String(q[{ bn: 2, en: 3, ar: 4 }[lang()]] || q[2]) : ''; };
-function tellNow() { if (playing || mini) Chalu.show('quran', nameNow(), qariNow()); if (!mini) return; const p = mini.querySelector('.chp'), y = playing && !held, l = t(y ? 'tiPause' : 'tiPlay'); p.replaceChildren(icon(y ? 'pause' : 'play')); p.setAttribute('aria-label', l); mini.querySelector('strong').textContent = nameNow(); mini.querySelector('small').textContent = qariNow(); }
+function tellNow() { const x = list[at]; if (x) { Chalu.show('quran', nameNow(), qariNow()); if (playing) try { localStorage.setItem(LAST, JSON.stringify([x.s, x.v])); } catch {} } document.body.classList.toggle('chbg', tiny && !mini && playing && !held); if (!mini) return; const p = mini.querySelector('.chp'), y = playing && !held, l = t(y ? 'tiPause' : 'tiPlay'); p.replaceChildren(icon(y ? 'pause' : 'play')); p.setAttribute('aria-label', l); mini.querySelector('strong').textContent = nameNow(); mini.querySelector('small').textContent = qariNow(); }
 const jumpTo = d => { const i = at + d; if (list[i]) play(i); else if (d > 0 && playing) wake?.(); };
-const ACT = { on: () => playing && !held, toggle: () => box && toggle(), next: () => box && jumpTo(1), prev: () => box && jumpTo(-1), stop: () => { if (tiny) close(); else if (box) stop(); } };
-export function close(stay) { if (stay !== true) full(false); if (!box) return; tiny = false; mini?.remove(); mini = null; document.body.classList.remove('chalu'); Chalu.off('quran'); run++; au.pause(); wake?.(); const off = U.off; box.remove(); box = null; off?.(); playing = held = false; loop = null; S.hush(); lost(); wipe(); removeEventListener('keydown', esc, true); removeEventListener('keydown', keys, true); removeEventListener('resize', refit); document.body.classList.remove('tila'); if (mus && free) dispatchEvent(new Event('ilm-read')); if (noting && stay !== true) { const d = noting; noting = null; dispatchEvent(new CustomEvent('ilm-note-ayah', { detail: d })); } }
+const ACT = { on: () => playing && !held, toggle: () => box && toggle(), next: () => box && jumpTo(1), prev: () => box && jumpTo(-1), stop: () => { if (tiny) close(); else if (box) { Chalu.off('quran'); stop(); } } };
+export function close(stay) { if (stay !== true) full(false); if (!box) return; tiny = false; mini?.remove(); mini = null; document.body.classList.remove('chalu', 'chbg'); Chalu.off('quran'); run++; au.pause(); wake?.(); const off = U.off; box.remove(); box = null; off?.(); playing = held = false; loop = null; S.hush(); lost(); wipe(); removeEventListener('keydown', esc, true); removeEventListener('keydown', keys, true); removeEventListener('resize', refit); document.body.classList.remove('tila'); if (mus && free) dispatchEvent(new Event('ilm-read')); if (noting && stay !== true) { const d = noting; noting = null; dispatchEvent(new CustomEvent('ilm-note-ayah', { detail: d })); } }
 let noting = null;
 const esc = e => { if (tiny) return; if (e.key === 'Escape' && !document.querySelector('dialog[open],.menu')) { e.stopPropagation(); if (paned()) pan(false); else if (mus) leave(); else close(); } };
 // নিচে এক সারি দরকারি বোতাম; বাকি সব (শোনা/মশক/হিফজ, সূরা, কারি) "আরও" চাপলে নিচ থেকে ওঠে

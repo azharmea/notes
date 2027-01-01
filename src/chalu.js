@@ -12,7 +12,7 @@ export function take(w, a) {
 }
 export function show(w, title, sub) {
   if (w !== who) return; const on = act.on(), k = [title, sub, on].join('|'); if (k === last) return; last = k;
-  if (native()) { try { N.call('media', title, sub, on); } catch {} return; }
+  if (native()) { try { if (on && w === 'quran' && typeof N.app.park === 'function') N.call('park', title, sub); N.call('media', title, sub, on); } catch {} return; } // park: থামলেও নোটিফিকেশনে কুরআনের ঘরটি থেকে যায়
   const m = MS(); if (!m) return; try { m.metadata = new MediaMetadata({ title, artist: sub, album: 'ইলম দফতর', artwork: [{ src: '/icon-512.png', sizes: '512x512', type: 'image/png' }] }); m.playbackState = on ? 'playing' : 'paused'; } catch {}
 }
 export function off(w) { if (w !== who) return; who = last = ''; act = {}; if (native()) { try { N.call('mediaOff'); } catch {} return; } const m = MS(); if (m) try { m.metadata = null; m.playbackState = 'none'; } catch {} }

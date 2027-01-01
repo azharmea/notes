@@ -59,7 +59,7 @@ public class Salat extends BroadcastReceiver {
         try { c.getSystemService(NotificationManager.class).notify(id, n.build()); } catch (SecurityException e) { /* অনুমতি নেই */ }
     }
 
-    @Override public void onReceive(Context c, Intent i) {
+    @Override public void onReceive(Context c, Intent i) { String wh = i.getAction(); if (Intent.ACTION_BOOT_COMPLETED.equals(wh) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(wh)) Chalu.park(c);
         String a = i.getAction();
         if (TEST.equals(a)) { show(c, i.getStringExtra("a"), i.getStringExtra("b"), 2); return; }
         // ফোন বন্ধ থাকলে বা ঘুমিয়ে থাকলে অনেক পরে আসা খবর ভুল বোঝায়, তাই আধা ঘণ্টার বেশি পুরনো হলে দেখানো হয় না
