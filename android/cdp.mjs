@@ -1,3 +1,3 @@
 const L = await (await fetch('http://localhost:9222/json')).json(), T = L.find(x => x.url.includes('notes.ilmchat')) || L[0]; const ws = new WebSocket(T.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
 ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id === 1) { const r = m.result?.result; console.log(m.result?.exceptionDetails ? 'JSERR ' + JSON.stringify(m.result.exceptionDetails.exception?.description).slice(0, 300) : r?.value); process.exit(0); } };
-ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: process.argv[2], awaitPromise: true, returnByValue: true, userGesture: true } }));
+if (process.argv[2] === 'CRASH') { ws.send(JSON.stringify({ id: 2, method: 'Page.crash' })); setTimeout(() => process.exit(0), 2000); } else ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: process.argv[2], awaitPromise: true, returnByValue: true, userGesture: true } }));
