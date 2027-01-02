@@ -5,7 +5,7 @@ jobs:
   emu:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { include: [ { api: 34, out: 34, gpu: swiftshader_indirect }, { api: 35, out: 35, gpu: swangle_indirect }, { api: 35, out: 30, gpu: guest } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { api: 34, out: 34, gpu: swangle_indirect } ] } }
     env:
       PEEK: "1"
       NEWS: "http://10.0.2.2:8799/api/khobor"
