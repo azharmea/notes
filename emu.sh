@@ -3,9 +3,10 @@ ok(){ if [ "$1" = 0 ]; then echo "TRY ok   $2"; else echo "TRY FAIL $2"; fi; }
 pidm(){ adb shell ps -A -o PID,NAME | tr -d '\r' | awk -v n="$P" '$2==n{print $1}'; }; pidv(){ adb shell ps -A -o PID,NAME | tr -d '\r' | awk -v n="$P:vault" '$2==n{print $1}'; }
 D(){ adb forward --remove-all; adb forward tcp:9222 localabstract:webview_devtools_remote_$1; sleep 1; }
 J(){ timeout 60 node android/cdp.mjs "$1"; }; top(){ adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | tr -d '\r'; }
-adb install -r one.apk; adb shell pm grant $P android.permission.POST_NOTIFICATIONS; adb logcat -c; adb shell am start -W -n $P/.MainActivity | grep TotalTime; sleep 25; D $(pidm)
+adb install -r one.apk; adb shell pm grant $P android.permission.POST_NOTIFICATIONS; adb logcat -c; free -m; (adb logcat -b crash,main,system > lc.txt 2>/dev/null &); adb shell am start -W -n $P/.MainActivity | grep TotalTime; sleep 25; D $(pidm)
 J "localStorage.setItem('chihno','note');document.querySelector('.q-vault').click(),new Promise(r=>setTimeout(r,900)).then(()=>document.querySelector('.vlt').innerText.length)"; S 1
 J "document.querySelector('.vlt .main').click(),1" >/dev/null; sleep 20; S 2; top | grep -q "/.Vault"; ok $? "ভল্ট অ্যাপের ভেতরেই খোলে"; V=$(pidv); [ -n "$V" ] && [ "$V" != "$(pidm)" ]; ok $? "আলাদা প্রসেস $V / $(pidm)"
+if ! timeout 10 adb shell true; then echo "TRY DEAD emulator"; tail -40 lc.txt | cut -c1-220; dmesg 2>/dev/null | tail -5; free -m; ls /tmp/android* 2>/dev/null; exit 0; fi
 D $V; X=$(J "[location.href,document.title,typeof IlmApp,typeof IlmNama,localStorage.getItem('chihno'),navigator.userAgent.includes('IlmDaftar')].join('|')"); echo "TRY $X"; echo "$X" | grep -qE "^https://amanah.ilmchat.com/.*\|Amanah Vault\|undefined\|object\|\|false$"; ok $? "ঠিকানা ঠিক, মূল অ্যাপের সেতু বা তথ্য নেই"
 J "localStorage.setItem('ilm-try','v');document.cookie='ilmtry=1;path=/;domain=.ilmchat.com;secure';1" >/dev/null
 # ফাইল নামানো: ভল্ট যেভাবে বানায়

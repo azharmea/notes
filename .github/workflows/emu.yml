@@ -4,8 +4,8 @@ permissions: { contents: write }
 jobs:
   emu:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { api: [34, 35] } }
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { include: [ { api: 34, out: 34, gpu: swiftshader_indirect }, { api: 35, out: 35, gpu: swangle_indirect }, { api: 35, out: 30, gpu: guest } ] } }
     env:
       PEEK: "1"
       NEWS: "http://10.0.2.2:8799/api/khobor"
@@ -21,7 +21,7 @@ jobs:
       - run: cd android && BUILD_NUMBER=1 gradle assembleDebug --no-daemon -q && cp app/build/outputs/apk/debug/app-debug.apk ../one.apk
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: "${{ matrix.api }}", target: google_apis, arch: x86_64, profile: pixel_5, script: bash emu.sh 2>&1 | tee emu.log }
+        with: { api-level: "${{ matrix.api }}", target: google_apis, arch: x86_64, profile: pixel_5, ram-size: 4096M, cores: 4, emulator-options: "-no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim", script: timeout 900 bash emu.sh 2>&1 | tee emu.log }
       - if: always()
         run: |
-          mkdir -p shots; cp emu.log shots/ || true; cd shots && for f in *.png; do convert "$f" -resize 360x "$f"; done || true; git init -q . && git checkout -qb emu-out-${{ matrix.api }} && git add -A && git -c user.name=t -c user.email=t@t.t commit -qm shots && git push -qf "https://x-access-token:${{ github.token }}@github.com/azharmea/notes.git" emu-out-${{ matrix.api }}
+          mkdir -p shots; cp emu.log shots/ || true; cd shots && for f in *.png; do convert "$f" -resize 360x "$f"; done || true; git init -q . && git checkout -qb emu-out-${{ matrix.out }} && git add -A && git -c user.name=t -c user.email=t@t.t commit -qm shots && git push -qf "https://x-access-token:${{ github.token }}@github.com/azharmea/notes.git" emu-out-${{ matrix.out }}
