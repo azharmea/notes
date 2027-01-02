@@ -1,0 +1,46 @@
+Performing Streamed Install
+Success
+5000
+               total        used        free      shared  buff/cache   available
+Mem:           15700        5728         570          48        9786        9972
+Swap:           3071           0        3071
+TotalTime: 1165
+9222
+423
+TRY ok   ভল্ট অ্যাপের ভেতরেই খোলে
+TRY ok   আলাদা প্রসেস 6239 / 6051
+9222
+TRY https://amanah.ilmchat.com/|Amanah Vault|undefined|object||false
+TRY ok   ঠিকানা ঠিক, মূল অ্যাপের সেতু বা তথ্য নেই
+TRY size 1980000 want 1980000
+TRY ok   ব্যাকআপ পুরোটা Download-এ নামে
+TRY     topResumedActivity=ActivityRecord{8bc8bd6 u0 com.android.intentresolver/.ChooserActivity t8}
+TRY ok   ফাইল বাছার ঘর আসে
+TRY tap Files @  227 2158  421 2202 
+TRY     topResumedActivity=ActivityRecord{c440cdb u0 com.google.android.documentsui/com.android.documentsui.picker.PickActivity t8}
+TRY tap try.pdf @  204 1061  315 1114 
+TRY 1|try.pdf|5000|application/pdf
+TRY ok   বাছা PDF ভল্টে পৌঁছায়
+TRY ok   বাছার পর ভল্টেই ফেরে
+TRY ok   পাতা মরলেও জানালা থাকে
+9222
+TRY amanah.ilmchat.com|Amanah Vault
+TRY ok   নিজে আবার খোলে
+TRY ok   বাইরের ঠিকানা ব্রাউজারে যায়
+9222
+9222
+TRY v|amanah.ilmchat.com
+TRY ok   দ্বিতীয়বার সোজা খোলে, ভল্টের জমা তথ্য থাকে
+TRY ok   ফেরার বোতামে নোটে ফেরে
+9222
+TRY null|false|note|true
+TRY ok   ভল্টের কুকি ও তথ্য নোটে আসে না, নোট যেমন ছিল
+9222
+TRY tila [0,1] [0,5]
+TRY ok   ভল্ট খোলা অবস্থায় তিলাওয়াত চলে
+9222
+TRY ok   নেট ছাড়াও জানালা ভাঙে না
+TRY temp files 0
+TRY LOG 01-02 10:33:25.554  6051  6186 W IlmDaftar: khobor java.net.ConnectException: Failed to connect to /10.0.2.2:8799
+TRY LOG 01-02 10:34:43.526  6239  6239 W IlmDaftar: vault page gone 0
+TRY END
