@@ -1,6 +1,8 @@
 // Android অ্যাপের সঙ্গে সেতু। ব্রাউজারে app = null, তখন এই ফাইলের কিছুই কাজ করে না।
 export const app = typeof window !== 'undefined' && window.IlmApp && / IlmDaftarApp\//.test(navigator.userAgent) ? window.IlmApp : null;
 export const info = () => { try { return JSON.parse(app.info()); } catch { return {}; } };
+// Play Store থেকে বসানো অ্যাপ: গুগলের নিয়মে এখানে দাম, bKash/Nagad বা অন্য পেমেন্টের কোনো কথা দেখানো যাবে না
+let shop; export const store = () => shop ??= !!app && !!info().store;
 export const call = (f, ...a) => app[f](...a);
 // কুরআন পড়ার সময় পর্দা নিজে নেভে না। ফোনের উপর-নিচের বার আর লুকানো হয় না: অনেকে ফেরার বোতাম না পেয়ে অ্যাপই বন্ধ করে দিতেন (মালিকের কথা, ৩০/১২/২০২৬)
 let want = false, lock = null;

@@ -720,7 +720,7 @@ async function boot() {
     const n = S.notes.get(S.cur); draw(); if (S.cur && !n) { S.ed?.destroy(); S.ed = null; S.cur = null; S.dirty = false; closeNote(); } else if (n && !S.dirty && n.rev !== had && !document.hasFocus()) openNote(n.id, { stay: true });
   };
   if (!framed()) {
-    const q = new URLSearchParams(location.search).get('login'), ad = new URLSearchParams(location.search).has('admin'); if (q || ad) history.replaceState(null, '', location.pathname);
+    const q = new URLSearchParams(location.search).get('login'), ad = new URLSearchParams(location.search).has('admin'); const bye = new URLSearchParams(location.search).has('delete-account'); if (q || ad || bye) history.replaceState(null, '', location.pathname); if (bye) setTimeout(() => A.leave(), 300);
     await Y.init(hooks); draw();
     if (N.app) { const back = () => { const c = N.call('pending'); if (c) A.fromBrowser(c); }; addEventListener('ilm-app', e => e.detail?.k === 'login' && back()); back(); freshApk(); const jump = () => { const p = typeof N.app.link === 'function' && N.call('link'); if (p === '/chalao') Tila.goOn().catch(console.error); else if (p) enterBy(p); }; addEventListener('ilm-app', e => { if (e.detail?.k === 'aya') jump(); if (e.detail?.k === 'dak') Pk.came(e.detail.v); }); jump(); }
     navigator.serviceWorker?.addEventListener('message', e => { if (/^\/(p-[\w-]{16,64}|ilm-\d{1,9})$/.test(e.data?.to)) enterBy(e.data.to); });
