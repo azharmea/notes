@@ -43,6 +43,8 @@ class Bridge {
     /** পর্দা নিজে না নেভা; ফোনের বার লুকায় না */
     @JavascriptInterface public void awake(boolean on) { m.runOnUiThread(() -> m.awake(on)); }
     @JavascriptInterface public void media(String title, String sub, boolean on) { m.runOnUiThread(() -> Chalu.show(m, title, sub, on)); }
+    /** ভল্ট: আলাদা প্রসেসের আলাদা জানালা, এখানকার কিছুই সেখানে যায় না, শুধু তিনটি লেখা */
+    @JavascriptInterface public void vault(String back, String title, String off) { m.runOnUiThread(() -> m.startActivity(new android.content.Intent(m, Vault.class).putExtra("back", back).putExtra("title", title).putExtra("off", off))); }
     @JavascriptInterface public void park(String title, String sub) { Chalu.keep(m.getApplicationContext(), title, sub); }
     @JavascriptInterface public void mediaOff() { m.runOnUiThread(() -> Chalu.off(m)); }
     @JavascriptInterface public void openUrl(String u) { m.runOnUiThread(() -> m.outside(Uri.parse(u))); }

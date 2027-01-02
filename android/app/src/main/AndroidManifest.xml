@@ -63,6 +63,14 @@
             </intent-filter>
         </activity>
 
+        <!-- আমানাহ ভল্ট: আলাদা প্রসেস, আলাদা ভাণ্ডার (Vault.java) -->
+        <activity
+            android:name=".Vault"
+            android:process=":vault"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <service android:name=".Khobor" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <receiver android:name=".Chalu$Kat" android:exported="false" />

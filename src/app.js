@@ -2,6 +2,7 @@
 import * as T from './templates.js';
 import * as Salat from './salat.js';
 import * as N from './native.js';
+import * as Vlt from './vault.js';
 import * as db from './db.js';
 import * as C from './crypto.js';
 import { shrink } from './image.js';
@@ -133,7 +134,7 @@ function drawSide() {
       h('button', { type: 'button', class: 'nav dro', onclick: () => { shutSide(); newNote(); } }, h('i', { class: 'tile' }, icon('plus')), h('span', {}, t('newNote'))), h('button', { type: 'button', class: 'nav dro', onclick: () => { shutSide(); seek(true); } }, h('i', { class: 'tile' }, icon('search')), h('span', {}, t('seek'))),
       item('all', 'notebook', t('all'), ns.length), item('pinned', 'pin', t('pinned'), ns.filter(n => n.pin).length), item('kitab', 'book', t('kitab'), books().length),
       item('quran', 'mushaf', t('quran')), h('button', { type: 'button', class: 'nav', onclick: () => zkOpen() }, h('i', { class: 'tile t-tpl' }, icon('sunrise')), h('span', {}, t('zkr'))),
-      item('secret', S.key ? 'unlock' : 'lock', t('secret'), ns.filter(n => n.enc).length), h('button', { type: 'button', class: 'nav', onclick: () => { document.body.classList.remove('drawer'); templates(); } }, h('i', { class: 'tile t-tpl' }, icon('tpl')), h('span', {}, t('tpls'))), h('button', { type: 'button', class: 'nav', onclick: () => { shutSide(); Hsb.open(); } }, h('i', { class: 'tile t-tpl' }, icon('wallet')), h('span', {}, t('hsN'))), h('button', { type: 'button', class: 'nav', onclick: () => { shutSide(); Pk.open(); } }, h('i', { class: 'tile t-tpl' }, icon('handshake')), h('span', {}, t('pkN')), Pk.waiting() ? h('b', { class: 'pkdot' }, num(Pk.waiting())) : null), item('trash', 'trash', t('trash'), [...S.notes.values()].filter(n => n.deleted).length), h('button', { type: 'button', class: 'nav' + (Kh.fresh() ? ' news' : ''), onclick: () => { shutSide(); Kh.open(); } }, h('i', { class: 'tile t-set' }, icon('bell')), h('span', {}, t('bell'))),
+      item('secret', S.key ? 'unlock' : 'lock', t('secret'), ns.filter(n => n.enc).length), h('button', { type: 'button', class: 'nav n-vault', onclick: () => { shutSide(); Vlt.open(); } }, h('i', { class: 'tile t-tpl' }, icon('shield')), h('span', {}, t('vlt'))), h('button', { type: 'button', class: 'nav', onclick: () => { document.body.classList.remove('drawer'); templates(); } }, h('i', { class: 'tile t-tpl' }, icon('tpl')), h('span', {}, t('tpls'))), h('button', { type: 'button', class: 'nav', onclick: () => { shutSide(); Hsb.open(); } }, h('i', { class: 'tile t-tpl' }, icon('wallet')), h('span', {}, t('hsN'))), h('button', { type: 'button', class: 'nav', onclick: () => { shutSide(); Pk.open(); } }, h('i', { class: 'tile t-tpl' }, icon('handshake')), h('span', {}, t('pkN')), Pk.waiting() ? h('b', { class: 'pkdot' }, num(Pk.waiting())) : null), item('trash', 'trash', t('trash'), [...S.notes.values()].filter(n => n.deleted).length), h('button', { type: 'button', class: 'nav' + (Kh.fresh() ? ' news' : ''), onclick: () => { shutSide(); Kh.open(); } }, h('i', { class: 'tile t-set' }, icon('bell')), h('span', {}, t('bell'))),
       h('div', { class: 'navh' }, h('h2', {}, t('folders')), btn('folderplus', t('newFolder'), () => editFolder())),
       S.folders.map(f => h('div', { class: 'navrow' }, item('folder', 'folder', f.name, ns.filter(n => n.folder === f.id).length, f.id), btn('dots', t('more') + ': ' + f.name, e => menu(e.currentTarget, [{ icon: 'pencil', label: t('rename'), do: () => editFolder(f) }, { icon: 'trash', label: t('delFolder'), danger: true, do: () => dropFolder(f) }])))),
       tags.size ? h('div', { class: 'navh' }, h('h2', {}, t('tags'))) : null,
@@ -200,7 +201,7 @@ function grouped(l, type) {
 function phoneTop() {
   const q = (k, ic, l) => h('button', { type: 'button', class: 'mq q-' + k, onclick: () => quick(k) }, h('i', {}, icon(ic)), h('span', {}, t(l)));
   return h('div', { class: 'mtop' }, Tila.resume(), zkCard(),
-    h('div', { class: 'mqs', role: 'group', 'aria-label': t('quick') }, q('ayah', 'book', 'sAyah'), q('tpl', 'tpl', 'tpls'), q('list', 'check', 'qList'), q('file', 'scan', 'sFile'), q('kitab', 'quoteBook', 'kitab')));
+    h('div', { class: 'mqs', role: 'group', 'aria-label': t('quick') }, q('ayah', 'book', 'sAyah'), q('tpl', 'tpl', 'tpls'), q('list', 'check', 'qList'), q('file', 'scan', 'sFile'), q('kitab', 'quoteBook', 'kitab'), h('button', { type: 'button', class: 'mq q-vault', onclick: Vlt.open }, h('i', {}, icon('shield')), h('span', {}, t('vlt')))));
 }
 // যিক্‌র (zikr.js): আলাদা টুকরো, শুরুতে চুপচাপ আসে। শুরুর পাতায় কার্ড শুধু ফজর-দুপুর আর আসর-রাতে, পড়া শেষ হলে চলে যায়
 let Zk = null; const zkLoad = () => import('./zikr.js').then(z => { if (!Zk) { Zk = z; z.setRemind(zkBell); } return z; });

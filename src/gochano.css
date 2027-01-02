@@ -43,3 +43,4 @@ body:has(#list .pkbar:not([hidden])) #toasts{bottom:calc(150px + env(safe-area-i
 /* উপরের তারিখ-ওয়াক্তের লেখা ছোট, কিন্তু চাপার জায়গা আঙুলের মাপে */
 .top .ntop{position:relative}.top .ntop::after{content:'';position:absolute;inset:-14px 0 -10px}
 @media(max-width:350px){.mtop>.zkc>i{display:none}}
+@media(max-width:350px){.mtop .mq{font-size:10.5px}.mtop .mqs{gap:3px;margin-inline:-6px}}
