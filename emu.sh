@@ -1,0 +1,24 @@
+P=com.azharmea.ilmdaftar; mkdir -p shots; A=$(adb shell getprop ro.build.version.sdk | tr -d '\r'); S(){ adb exec-out screencap -p > shots/$A-$1.png; }
+ok(){ if [ "$1" = 0 ]; then echo "TRY ok   $2"; else echo "TRY FAIL $2"; fi; }
+pidm(){ adb shell ps -A -o PID,NAME | tr -d '\r' | awk -v n="$P" '$2==n{print $1}'; }; pidv(){ adb shell ps -A -o PID,NAME | tr -d '\r' | awk -v n="$P:vault" '$2==n{print $1}'; }
+D(){ adb forward --remove-all; adb forward tcp:9222 localabstract:webview_devtools_remote_$1; sleep 1; }
+J(){ timeout 60 node android/cdp.mjs "$1"; }; top(){ adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | tr -d '\r'; }
+adb install -r one.apk; adb shell pm grant $P android.permission.POST_NOTIFICATIONS; adb logcat -c; adb shell am start -W -n $P/.MainActivity | grep TotalTime; sleep 25; D $(pidm)
+J "localStorage.setItem('chihno','note');document.querySelector('.q-vault').click(),new Promise(r=>setTimeout(r,900)).then(()=>document.querySelector('.vlt').innerText.length)"; S 1
+J "document.querySelector('.vlt .main').click(),1" >/dev/null; sleep 20; S 2; top | grep -q "/.Vault"; ok $? "ভল্ট অ্যাপের ভেতরেই খোলে"; V=$(pidv); [ -n "$V" ] && [ "$V" != "$(pidm)" ]; ok $? "আলাদা প্রসেস $V / $(pidm)"
+D $V; X=$(J "[location.href,document.title,typeof IlmApp,typeof IlmNama,localStorage.getItem('chihno'),navigator.userAgent.includes('IlmDaftar')].join('|')"); echo "TRY $X"; echo "$X" | grep -qE "^https://amanah.ilmchat.com/.*\|Amanah Vault\|undefined\|object\|\|false$"; ok $? "ঠিকানা ঠিক, মূল অ্যাপের সেতু বা তথ্য নেই"
+J "localStorage.setItem('ilm-try','v');document.cookie='ilmtry=1;path=/;domain=.ilmchat.com;secure';1" >/dev/null
+# ফাইল নামানো: ভল্ট যেভাবে বানায়
+J "(()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob(['ব্যাকআপ '.repeat(90000)],{type:'application/octet-stream'}));a.href=u;a.download='try-backup.amanah';a.click();URL.revokeObjectURL(u);return 1})()" >/dev/null; sleep 5; Z=$(adb shell "stat -c %s '/sdcard/Download/Amanah Vault/try-backup.amanah'" | tr -d '\r'); W=$(printf 'ব্যাকআপ ' | wc -c); echo "TRY size $Z want $((W*90000))"; [ "$Z" = $((W*90000)) ]; ok $? "ব্যাকআপ পুরোটা Download-এ নামে"; S 3
+# ছবি বা ফাইল দেওয়া
+J "(()=>{const i=document.createElement('input');i.type='file';i.accept='image/*,application/pdf';i.id='tryf';document.body.append(i);i.click();return 1})()" >/dev/null; sleep 4; S 4; T=$(top); echo "TRY $T"; echo "$T" | grep -qiE "chooser|resolver|documentsui|picker"; ok $? "ফাইল বাছার ঘর আসে"; adb shell input keyevent BACK; sleep 3; J "document.querySelector('#tryf').remove(),1" >/dev/null; top | grep -q "/.Vault"; ok $? "বাতিল করলে ভল্টেই ফেরে"
+# বাইরের ঠিকানা
+J "location.href='https://example.com/',1" >/dev/null; sleep 6; top | grep -q "/.Vault"; [ $? = 1 ]; ok $? "বাইরের ঠিকানা ব্রাউজারে যায়"; adb shell am start -n $P/.MainActivity >/dev/null 2>&1; sleep 3
+# আবার ঢুকে ফোনের ফেরার বোতাম
+D $(pidm); J "document.querySelector('.q-vault').click(),1" >/dev/null; sleep 12; D $(pidv); X=$(J "localStorage.getItem('ilm-try')+'|'+location.host"); echo "TRY $X"; [ "$X" = "v|amanah.ilmchat.com" ]; ok $? "দ্বিতীয়বার সোজা খোলে, ভল্টের জমা তথ্য থাকে"; adb shell input keyevent BACK; sleep 3; top | grep -q "/.MainActivity"; ok $? "ফেরার বোতামে নোটে ফেরে"
+D $(pidm); X=$(J "localStorage.getItem('ilm-try')+'|'+document.cookie.includes('ilmtry')+'|'+localStorage.getItem('chihno')+'|'+!!document.querySelector('.row')"); echo "TRY $X"; [ "$X" = "null|false|note|true" ]; ok $? "ভল্টের কুকি ও তথ্য নোটে আসে না, নোট যেমন ছিল"
+# তিলাওয়াত চলতে চলতে ভল্ট
+J "document.querySelector('#dock [data-k=\"2\"]').click(),new Promise(r=>setTimeout(r,1500)).then(()=>{document.querySelector('.qgrid .mkit').click();return new Promise(r=>setTimeout(r,9000))}).then(()=>{document.querySelector('.mbar .tplay').click();return new Promise(r=>setTimeout(r,7000))}).then(()=>1)" >/dev/null; adb shell input keyevent BACK; sleep 2; L=$(J "localStorage.getItem('ilm-tila-last')"); J "document.querySelector('#dock [data-k=\"0\"]').click(),new Promise(r=>setTimeout(r,900)).then(()=>{document.querySelector('.q-vault').click();return 1})" >/dev/null; sleep 20; S 5; D $(pidm); M=$(J "localStorage.getItem('ilm-tila-last')"); echo "TRY tila $L $M"; [ "$L" != "$M" ]; ok $? "ভল্ট খোলা অবস্থায় তিলাওয়াত চলে"
+# নেট ছাড়া
+adb shell input keyevent BACK; adb shell input keyevent BACK; sleep 2; adb shell am start -n $P/.MainActivity >/dev/null 2>&1; sleep 2; adb shell svc wifi disable; adb shell svc data disable; sleep 4; D $(pidm); J "document.querySelector('.q-vault')?.click(),1" >/dev/null; sleep 9; S 6; top | grep -q "/.Vault"; ok $? "নেট ছাড়াও জানালা ভাঙে না"; adb shell svc wifi enable; adb shell svc data enable
+adb shell run-as $P ls cache/out/vault 2>/dev/null | wc -l | sed 's/^/TRY temp files /'; adb logcat -d -b crash,main | grep -E "FATAL|IlmDaftar" | cut -c1-260 | tail -8 | sed 's/^/TRY LOG /'; echo "TRY END"
