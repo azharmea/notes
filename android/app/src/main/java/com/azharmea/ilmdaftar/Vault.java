@@ -49,12 +49,12 @@ import java.util.Set;
 public class Vault extends Activity {
     static final String HOST = "amanah.ilmchat.com", HOME = "https://" + HOST + "/";
     private static final int FILES = 3; private static boolean split;
-    private WebView web; private LinearLayout root; private View top, bottom; private TextView sorry; private boolean failed;
+    private WebView web; private LinearLayout root; private View top, bottom; private TextView sorry; private boolean failed; private int gone;
     private ValueCallback<Uri[]> chosen; private Uri photo;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); if (!BuildConfig.PEEK) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE); sweep();
-        try { if (!split && Build.VERSION.SDK_INT >= 28) { WebView.setDataDirectorySuffix("vault"); split = true; } build(); }
+        try { if (!split && Build.VERSION.SDK_INT >= 28) { WebView.setDataDirectorySuffix("vault"); split = true; } build(); if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back); }
         catch (RuntimeException e) { android.util.Log.e("IlmDaftar", "vault", e); Toast.makeText(this, "Android System WebView আপডেট করে আবার খুলুন", Toast.LENGTH_LONG).show(); finish(); }
     }
     private int dp(float x) { return Math.round(x * getResources().getDisplayMetrics().density); }
@@ -67,7 +67,7 @@ public class Vault extends Activity {
         TextView back = text("‹  " + extra("back", "ফিরে যাও"), 15, Color.WHITE); back.setPadding(dp(12), 0, dp(16), 0); back.setContentDescription(extra("back", "ফিরে যাও")); back.setOnClickListener(v -> finish()); bar.addView(back, new LinearLayout.LayoutParams(-2, -1));
         TextView name = text(extra("title", "ভল্ট"), 14, gold); name.setGravity(Gravity.CENTER_VERTICAL | Gravity.END); bar.addView(name, new LinearLayout.LayoutParams(0, -1, 1));
         web = new WebView(this); web.setBackgroundColor(navy); web.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        sorry = text("", 16, Color.WHITE); sorry.setGravity(Gravity.CENTER); sorry.setLineSpacing(0, 1.35f); sorry.setPadding(dp(28), dp(28), dp(28), dp(28)); sorry.setVisibility(View.GONE); sorry.setOnClickListener(v -> { failed = false; sorry.setVisibility(View.GONE); web.setVisibility(View.VISIBLE); web.loadUrl(HOME); });
+        sorry = text("", 16, Color.WHITE); sorry.setGravity(Gravity.CENTER); sorry.setLineSpacing(0, 1.35f); sorry.setPadding(dp(28), dp(28), dp(28), dp(28)); sorry.setVisibility(View.GONE); sorry.setOnClickListener(v -> { failed = false; if (web == null) { build(); return; } sorry.setVisibility(View.GONE); web.setVisibility(View.VISIBLE); web.loadUrl(HOME); });
         root.addView(top, new LinearLayout.LayoutParams(-1, 0)); root.addView(bar, new LinearLayout.LayoutParams(-1, dp(46))); root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1)); root.addView(sorry, new LinearLayout.LayoutParams(-1, 0, 1)); root.addView(bottom, new LinearLayout.LayoutParams(-1, 0)); setContentView(root);
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false); getWindow().setStatusBarColor(0); getWindow().setNavigationBarColor(0); getWindow().setNavigationBarContrastEnforced(false); getWindow().getInsetsController().setSystemBarsAppearance(0, 8 | 16);
@@ -77,7 +77,6 @@ public class Vault extends Activity {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.PEEK); android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         if (Build.VERSION.SDK_INT >= 26) web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_YES);
         web.addJavascriptInterface(new Nama(), "IlmNama"); web.setWebViewClient(new Client()); web.setWebChromeClient(new Chrome()); web.setDownloadListener((u, a, d, m, l) -> { if (u.startsWith("http")) outside(Uri.parse(u)); }); web.loadUrl(HOME);
-        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
     }
     private static void high(View v, int px) { if (v.getLayoutParams().height != px) { v.getLayoutParams().height = px; v.requestLayout(); } }
     private void back() { if (web != null && !failed && web.canGoBack()) web.goBack(); else finish(); }
@@ -92,7 +91,8 @@ public class Vault extends Activity {
         @Override public void onPageStarted(WebView v, String u, Bitmap f) { if (!ours(Uri.parse(u)) && !u.equals("about:blank")) { v.stopLoading(); v.loadUrl(HOME); return; } v.evaluateJavascript(HOOK, null); }
         @Override public void onPageFinished(WebView v, String u) { if (ours(Uri.parse(u))) v.evaluateJavascript(HOOK, null); }
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (!r.isForMainFrame()) return; failed = true; v.setVisibility(View.GONE); sorry.setText(extra("off", "ভল্ট খোলা গেল না। নেট দেখে এখানে চাপ দিন।")); sorry.setVisibility(View.VISIBLE); }
-        @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { root.removeView(v); v.destroy(); web = null; finish(); return true; }
+        @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { // ফোন ভেতরের পাতা মেরে দিলে জানালা বন্ধ হয় না: দুবার নিজে খোলে, তারপরও না হলে চাপ দিতে বলে
+            android.util.Log.w("IlmDaftar", "vault page gone " + gone); if (v != web) { v.destroy(); return true; } root.removeView(v); v.destroy(); web = null; if (chosen != null) { chosen.onReceiveValue(null); chosen = null; } if (isFinishing() || isDestroyed()) return true; if (++gone <= 2) build(); else { failed = true; sorry.setText(extra("off", "ভল্ট খোলা গেল না। এখানে চাপ দিন।")); sorry.setVisibility(View.VISIBLE); } return true; }
     }
 
     // ---------- ছবি বা ফাইল দেওয়া ----------
